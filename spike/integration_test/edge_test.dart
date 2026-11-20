@@ -1,7 +1,8 @@
-// Task 1C: M-LSD tiny document-edge evaluation on the phone.
+// Task 1C: document-edge model evaluation on the phone (round 1 M-LSD tiny,
+// round 2 u2netp).
 //
-// Needs (pushed with tool/push_edge_inputs.sh, never in assets or git):
-//   files/models/*.tflite, files/fixtures/*.jpg, files/ids/*.jpg
+// Needs (pushed with tool/edge_device.sh, never in assets or git):
+//   files/models/*.tflite, files/models/u2netp.onnx, files/fixtures/*.jpg, files/ids/*.jpg
 // Writes files/edge_results/<variant>.json (pulled into private/edge_results).
 //
 // Pre-processing follows navervision/mlsd utils.py pred_squares():
@@ -16,6 +17,7 @@ import 'dart:typed_data';
 import 'package:dartcv4/dartcv.dart' as cv;
 import 'package:dockeeper_spike/spike_util.dart';
 import 'package:edge_eval/edge_eval.dart';
+import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
@@ -189,5 +191,115 @@ void main() {
       dk('EDGE $variant wrote ${perImage.length} images');
       interp.close();
     }
+  }, timeout: const Timeout(Duration(minutes: 30)));
+
+  // Round 2: u2netp through ONNX Runtime. Pre/post-processing follows rembg
+  // (rembg/sessions/base.py normalize + sessions/u2netp.py predict):
+  //   RGB -> resize to 320x320 -> / max pixel value -> (v - mean) / std with
+  //   ImageNet mean (0.485, 0.456, 0.406), std (0.229, 0.224, 0.225) -> NCHW
+  //   float32; output 0, channel 0, min-max normalised, * 255 -> uint8 mask.
+  //   rembg resizes with PIL LANCZOS; here cv.resize INTER_AREA (see 1C.md).
+  // Mask -> quad: package:edge_eval maskquad.dart. The 320x320 mask of each
+  // image is saved as raw bytes so the host can redo the geometry.
+  testWidgets('1C round 2: u2netp (ONNX Runtime) on fixtures', (tester) async {
+    final files = await getApplicationSupportDirectory();
+    final model = File('${files.path}/models/u2netp.onnx');
+    expect(model.existsSync(), isTrue);
+    final images = <File>[
+      ...Directory('${files.path}/fixtures').listSync().whereType<File>(),
+      ...Directory('${files.path}/ids').listSync().whereType<File>(),
+    ]..sort((a, b) => a.path.compareTo(b.path));
+    final outDir = Directory('${files.path}/edge_results')..createSync(recursive: true);
+    final maskDir = Directory('${outDir.path}/u2netp_masks')..createSync(recursive: true);
+    final result = <String, Object?>{'variant': 'u2netp', 'modelBytes': model.lengthSync()};
+
+    final ort = OnnxRuntime();
+    final session = await ort.createSession(model.path,
+        options: OrtSessionOptions(providers: [OrtProvider.CPU], intraOpNumThreads: 4));
+    result['inputNames'] = session.inputNames;
+    result['outputNames'] = session.outputNames;
+    result['inputs'] = await session.getInputInfo();
+    result['outputs'] = await session.getOutputInfo();
+    dk('U2 inputs=${result['inputs']}');
+    dk('U2 outputs=${result['outputs']}');
+
+    const size = 320;
+    const mean = [0.485, 0.456, 0.406], std = [0.229, 0.224, 0.225];
+    final perImage = <Map<String, Object?>>[];
+    var warm = true;
+    for (final imf in [images.first, ...images]) {
+      final name = imf.uri.pathSegments.last;
+      final group = imf.parent.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      final bytes = imf.readAsBytesSync();
+      final sw = Stopwatch()..start();
+      final bgr = cv.imdecode(bytes, cv.IMREAD_COLOR | cv.IMREAD_IGNORE_ORIENTATION);
+      final tDecode = sw.elapsedMicroseconds;
+      final srcW = bgr.cols, srcH = bgr.rows;
+
+      sw.reset();
+      final rgb = cv.cvtColor(bgr, cv.COLOR_BGR2RGB);
+      final small = cv.resize(rgb, (size, size), interpolation: cv.INTER_AREA);
+      final px = small.data;
+      var maxV = 0;
+      for (final v in px) {
+        if (v > maxV) maxV = v;
+      }
+      final div = maxV < 1e-6 ? 1e-6 : maxV.toDouble();
+      final input = Float32List(3 * size * size);
+      for (var p = 0; p < size * size; p++) {
+        for (var c = 0; c < 3; c++) {
+          input[c * size * size + p] = ((px[3 * p + c] / div) - mean[c]) / std[c];
+        }
+      }
+      final tResize = sw.elapsedMicroseconds;
+      bgr.dispose();
+      rgb.dispose();
+      small.dispose();
+
+      sw.reset();
+      final inVal = await OrtValue.fromList(input, [1, 3, size, size]);
+      final outs = await session.run({session.inputNames[0]: inVal});
+      final o0 = outs[session.outputNames[0]]!;
+      final outShape = o0.shape;
+      final flat = await o0.asFlattenedList();
+      await inVal.dispose();
+      for (final v in outs.values) {
+        await v.dispose();
+      }
+      final tInfer = sw.elapsedMicroseconds;
+
+      sw.reset();
+      // [1, 1, 320, 320]: channel 0 is the whole tensor.
+      final pred = Float32List(size * size);
+      for (var i = 0; i < size * size; i++) {
+        pred[i] = (flat[i] as num).toDouble();
+      }
+      final mask = normaliseMask(pred);
+      final det = detectFromMask(mask, size, size,
+          srcW: srcW.toDouble(), srcH: srcH.toDouble(), confidenceThreshold: 0.0);
+      final tPost = sw.elapsedMicroseconds;
+
+      if (!warm) {
+        File('${maskDir.path}/$name.bin').writeAsBytesSync(mask);
+        perImage.add({
+          'file': name,
+          'group': group,
+          'srcW': srcW,
+          'srcH': srcH,
+          'outShape': outShape,
+          'us': {'decode': tDecode, 'resize': tResize, 'inference': tInfer, 'post': tPost, 'total': tResize + tInfer + tPost},
+          'det': det.toJson(),
+        });
+        dk('U2 ${group == 'ids' ? 'id' : name} ${srcW}x$srcH out=$outShape decode=${tDecode ~/ 1000} '
+            'resize=${tResize ~/ 1000} infer=${tInfer ~/ 1000} post=${tPost ~/ 1000} ms '
+            'area=${det.mergedCount} conf=${det.confidence.toStringAsFixed(3)} fallback=${det.usedFallback}');
+      }
+      warm = false;
+    }
+    await session.close();
+    result['inputSize'] = size;
+    result['images'] = perImage;
+    File('${outDir.path}/u2netp.json').writeAsStringSync(jsonEncode(result));
+    dk('U2 wrote ${perImage.length} images');
   }, timeout: const Timeout(Duration(minutes: 30)));
 }

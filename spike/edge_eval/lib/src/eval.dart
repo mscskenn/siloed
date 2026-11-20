@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'detect.dart';
+import 'maskquad.dart';
 import 'mlsd.dart';
 import 'score.dart';
 
@@ -147,4 +148,47 @@ VariantEval evalVariant(
   }
   out.sort((a, b) => (a.fixture?.id ?? 'z${a.file}').compareTo(b.fixture?.id ?? 'z${b.file}'));
   return VariantEval(variant, j['modelBytes'] as int, [1, input, input, 4], j['outputs'] as List, out, null);
+}
+
+/// Round 2: u2netp. Re-runs the mask -> quad geometry on the host from the
+/// pulled 320x320 masks (`<masksDir>/<file>.bin`), with one global threshold.
+VariantEval evalU2netp(String resultJsonPath, String masksDir, List<Fixture> fixtures, {required double threshold}) {
+  final j = jsonDecode(File(resultJsonPath).readAsStringSync()) as Map<String, dynamic>;
+  final size = j['inputSize'] as int;
+  final byFile = {for (final f in fixtures) f.file: f};
+  final out = <ImageEval>[];
+  for (final im in (j['images'] as List).cast<Map<String, dynamic>>()) {
+    final file = im['file'] as String;
+    final group = im['group'] as String;
+    final srcW = (im['srcW'] as num).toDouble(), srcH = (im['srcH'] as num).toDouble();
+    final mask = File('$masksDir/$file.bin').readAsBytesSync();
+    if (mask.length != size * size) throw StateError('$file: mask has ${mask.length} bytes');
+    final det = detectFromMask(mask, size, size, srcW: srcW, srcH: srcH, confidenceThreshold: threshold);
+    final fx = group == 'fixtures' ? byFile[file] : null;
+    if (group == 'fixtures' && fx == null) throw StateError('no fixture entry for $file');
+    if (fx != null && (fx.width != srcW || fx.height != srcH)) {
+      throw StateError('${fx.id}: size ${srcW}x$srcH differs from corners.json ${fx.width}x${fx.height}');
+    }
+    final pd = (im['det'] as Map<String, dynamic>)['candidate'];
+    out.add(ImageEval(
+      file: file,
+      group: group,
+      fixture: fx,
+      detection: det,
+      phoneQuad: pd == null ? null : [for (final v in pd as List) (v as num).toDouble()],
+      srcW: srcW,
+      srcH: srcH,
+      us: (im['us'] as Map).map((k, v) => MapEntry(k as String, v as int)),
+      score: fx == null
+          ? null
+          : scoreFixture(
+              expectFullFrame: fx.expectFullFrame,
+              gt: fx.cornersPx(),
+              det: det.quad,
+              usedFallback: det.usedFallback,
+              diag: fx.diag),
+    ));
+  }
+  out.sort((a, b) => (a.fixture?.id ?? 'z${a.file}').compareTo(b.fixture?.id ?? 'z${b.file}'));
+  return VariantEval('u2netp', j['modelBytes'] as int, [1, 3, size, size], j['outputs'] as List, out, null);
 }

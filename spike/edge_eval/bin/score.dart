@@ -2,6 +2,8 @@
 //
 //   dart run bin/score.dart <corners.json> <results dir> [--detail <variant>]
 //       [--params demo|utils] [--threshold <t>] [--center faithful|map]
+//   dart run bin/score.dart <corners.json> <results dir> --u2netp [--threshold <t>]
+//       (round 2: u2netp.json + u2netp_masks/*.bin; geometry re-run from the masks)
 //
 // Reads test/fixtures/corners.json and the phone's private/edge_results/*.json,
 // re-runs the post-processing from the raw top-K rows, and prints per variant:
@@ -29,12 +31,16 @@ void main(List<String> args) {
   }
 
   final fixtures = loadFixtures(args[0]);
-  final files = Directory(args[1]).listSync().whereType<File>().where((f) => f.path.endsWith('.json')).toList()
+  final files = Directory(args[1]).listSync().whereType<File>().where((f) => f.path.endsWith('.json') && f.uri.pathSegments.last.startsWith('M-LSD')).toList()
     ..sort((a, b) => a.path.compareTo(b.path));
   final paramsSel = opt('--params');
   final threshold = double.tryParse(opt('--threshold') ?? '') ?? 0.0;
   final faithful = (opt('--center') ?? 'faithful') == 'faithful';
   final detail = opt('--detail');
+  if (args.contains('--u2netp')) {
+    scoreU2netp(fixtures, args[1], threshold);
+    return;
+  }
   final paramSets = paramsSel == null ? MlsdParams.all : MlsdParams.all.where((p) => p.name == paramsSel).toList();
 
   stdout.writeln('fixtures: ${fixtures.length} (quad: ${fixtures.where((f) => !f.expectFullFrame).length}, '
@@ -139,4 +145,77 @@ void main(List<String> args) {
       stdout.writeln('pass ${v.passCount}/21, IDs full frame: ${v.idsFullFrame ? 'yes' : 'no'}');
     }
   }
+}
+
+void scoreU2netp(List<Fixture> fixtures, String dir, double threshold) {
+  final json = '$dir/u2netp.json', masks = '$dir/u2netp_masks';
+  stdout.writeln('u2netp; rules: mask >= 128, largest 4-connected region (>= 1% of mask), hull -> 4 sides by least added area, '
+      'confidence = region area / quad area, region touching all 4 borders -> full frame; threshold: $threshold');
+
+  final v0 = evalU2netp(json, masks, fixtures, threshold: 0.0);
+  var maxDiff = 0.0, mismatch = 0;
+  for (final e in v0.images) {
+    final h = e.detection.candidate, p = e.phoneQuad;
+    if ((h == null) != (p == null)) {
+      mismatch++;
+      continue;
+    }
+    if (h == null) continue;
+    for (var k = 0; k < 8; k++) {
+      maxDiff = math.max(maxDiff, (h[k] - p![k]).abs());
+    }
+  }
+  stdout.writeln('\n== reproducibility (host geometry from pulled masks vs phone candidate, thr 0)');
+  stdout.writeln('images=${v0.images.length} null-mismatch=$mismatch max |host-phone| = ${maxDiff.toStringAsFixed(3)} px');
+
+  final v = evalU2netp(json, masks, fixtures, threshold: threshold);
+  final tot = [for (final e in v.images) e.us['total']!];
+  stdout.writeln('\n== summary (threshold $threshold)');
+  stdout.writeln('model bytes | input | pass/21 | IDs fallback | fallbacks/21 | median total ms | max total ms | '
+      'median decode ms | median resize ms | median infer ms | max infer ms | median post ms');
+  stdout.writeln('${v.modelBytes} | ${v.inputShape} | ${v.passCount}/21 | ${v.ids.where((e) => e.detection.usedFallback).length}/${v.ids.length} | '
+      '${v.fixtures.where((e) => e.detection.usedFallback).length} | ${ms(medianInt(tot))} | ${ms(tot.reduce(math.max))} | '
+      '${ms(medianInt([for (final e in v.images) e.us['decode']!]))} | '
+      '${ms(medianInt([for (final e in v.images) e.us['resize']!]))} | '
+      '${ms(medianInt([for (final e in v.images) e.us['inference']!]))} | '
+      '${ms([for (final e in v.images) e.us['inference']!].reduce(math.max))} | '
+      '${ms(medianInt([for (final e in v.images) e.us['post']!]))}');
+
+  stdout.writeln('\n== confidence-threshold sweep (pass/21, IDs fallback, fixtures falling back)');
+  final confs = <double>{0.0, for (final e in v0.images) e.detection.confidence}.toList()..sort();
+  final parts = <String>[];
+  var best = -1;
+  var bestAt = '';
+  for (final c in confs) {
+    final t = c == 0.0 ? 0.0 : c + 1e-9;
+    final vt = evalU2netp(json, masks, fixtures, threshold: t);
+    final ids = vt.ids.where((e) => e.detection.usedFallback).length;
+    final fb = vt.fixtures.where((e) => e.detection.usedFallback).length;
+    parts.add('t>${c.toStringAsFixed(3)}: ${vt.passCount}/21 ids $ids/${vt.ids.length} fb $fb');
+    final key = vt.passCount * 10 + ids;
+    if (key > best) {
+      best = key;
+      bestAt = 'best: threshold just above ${c.toStringAsFixed(4)} -> ${vt.passCount}/21, IDs $ids/${vt.ids.length}, fallbacks $fb';
+    }
+  }
+  stdout.writeln(bestAt);
+  stdout.writeln('   ${parts.join(' | ')}');
+
+  stdout.writeln('\n== detail u2netp threshold=$threshold');
+  stdout.writeln('id | expect | max corner err % | inward cut % | fallback | border rule | conf | region px | total ms | pass');
+  for (final e in v.fixtures) {
+    final s = e.score!;
+    stdout.writeln('${e.fixture!.id} | ${e.fixture!.expectFullFrame ? 'full_frame' : 'quad'} | ${pct(s.cornerErr)} | '
+        '${pct(s.cut)} | ${e.detection.usedFallback ? 'yes' : 'no'} | ${e.detection.candidateScore == 1.0 ? 'yes' : 'no'} | '
+        '${e.detection.confidence.toStringAsFixed(3)} | ${e.detection.mergedCount} | ${ms(e.us['total']!)} | ${s.pass ? 'PASS' : 'FAIL'}');
+  }
+  for (final e in v.ids) {
+    final w = e.srcW, h = e.srcH;
+    final cand = e.detection.candidate;
+    final err = cand == null ? 0.0 : cornerErrorPx(fullFrame(w, h), cand) / math.sqrt(w * w + h * h);
+    stdout.writeln('ID | full_frame | candidate vs full frame ${pct(err)} % | fallback ${e.detection.usedFallback ? 'yes' : 'no'} '
+        '| border rule ${e.detection.candidateScore == 1.0 ? 'yes' : 'no'} | conf ${e.detection.confidence.toStringAsFixed(3)} '
+        '| ${e.detection.usedFallback ? 'PASS' : 'FAIL'}');
+  }
+  stdout.writeln('pass ${v.passCount}/21, IDs full frame: ${v.idsFullFrame ? 'yes' : 'no'}');
 }

@@ -2,6 +2,8 @@
 //
 //   dart run tool/overlays.dart <corners.json> <fixtures dir> <result json> <out dir>
 //       [--params demo|utils] [--threshold t] [--center faithful|map] [--tag name]
+//   dart run tool/overlays.dart <corners.json> <fixtures dir> <u2netp.json> <out dir> --u2netp [--threshold t]
+//       (round 2: also writes <id>_u2netp_mask.png, the 320x320 saliency mask upscaled to the overlay size)
 //
 // For each fixture (not the ID screenshots): the photo, long edge 1000 px, with
 // the marked paper quad in green and the detected quad in red (orange when the
@@ -40,7 +42,11 @@ void main(List<String> args) {
   final threshold = double.tryParse(opt('--threshold') ?? '') ?? 0.0;
   final faithful = (opt('--center') ?? 'faithful') == 'faithful';
   final tag = opt('--tag') ?? '';
-  final v = evalVariant(resultPath, fixtures, params: params, threshold: threshold, faithfulCenter: faithful);
+  final u2 = args.contains('--u2netp');
+  final masksDir = '${File(resultPath).parent.path}/u2netp_masks';
+  final v = u2
+      ? evalU2netp(resultPath, masksDir, fixtures, threshold: threshold)
+      : evalVariant(resultPath, fixtures, params: params, threshold: threshold, faithfulCenter: faithful);
   for (final e in v.fixtures) {
     final fx = e.fixture!;
     final src = img.decodeJpg(File('$fixDir/${fx.file}').readAsBytesSync())!;
@@ -51,7 +57,13 @@ void main(List<String> args) {
       drawQuad(small, e.detection.candidate!, s, img.ColorRgb8(255, 150, 0), 3);
     }
     drawQuad(small, e.detection.quad, s, img.ColorRgb8(230, 0, 0), 3);
-    final name = '${fx.id}_${v.variant}_${params.name}$tag.jpg';
+    final name = u2 ? '${fx.id}_u2netp$tag.jpg' : '${fx.id}_${v.variant}_${params.name}$tag.jpg';
+    if (u2) {
+      final m = File('$masksDir/${fx.file}.bin').readAsBytesSync();
+      final mi = img.Image.fromBytes(width: 320, height: 320, bytes: m.buffer, numChannels: 1);
+      final up = img.copyResize(mi, width: small.width, height: small.height, interpolation: img.Interpolation.linear);
+      File('${outDir.path}/${fx.id}_u2netp_mask.png').writeAsBytesSync(img.encodePng(up));
+    }
     File('${outDir.path}/$name').writeAsBytesSync(img.encodeJpg(small, quality: 85));
     stdout.writeln('wrote $name (${e.score!.pass ? 'PASS' : 'FAIL'})');
   }

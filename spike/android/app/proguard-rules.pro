@@ -8,3 +8,5 @@
 -dontwarn com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 -dontwarn com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions$Builder
 -dontwarn com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
+# flutter_onnxruntime (Task 1C round 2): keep ONNX Runtime JNI classes for release builds.
+-keep class ai.onnxruntime.** { *; }
