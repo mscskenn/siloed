@@ -6,6 +6,7 @@ import 'package:cryptography/cryptography.dart';
 import 'aead.dart';
 import 'kdf.dart';
 import 'recovery_key.dart';
+import 'secure_random.dart';
 import 'vault_header.dart';
 
 class NewVault {
@@ -42,7 +43,7 @@ class KeyHierarchy {
 
     final header = VaultHeader(
       version: VaultHeader.currentVersion,
-      deviceId: _newUuidV4(),
+      deviceId: newUuidV4(),
       kdf: kdf,
       passwordSalt: salt,
       wrappedByPassword: wrappedByPassword,
@@ -69,9 +70,10 @@ class KeyHierarchy {
   static Future<VaultHeader> rewrapPassword(
       VaultHeader h, SecretKey dataKey, String newPassword) async {
     validateNewPassword(newPassword, hint: h.hint);
+    final keyBytes = await _dataKeyBytes(dataKey);
     final salt = secureRandomBytes(16);
-    final wrapped = await _wrapWithPassword(
-        newPassword, salt, h.kdf, await dataKey.extractBytes());
+    final wrapped =
+        await _wrapWithPassword(newPassword, salt, h.kdf, keyBytes);
     return VaultHeader(
       version: h.version,
       deviceId: h.deviceId,
@@ -85,9 +87,10 @@ class KeyHierarchy {
 
   static Future<({VaultHeader header, String recoveryKey})> rotateRecoveryKey(
       VaultHeader h, SecretKey dataKey) async {
+    final keyBytes = await _dataKeyBytes(dataKey);
     final recoveryKey = RecoveryKey.generate();
     final wrapped = await _wrapWithRecovery(
-        RecoveryKey.normalize(recoveryKey), await dataKey.extractBytes());
+        RecoveryKey.normalize(recoveryKey), keyBytes);
     final header = VaultHeader(
       version: h.version,
       deviceId: h.deviceId,
@@ -110,6 +113,12 @@ class KeyHierarchy {
         hint.toLowerCase().contains(password.toLowerCase())) {
       throw ArgumentError('Hint must not contain the password');
     }
+  }
+
+  static Future<List<int>> _dataKeyBytes(SecretKey dataKey) async {
+    final bytes = await dataKey.extractBytes();
+    if (bytes.length != 32) throw ArgumentError('Data key must be 32 bytes');
+    return bytes;
   }
 
   static String? _cleanHint(String? hint) =>
@@ -140,14 +149,5 @@ class KeyHierarchy {
     final bytes = await Aead.open(kek, wrapped);
     if (bytes.length != 32) throw const AuthFailure();
     return SecretKey(bytes);
-  }
-
-  static String _newUuidV4() {
-    final b = secureRandomBytes(16);
-    b[6] = (b[6] & 0x0f) | 0x40;
-    b[8] = (b[8] & 0x3f) | 0x80;
-    final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
-    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
-        '${h.substring(16, 20)}-${h.substring(20)}';
   }
 }

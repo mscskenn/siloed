@@ -30,6 +30,27 @@ void main() {
     }
   });
 
+  test('fromJson enforces bounds; standard and small test params stay valid',
+      () {
+    Map<String, dynamic> m(int mem, int it, int par) =>
+        {'memoryKiB': mem, 'iterations': it, 'parallelism': par};
+    expect(KdfParams.fromJson(m(65536, 3, 1)), KdfParams.standard);
+    expect(KdfParams.fromJson(m(1024, 1, 1)), const KdfParams(1024, 1, 1));
+    expect(KdfParams.fromJson(m(8, 1, 1)), const KdfParams(8, 1, 1));
+    expect(KdfParams.fromJson(m(1048576, 10, 16)).parallelism, 16);
+    for (final bad in [
+      m(7, 1, 1), // memory below 8 * parallelism
+      m(31, 1, 4),
+      m(1048577, 1, 1),
+      m(1024, 0, 1),
+      m(1024, 11, 1),
+      m(1024, 1, 17),
+    ]) {
+      expect(() => KdfParams.fromJson(bad), throwsFormatException,
+          reason: '$bad');
+    }
+  });
+
   test('deriveKey is deterministic and depends on password and salt', () async {
     const p = KdfParams(1024, 1, 1);
     final salt = List<int>.generate(16, (i) => i);

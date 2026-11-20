@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:dockeeper/core/crypto/aead.dart';
 import 'package:dockeeper/core/crypto/kdf.dart';
 import 'package:dockeeper/core/crypto/key_hierarchy.dart';
@@ -15,6 +16,17 @@ String _hex(List<int> b) =>
     b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
 void main() {
+  test('rewrapPassword and rotateRecoveryKey reject a data key that is not 32 bytes',
+      () async {
+    final v = await KeyHierarchy.create(_pw, kdf: _fast);
+    final short = SecretKey(List.filled(16, 1));
+    await expectLater(
+        KeyHierarchy.rewrapPassword(v.header, short, 'a brand new password'),
+        throwsArgumentError);
+    await expectLater(
+        KeyHierarchy.rotateRecoveryKey(v.header, short), throwsArgumentError);
+  });
+
   test('create then unlockWithPassword returns the data key', () async {
     final v = await KeyHierarchy.create(_pw, kdf: _fast);
     final k = await KeyHierarchy.unlockWithPassword(v.header, _pw);

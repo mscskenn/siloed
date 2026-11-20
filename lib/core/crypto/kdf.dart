@@ -18,16 +18,20 @@ class KdfParams {
       };
 
   factory KdfParams.fromJson(Map<String, dynamic> json) {
-    int field(String name) {
+    int field(String name, int min, int max) {
       final v = json[name];
-      if (v is! int || v <= 0) {
+      if (v is! int || v < min || v > max) {
         throw FormatException('Invalid KDF parameter: $name');
       }
       return v;
     }
 
+    final parallelism = field('parallelism', 1, 16);
     return KdfParams(
-        field('memoryKiB'), field('iterations'), field('parallelism'));
+      field('memoryKiB', 8 * parallelism, 1048576),
+      field('iterations', 1, 10),
+      parallelism,
+    );
   }
 
   @override

@@ -51,10 +51,19 @@ class VaultHeader {
     if (kdf is! Map) {
       throw const FormatException('Vault header: bad kdf');
     }
-    Uint8List bytes(String name) {
+    Uint8List bytes(String name, int length) {
       final v = json[name];
       if (v is! String) throw FormatException('Vault header: bad $name');
-      return Uint8List.fromList(base64Decode(v));
+      final Uint8List decoded;
+      try {
+        decoded = Uint8List.fromList(base64Decode(v));
+      } on FormatException {
+        throw FormatException('Vault header: bad $name');
+      }
+      if (decoded.length != length) {
+        throw FormatException('Vault header: bad $name');
+      }
+      return decoded;
     }
 
     final hint = json['hint'];
@@ -65,9 +74,9 @@ class VaultHeader {
       version: version,
       deviceId: deviceId,
       kdf: KdfParams.fromJson(Map<String, dynamic>.from(kdf)),
-      passwordSalt: bytes('passwordSalt'),
-      wrappedByPassword: bytes('wrappedByPassword'),
-      wrappedByRecovery: bytes('wrappedByRecovery'),
+      passwordSalt: bytes('passwordSalt', 16),
+      wrappedByPassword: bytes('wrappedByPassword', 60),
+      wrappedByRecovery: bytes('wrappedByRecovery', 60),
       hint: hint as String?,
     );
   }

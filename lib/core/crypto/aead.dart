@@ -1,7 +1,8 @@
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
+
+import 'secure_random.dart';
 
 /// Thrown when authenticated decryption fails (wrong key, wrong password,
 /// tampered or truncated data, wrong AAD). Deliberately carries no detail.
@@ -10,17 +11,6 @@ class AuthFailure implements Exception {
 
   @override
   String toString() => 'AuthFailure';
-}
-
-final Random _secure = Random.secure();
-
-/// [length] random bytes from the operating system's secure generator.
-Uint8List secureRandomBytes(int length) {
-  final out = Uint8List(length);
-  for (var i = 0; i < length; i++) {
-    out[i] = _secure.nextInt(256);
-  }
-  return out;
 }
 
 /// AES-256-GCM. Sealed layout: 12-byte random nonce || ciphertext || 16-byte

@@ -60,6 +60,23 @@ void main() {
     expect(() => VaultHeader.fromJson(badHint), throwsFormatException);
   });
 
+  test('fromJson enforces exact byte lengths', () {
+    final good = _header().toJson();
+    String b64(int n) => base64Encode(List.filled(n, 1));
+    for (final c in [
+      ('passwordSalt', 15),
+      ('passwordSalt', 17),
+      ('wrappedByPassword', 59),
+      ('wrappedByPassword', 61),
+      ('wrappedByRecovery', 59),
+      ('wrappedByRecovery', 61),
+    ]) {
+      final j = Map<String, dynamic>.of(good)..[c.$1] = b64(c.$2);
+      expect(() => VaultHeader.fromJson(j), throwsFormatException,
+          reason: '${c.$1} ${c.$2}');
+    }
+  });
+
   test('fromJson rejects unsupported version', () {
     final j = _header().toJson()..['version'] = 2;
     expect(() => VaultHeader.fromJson(j), throwsFormatException);

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'aead.dart' show secureRandomBytes;
+import 'secure_random.dart';
 
 /// 128 random bits as a 130-bit big-endian Crockford base32 number:
 /// 26 characters, the first one 0-7 (the top 2 of 130 bits are zero).
