@@ -30,7 +30,7 @@ An offline, encrypted document keeper for Android, built in Flutter. It is for J
 - `flutter doctor`: Flutter, Android toolchain and Windows version pass. The Chrome and Visual Studio cross marks are expected and fine (this project is Android only).
 - Test phone: BRP NX1, Android 16 (API 36), arm64, device ID `AB3S6R5425000511`. Its system logs show Huawei/Honor-style tags (`Hw...`), so it may not have Google Play services. Check that ML Kit bundled OCR and the Keystore biometric work without them (Task 1).
 - Windows Developer Mode was requested but not confirmed. If a plugin build fails with a symlink error, turn it on (`start ms-settings:developers`).
-- Dad's phone is a different Android phone; install on it only for final acceptance.
+- Dad's phone is the same model as the test phone: HONOR X9c (BRP-NX1), Android 16, about 12 GB RAM, arm64 (confirmed by John 2026-11-20), so the app is built for arm64 only. He uses no screen lock (so no fingerprint unlock on his phone). Install on it only for final acceptance.
 
 ## Test photos and privacy
 - John has about 14 extra sample photos (electric bills, thesis pages, two National ID screenshots) plus 3 Fung's Garment receipts. They are on his computer, not in this repo yet. Ask John for the folder.
