@@ -1,0 +1,91 @@
+import 'dart:io';
+
+import 'package:dockeeper/core/vault/vault.dart';
+import 'package:dockeeper/domain/models.dart';
+import 'package:dockeeper/domain/settings_repository.dart';
+import 'package:dockeeper/theme/text_size.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers.dart';
+
+void main() {
+  late Directory dir;
+  late Vault vault;
+  late SettingsRepository repo;
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('settings_');
+    vault = await openTestVault(dir);
+    repo = SettingsRepository(vault, nowMs: () => 4242);
+  });
+  tearDown(() async => dir.delete(recursive: true));
+
+  test('defaults when nothing is stored, and load does not write', () async {
+    final s = await repo.load();
+    expect(s.languageCode, isNull);
+    expect(s.textSize, TextSizeChoice.normal);
+    expect(s.dateBasis, DateBasis.documentDate);
+    expect(s.autoLockSeconds, 90);
+    expect(s.biometricEnabled, false);
+    expect(s.lastBackupMs, isNull);
+    expect(s.categories,
+        ['receipt', 'bill', 'id', 'warranty', 'school', 'other']);
+    expect(await vault.records.all(), isEmpty);
+  });
+
+  test('round trip', () async {
+    final s = AppSettings(
+      languageCode: 'tl',
+      textSize: TextSizeChoice.extraLarge,
+      dateBasis: DateBasis.dateAdded,
+      autoLockSeconds: 300,
+      biometricEnabled: true,
+      lastBackupMs: 99,
+      categories: ['receipt', 'other'],
+    );
+    await repo.save(s);
+    final r = await repo.load();
+    expect(r.languageCode, 'tl');
+    expect(r.textSize, TextSizeChoice.extraLarge);
+    expect(r.dateBasis, DateBasis.dateAdded);
+    expect(r.autoLockSeconds, 300);
+    expect(r.biometricEnabled, true);
+    expect(r.lastBackupMs, 99);
+    expect(r.categories, ['receipt', 'other']);
+    final rec = (await vault.records.get('settings'))!;
+    expect(rec.kind, 'settings');
+    expect(rec.deviceId, 'dev-test');
+    expect(rec.updatedAtMs, 4242);
+  });
+
+  Future<void> putBody(Map<String, dynamic> body) =>
+      vault.records.put(VaultRecord(
+          id: 'settings',
+          kind: 'settings',
+          deviceId: 'dev-test',
+          updatedAtMs: 1,
+          body: body));
+
+  test('unknown enum names and bad language fall back to defaults', () async {
+    await putBody({
+      'v': 1,
+      'languageCode': 'fr',
+      'textSize': 'huge',
+      'dateBasis': 'whenever',
+      'autoLockSeconds': 60,
+      'biometricEnabled': false,
+      'categories': ['bill'],
+    });
+    final s = await repo.load();
+    expect(s.languageCode, isNull);
+    expect(s.textSize, TextSizeChoice.normal);
+    expect(s.dateBasis, DateBasis.documentDate);
+    expect(s.autoLockSeconds, 60);
+    expect(s.categories, ['bill']);
+  });
+
+  test('wrong-typed field is FormatException', () async {
+    await putBody({'v': 1, 'autoLockSeconds': 'x'});
+    await expectLater(repo.load(), throwsFormatException);
+  });
+}

@@ -1,0 +1,264 @@
+import '../theme/text_size.dart';
+
+/// Which date the list sorts and filters by.
+enum DateBasis { documentDate, dateAdded }
+
+/// Schema version written into every stored body.
+const int schemaVersion = 1;
+
+/// One page of a document: the untouched original plus its derived files.
+class DocPage {
+  String originalBlobId;
+  String originalMime;
+  String? cleanedBlobId;
+  String? thumbBlobId;
+
+  /// Null, or 8 numbers: x,y for TL,TR,BR,BL, each 0..1 of width/height.
+  List<double>? corners;
+  String ocrText;
+  bool needsCornerCheck;
+
+  DocPage({
+    required this.originalBlobId,
+    required this.originalMime,
+    this.cleanedBlobId,
+    this.thumbBlobId,
+    this.corners,
+    this.ocrText = '',
+    this.needsCornerCheck = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'originalBlobId': originalBlobId,
+        'originalMime': originalMime,
+        'cleanedBlobId': cleanedBlobId,
+        'thumbBlobId': thumbBlobId,
+        'corners': corners,
+        'ocrText': ocrText,
+        'needsCornerCheck': needsCornerCheck,
+      };
+
+  factory DocPage.fromJson(Map<String, dynamic> j) => DocPage(
+        originalBlobId: reqString(j, 'originalBlobId'),
+        originalMime: reqString(j, 'originalMime'),
+        cleanedBlobId: optString(j, 'cleanedBlobId'),
+        thumbBlobId: optString(j, 'thumbBlobId'),
+        corners: _corners(j['corners']),
+        ocrText: reqString(j, 'ocrText'),
+        needsCornerCheck: reqBool(j, 'needsCornerCheck'),
+      );
+
+  static List<double>? _corners(Object? v) {
+    if (v == null) return null;
+    if (v is! List || v.length != 8) {
+      throw const FormatException('corners must be 8 numbers');
+    }
+    final out = <double>[];
+    for (final n in v) {
+      if (n is! num || !(n >= 0 && n <= 1)) {
+        throw const FormatException('corners must be numbers within 0..1');
+      }
+      out.add(n.toDouble());
+    }
+    return out;
+  }
+}
+
+/// One document. Every document has at least one page (see the repository).
+class KeeperDocument {
+  final String id;
+  List<DocPage> pages;
+  String? sourcePdfBlobId;
+  String source;
+  String category;
+  String total;
+  int? documentDateMs;
+  int addedAtMs;
+  String? suggestedDateIso;
+  int? deletedAtMs;
+
+  KeeperDocument({
+    required this.id,
+    required this.pages,
+    this.sourcePdfBlobId,
+    required this.source,
+    required this.category,
+    required this.total,
+    this.documentDateMs,
+    required this.addedAtMs,
+    this.suggestedDateIso,
+    this.deletedAtMs,
+  });
+
+  bool get isTrashed => deletedAtMs != null;
+
+  Map<String, dynamic> toJson() => {
+        'v': schemaVersion,
+        'id': id,
+        'pages': [for (final p in pages) p.toJson()],
+        'sourcePdfBlobId': sourcePdfBlobId,
+        'source': source,
+        'category': category,
+        'total': total,
+        'documentDateMs': documentDateMs,
+        'addedAtMs': addedAtMs,
+        'suggestedDateIso': suggestedDateIso,
+        'deletedAtMs': deletedAtMs,
+      };
+
+  factory KeeperDocument.fromJson(Map<String, dynamic> j) {
+    checkVersion(j);
+    final pages = j['pages'];
+    if (pages is! List) throw const FormatException('pages must be a list');
+    return KeeperDocument(
+      id: reqString(j, 'id'),
+      pages: [
+        for (final p in pages)
+          if (p is Map<String, dynamic>)
+            DocPage.fromJson(p)
+          else
+            throw const FormatException('page must be an object')
+      ],
+      sourcePdfBlobId: optString(j, 'sourcePdfBlobId'),
+      source: reqString(j, 'source'),
+      category: reqString(j, 'category'),
+      total: reqString(j, 'total'),
+      documentDateMs: optInt(j, 'documentDateMs'),
+      addedAtMs: reqInt(j, 'addedAtMs'),
+      suggestedDateIso: optString(j, 'suggestedDateIso'),
+      deletedAtMs: optInt(j, 'deletedAtMs'),
+    );
+  }
+}
+
+/// `documentDate` gives the document date, or the date added if it has none.
+int effectiveDateMs(KeeperDocument d, DateBasis basis) => switch (basis) {
+      DateBasis.documentDate => d.documentDateMs ?? d.addedAtMs,
+      DateBasis.dateAdded => d.addedAtMs,
+    };
+
+/// Every blob the document uses (originals, cleaned copies, thumbnails and
+/// the source PDF), each id once.
+Set<String> referencedBlobIds(KeeperDocument d) => {
+      for (final p in d.pages) ...[
+        p.originalBlobId,
+        if (p.cleanedBlobId != null) p.cleanedBlobId!,
+        if (p.thumbBlobId != null) p.thumbBlobId!,
+      ],
+      if (d.sourcePdfBlobId != null) d.sourcePdfBlobId!,
+    };
+
+/// App settings with their defaults.
+class AppSettings {
+  static const List<String> defaultCategories = [
+    'receipt',
+    'bill',
+    'id',
+    'warranty',
+    'school',
+    'other',
+  ];
+
+  /// Null follows the phone. When set, `en` or `tl`.
+  String? languageCode;
+  TextSizeChoice textSize;
+  DateBasis dateBasis;
+  int autoLockSeconds;
+  bool biometricEnabled;
+  int? lastBackupMs;
+  List<String> categories;
+
+  AppSettings({
+    this.languageCode,
+    this.textSize = TextSizeChoice.normal,
+    this.dateBasis = DateBasis.documentDate,
+    this.autoLockSeconds = 90,
+    this.biometricEnabled = false,
+    this.lastBackupMs,
+    List<String>? categories,
+  }) : categories = categories ?? List.of(defaultCategories);
+
+  Map<String, dynamic> toJson() => {
+        'v': schemaVersion,
+        'languageCode': languageCode,
+        'textSize': textSize.name,
+        'dateBasis': dateBasis.name,
+        'autoLockSeconds': autoLockSeconds,
+        'biometricEnabled': biometricEnabled,
+        'lastBackupMs': lastBackupMs,
+        'categories': categories,
+      };
+
+  /// A missing field takes its default and an unknown enum name or language
+  /// falls back to the default; a field of the wrong type is a
+  /// [FormatException].
+  factory AppSettings.fromJson(Map<String, dynamic> j) {
+    checkVersion(j);
+    final d = AppSettings();
+    final lang = optString(j, 'languageCode');
+    final cats = j['categories'];
+    if (cats != null && (cats is! List || cats.any((c) => c is! String))) {
+      throw const FormatException('categories must be a list of strings');
+    }
+    return AppSettings(
+      languageCode: (lang == 'en' || lang == 'tl') ? lang : null,
+      textSize: _enum(TextSizeChoice.values, j['textSize'], d.textSize),
+      dateBasis: _enum(DateBasis.values, j['dateBasis'], d.dateBasis),
+      autoLockSeconds: j.containsKey('autoLockSeconds')
+          ? reqInt(j, 'autoLockSeconds')
+          : d.autoLockSeconds,
+      biometricEnabled: j.containsKey('biometricEnabled')
+          ? reqBool(j, 'biometricEnabled')
+          : d.biometricEnabled,
+      lastBackupMs: optInt(j, 'lastBackupMs'),
+      categories: cats == null ? null : List<String>.from(cats as List),
+    );
+  }
+
+  static T _enum<T extends Enum>(List<T> values, Object? name, T fallback) {
+    if (name == null) return fallback;
+    if (name is! String) throw const FormatException('enum must be a string');
+    for (final v in values) {
+      if (v.name == name) return v;
+    }
+    return fallback;
+  }
+}
+
+// ---- JSON field helpers (shared by the repositories' parsing) ----
+
+void checkVersion(Map<String, dynamic> j) {
+  if (j['v'] != schemaVersion) {
+    throw FormatException('Unsupported schema version: ${j['v']}');
+  }
+}
+
+String reqString(Map<String, dynamic> j, String k) {
+  final v = j[k];
+  if (v is! String) throw FormatException('"$k" must be a string');
+  return v;
+}
+
+String? optString(Map<String, dynamic> j, String k) {
+  final v = j[k];
+  if (v != null && v is! String) throw FormatException('"$k" must be a string');
+  return v as String?;
+}
+
+int reqInt(Map<String, dynamic> j, String k) {
+  final v = j[k];
+  if (v is! int) throw FormatException('"$k" must be an integer');
+  return v;
+}
+
+int? optInt(Map<String, dynamic> j, String k) {
+  final v = j[k];
+  if (v != null && v is! int) throw FormatException('"$k" must be an integer');
+  return v as int?;
+}
+
+bool reqBool(Map<String, dynamic> j, String k) {
+  final v = j[k];
+  if (v is! bool) throw FormatException('"$k" must be true or false');
+  return v;
+}

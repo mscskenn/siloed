@@ -1,15 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The three text sizes the user can pick (Task 21 adds the setting).
-enum TextSizeChoice {
-  normal(1.0),
-  large(1.15),
-  extraLarge(1.3);
-
-  const TextSizeChoice(this.scale);
-
-  final double scale;
-}
+export 'text_size.dart';
 
 /// The "warm paper" look: cream background, deep green buttons, dark brown
 /// text, serif headings (bundled Noto Serif) and the platform sans font for
