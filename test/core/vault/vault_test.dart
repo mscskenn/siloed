@@ -34,11 +34,15 @@ void main() {
     File(p('blobs', 'x.tmp')).writeAsBytesSync([1]);
     File(p('blobs', '$blobId.tmp')).writeAsBytesSync([1]);
     File(p('records', 'y.tmp')).writeAsBytesSync([1]);
+    File(p('records', 'r1.0123456789abcdef.tmp')).writeAsBytesSync([1]);
+    File(p('blobs', '$blobId.0123456789abcdef.tmp')).writeAsBytesSync([1]);
 
     final v2 = Vault.open(root, key, deviceId: 'd');
     expect(File(p('blobs', 'x.tmp')).existsSync(), isFalse);
     expect(File(p('blobs', '$blobId.tmp')).existsSync(), isFalse);
     expect(File(p('records', 'y.tmp')).existsSync(), isFalse);
+    expect(File(p('records', 'r1.0123456789abcdef.tmp')).existsSync(), isFalse);
+    expect(File(p('blobs', '$blobId.0123456789abcdef.tmp')).existsSync(), isFalse);
     expect(await v2.blobs.get(blobId), [1, 2, 3]);
     expect((await v2.records.get('r1'))!.body, {'a': 1});
   });
