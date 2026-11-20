@@ -15,26 +15,28 @@ An offline, encrypted document keeper for Android, built in Flutter. It is for J
 4. **Auto-read values never save on their own.** John confirms or edits every suggestion.
 5. **No guessing.** If a requirement is unclear or a result is surprising, stop and ask John in plain language. Do not substitute silently.
 6. **Edge detection model gate (Task 1):** use free, pretrained, permissively licensed models only (Apache-2.0, MIT or BSD). Candidates, in order: M-LSD tiny (LiteRT), U2-Net small (u2netp), DocAligner by DocsaidLab (needs conversion). If no model passes the Task 1 test, **stop and tell John the same day**. Do not switch to a classical Hough/contour detector without his agreement.
+   - Outcome (2026-11-20): all three missed the 19/21 bar. **John chose DocAligner** (fastvit_sa24 ONNX via `flutter_onnxruntime`, global threshold 0.70), accepting 17/21 with zero crops cutting into the paper, and no screenshot rule. Details are in `docs/spike-results.md`.
 7. Tagalog strings are drafts. John reviews them before release.
 
-## Current state (2026-11-20, about 15:00)
-- Project created with `flutter create --org com.mscskenn --project-name dockeeper --platforms android .` in this folder (Task 0, Step 2 partly done).
-- The default Flutter demo app builds and runs on John's phone (`flutter run -d AB3S6R5425000511`).
-- **Still to do from Task 0:** `git init` and first commit, the manifest test, offline manifest edits (remove INTERNET and ACCESS_NETWORK_STATE with `tools:node="remove"`, `allowBackup="false"`, data extraction rules, `minSdk 24`), release build check. `android/app/build.gradle.kts` currently has `minSdk = flutter.minSdkVersion`, which must become `24`.
-- Docs (spec and plan) are already copied into `docs/superpowers/`.
+## Current state (2026-11-20, evening): Tasks 0 and 1 done, plan paused, **next is Task 2**
+- Git: work is on branch `phase1-android` (John chose this; `main` holds only the scaffold commit). Local only, no remote, never push.
+- **Task 0 done:** offline release manifest (INTERNET and ACCESS_NETWORK_STATE removed, backup off, `minSdk 24`), `test/release/manifest_test.dart` (tag `release`), `dart_test.yaml` (tags `release`, `device`).
+- **Task 1 done:** `docs/spike-results.md` is the binding outcome (chosen packages, versions, measured numbers, and every place a later task differs from the plan text). **Read it before any task from 3 on.** Raw evidence: `spike/results/1A.md`, `1B.md`, `1C.md`. `spike/` is a throwaway test app (`com.mscskenn.dockeeper.spike`), never shipped.
+- **How to resume:** use `superpowers:subagent-driven-development`. Its progress ledger is `.superpowers/sdd/2026-11-20-document-keeper-phase1-android/progress.md` (git-ignored). It records every ruling, every decision John made, deferred minor findings, and "CARRY TO TASK n" notes that must go into those tasks' dispatches. Read the ledger first, then continue at Task 2.
 
 ## Machine and device facts
 - Windows 11 laptop, 8 GB RAM. Use the real phone, not an emulator.
 - Flutter 3.50.1 stable at `C:\src\flutter`. Android SDK at `C:\Users\Kenn\AppData\Local\Android\Sdk`, SDK platform 36.
 - Android Studio may not be installed; the SDK came from the newer Android CLI. `sdkmanager` is deprecated and its NDK install failed, so **NDK r28c (28.2.13676358) was installed by hand** into `...\Android\sdk\ndk\28.2.13676358`. If Gradle asks for another NDK version and cannot install it, do the same: download the matching NDK zip, rename the folder to the full version number, and check that `source.properties` has the matching `Pkg.Revision`.
 - `flutter doctor`: Flutter, Android toolchain and Windows version pass. The Chrome and Visual Studio cross marks are expected and fine (this project is Android only).
-- Test phone: BRP NX1, Android 16 (API 36), arm64, device ID `AB3S6R5425000511`. Its system logs show Huawei/Honor-style tags (`Hw...`), so it may not have Google Play services. Check that ML Kit bundled OCR and the Keystore biometric work without them (Task 1).
+- Test phone: HONOR X9c (BRP-NX1), Android 16 (API 36), arm64, device ID `AB3S6R5425000511`. Google Play services are present (checked in Task 1). ML Kit uses the model bundled in the APK.
+- CMake: the SDK's `cmake/3.22.1` (with Ninja) is used by opencv_dart; `sdkmanager` cannot install packages on this machine ("Failed to connect to remote repository"). JAVA_HOME = `C:\Program Files\Android\Android Studio\jbr`. OpenCV compiles from source (~20 min per build mode, heavy on 8 GB RAM): run one build at a time.
 - Windows Developer Mode was requested but not confirmed. If a plugin build fails with a symlink error, turn it on (`start ms-settings:developers`).
 - Dad's phone is the same model as the test phone: HONOR X9c (BRP-NX1), Android 16, about 12 GB RAM, arm64 (confirmed by John 2026-11-20), so the app is built for arm64 only. He uses no screen lock (so no fingerprint unlock on his phone). Install on it only for final acceptance.
 
 ## Test photos and privacy
-- John has about 14 extra sample photos (electric bills, thesis pages, two National ID screenshots) plus 3 Fung's Garment receipts. They are on his computer, not in this repo yet. Ask John for the folder.
-- **Never commit the National ID screenshots or any personal documents.** Keep the repo private and keep real ID images out of git (put them in a git-ignored folder). The plan allows `test/fixtures/` for other samples, but only if the repo stays private.
+- The 21 sample photos are in `private/fixtures/` (f01–f21) and the two National ID screenshots in `private/ids/`. Both folders are git-ignored; the originals are in `C:\Users\Kenn\Pictures\extras`. Their hand-marked corners (coordinates only, approved by John) are committed in `test/fixtures/corners.json`.
+- **Never commit the National ID screenshots or any personal documents.** John decided that **all** real photos stay out of git (only coordinates and summary numbers are committed); this overrides the plan's `test/fixtures/` images. Copies of the 21 photos (not the IDs) are inside the spike app's private storage on John's phone (John chose to leave them; uninstall the spike app before handover, Task 22).
 - Known hard cases from the samples: busy fabric and wood-floor backgrounds, stacked page edges, upside-down pages that need a rotate button, screenshots that have no background to crop, and phone shadows.
 
 ## Working with John
