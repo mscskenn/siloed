@@ -6,9 +6,10 @@
 # private/ (git-ignored).
 #
 #   spike/tool/edge_device.sh check      # adb device, airplane mode, Wi-Fi (read only)
-#   spike/tool/edge_device.sh push       # models (.tflite + u2netp.onnx) + 21 fixtures + 2 ID screenshots
-#   spike/tool/edge_device.sh push-u2netp  # round 2: u2netp.onnx + the 2 ID screenshots only
-#   spike/tool/edge_device.sh pull       # files/edge_results/*.json (+ u2netp_masks/*.bin) -> private/edge_results/
+#   spike/tool/edge_device.sh push       # models (.tflite + .onnx) + 21 fixtures + 2 ID screenshots
+#   spike/tool/edge_device.sh push-u2netp      # round 2: u2netp.onnx + the 2 ID screenshots only
+#   spike/tool/edge_device.sh push-docaligner  # round 3: DocAligner .onnx + the 2 ID screenshots only
+#   spike/tool/edge_device.sh pull       # files/edge_results/*.json (+ u2netp_masks/, docaligner_heatmaps/) -> private/edge_results/
 #   spike/tool/edge_device.sh clean-ids  # delete the ID screenshots from the phone
 #   spike/tool/edge_device.sh list       # list what is in the app's files dir
 set -euo pipefail
@@ -42,6 +43,7 @@ case "${1:-}" in
   push)
     push_dir "$PRIV/models_download" "*.tflite" models
     push_dir "$PRIV/models_download/u2netp" "*.onnx" models
+    push_dir "$PRIV/models_download/docaligner" "*.onnx" models
     push_dir "$PRIV/fixtures" "*.jpg" fixtures
     push_dir "$PRIV/ids" "*.jpg" ids
     adb shell "ls $TMP" || true
@@ -51,26 +53,33 @@ case "${1:-}" in
     push_dir "$PRIV/ids" "*.jpg" ids
     adb shell "ls $TMP" || true
     ;;
+  push-docaligner)
+    push_dir "$PRIV/models_download/docaligner" "*.onnx" models
+    push_dir "$PRIV/ids" "*.jpg" ids
+    adb shell "ls $TMP" || true
+    ;;
   pull)
     mkdir -p "$PRIV/edge_results"
     for f in $(adb shell "run-as $PKG ls files/edge_results" | tr -d '\r' | grep '\.json$'); do
       adb exec-out "run-as $PKG cat files/edge_results/$f" > "$PRIV/edge_results/$f"
       echo "pulled $f ($(wc -c < "$PRIV/edge_results/$f") bytes)"
     done
-    if adb shell "run-as $PKG ls files/edge_results/u2netp_masks" >/dev/null 2>&1; then
-      mkdir -p "$PRIV/edge_results/u2netp_masks"
-      n=0
-      for f in $(adb shell "run-as $PKG ls files/edge_results/u2netp_masks" | tr -d '\r'); do
-        adb exec-out "run-as $PKG cat files/edge_results/u2netp_masks/$f" > "$PRIV/edge_results/u2netp_masks/$f"
-        n=$((n+1))
-      done
-      echo "pulled $n u2netp masks"
-    fi
+    for sub in u2netp_masks docaligner_heatmaps; do
+      if adb shell "run-as $PKG ls files/edge_results/$sub" >/dev/null 2>&1; then
+        mkdir -p "$PRIV/edge_results/$sub"
+        n=0
+        for f in $(adb shell "run-as $PKG ls files/edge_results/$sub" | tr -d '\r'); do
+          adb exec-out "run-as $PKG cat files/edge_results/$sub/$f" > "$PRIV/edge_results/$sub/$f"
+          n=$((n+1))
+        done
+        echo "pulled $n files from $sub"
+      fi
+    done
     ;;
   clean-ids)
     adb shell "run-as $PKG rm -rf files/ids"
     adb shell "run-as $PKG ls files" ;;
   list)
     adb shell "run-as $PKG ls -lR files" ;;
-  *) echo "usage: $0 check|push|push-u2netp|pull|clean-ids|list" >&2; exit 2 ;;
+  *) echo "usage: $0 check|push|push-u2netp|push-docaligner|pull|clean-ids|list" >&2; exit 2 ;;
 esac

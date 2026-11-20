@@ -2,6 +2,7 @@
 library;
 
 export 'src/detect.dart';
+export 'src/docaligner.dart';
 export 'src/maskquad.dart';
 export 'src/mlsd.dart';
 export 'src/score.dart';

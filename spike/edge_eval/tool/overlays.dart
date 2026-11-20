@@ -4,6 +4,8 @@
 //       [--params demo|utils] [--threshold t] [--center faithful|map] [--tag name]
 //   dart run tool/overlays.dart <corners.json> <fixtures dir> <u2netp.json> <out dir> --u2netp [--threshold t]
 //       (round 2: also writes <id>_u2netp_mask.png, the 320x320 saliency mask upscaled to the overlay size)
+//   dart run tool/overlays.dart <corners.json> <fixtures dir> <docaligner.json> <out dir> --docaligner [--threshold t]
+//       (round 3: <id>_docaligner.jpg)
 //
 // For each fixture (not the ID screenshots): the photo, long edge 1000 px, with
 // the marked paper quad in green and the detected quad in red (orange when the
@@ -44,7 +46,10 @@ void main(List<String> args) {
   final tag = opt('--tag') ?? '';
   final u2 = args.contains('--u2netp');
   final masksDir = '${File(resultPath).parent.path}/u2netp_masks';
-  final v = u2
+  final da = args.contains('--docaligner');
+  final v = da
+      ? evalDocAligner(resultPath, '${File(resultPath).parent.path}/docaligner_heatmaps', fixtures, threshold: threshold)
+      : u2
       ? evalU2netp(resultPath, masksDir, fixtures, threshold: threshold)
       : evalVariant(resultPath, fixtures, params: params, threshold: threshold, faithfulCenter: faithful);
   for (final e in v.fixtures) {
@@ -57,7 +62,7 @@ void main(List<String> args) {
       drawQuad(small, e.detection.candidate!, s, img.ColorRgb8(255, 150, 0), 3);
     }
     drawQuad(small, e.detection.quad, s, img.ColorRgb8(230, 0, 0), 3);
-    final name = u2 ? '${fx.id}_u2netp$tag.jpg' : '${fx.id}_${v.variant}_${params.name}$tag.jpg';
+    final name = da ? '${fx.id}_docaligner$tag.jpg' : u2 ? '${fx.id}_u2netp$tag.jpg' : '${fx.id}_${v.variant}_${params.name}$tag.jpg';
     if (u2) {
       final m = File('$masksDir/${fx.file}.bin').readAsBytesSync();
       final mi = img.Image.fromBytes(width: 320, height: 320, bytes: m.buffer, numChannels: 1);

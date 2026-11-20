@@ -1,8 +1,8 @@
 // Task 1C: document-edge model evaluation on the phone (round 1 M-LSD tiny,
-// round 2 u2netp).
+// round 2 u2netp, round 3 DocAligner).
 //
 // Needs (pushed with tool/edge_device.sh, never in assets or git):
-//   files/models/*.tflite, files/models/u2netp.onnx, files/fixtures/*.jpg, files/ids/*.jpg
+//   files/models/*.tflite, files/models/*.onnx, files/fixtures/*.jpg, files/ids/*.jpg
 // Writes files/edge_results/<variant>.json (pulled into private/edge_results).
 //
 // Pre-processing follows navervision/mlsd utils.py pred_squares():
@@ -301,5 +301,124 @@ void main() {
     result['images'] = perImage;
     File('${outDir.path}/u2netp.json').writeAsStringSync(jsonEncode(result));
     dk('U2 wrote ${perImage.length} images');
+  }, timeout: const Timeout(Duration(minutes: 30)));
+
+  // Round 3: DocAligner (fastvit_sa24 heatmap model) through ONNX Runtime.
+  // Pre-processing follows DocAligner docaligner/heatmap_reg/infer.py
+  // `preprocess` (README: the image is passed in BGR, cv2 order):
+  //   BGR image -> cb.imresize to 256x256 (cv2.resize INTER_LINEAR, aspect not
+  //   kept, no centre crop) -> HWC to CHW -> float32 / 255 -> [1, 3, 256, 256].
+  // Post-processing: package:edge_eval docaligner.dart (port of `postprocess`).
+  // Each image's raw heatmap is saved (float32 bytes) so the host can redo it.
+  testWidgets('1C round 3: DocAligner (ONNX Runtime) on fixtures', (tester) async {
+    final files = await getApplicationSupportDirectory();
+    final model = File('${files.path}/models/fastvit_sa24_h_e_bifpn_256_fp32.onnx');
+    expect(model.existsSync(), isTrue);
+    final images = <File>[
+      ...Directory('${files.path}/fixtures').listSync().whereType<File>(),
+      ...Directory('${files.path}/ids').listSync().whereType<File>(),
+    ]..sort((a, b) => a.path.compareTo(b.path));
+    final outDir = Directory('${files.path}/edge_results')..createSync(recursive: true);
+    final hmDir = Directory('${outDir.path}/docaligner_heatmaps')..createSync(recursive: true);
+    final result = <String, Object?>{'variant': 'docaligner', 'modelBytes': model.lengthSync()};
+
+    String status(String key) =>
+        File('/proc/self/status').readAsLinesSync().firstWhere((l) => l.startsWith(key), orElse: () => '$key ?');
+    result['memBefore'] = {'VmRSS': status('VmRSS'), 'VmHWM': status('VmHWM')};
+
+    final ort = OnnxRuntime();
+    final swCold = Stopwatch()..start();
+    final session = await ort.createSession(model.path,
+        options: OrtSessionOptions(providers: [OrtProvider.CPU], intraOpNumThreads: 4));
+    result['sessionCreateMs'] = swCold.elapsedMilliseconds;
+    result['inputNames'] = session.inputNames;
+    result['outputNames'] = session.outputNames;
+    result['inputs'] = await session.getInputInfo();
+    result['outputs'] = await session.getOutputInfo();
+    dk('DA session create ${result['sessionCreateMs']} ms');
+    dk('DA inputs=${result['inputs']}');
+    dk('DA outputs=${result['outputs']}');
+
+    const size = 256;
+    final perImage = <Map<String, Object?>>[];
+    var first = true;
+    for (final imf in [images.first, ...images]) {
+      final name = imf.uri.pathSegments.last;
+      final group = imf.parent.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      final bytes = imf.readAsBytesSync();
+      final sw = Stopwatch()..start();
+      final bgr = cv.imdecode(bytes, cv.IMREAD_COLOR | cv.IMREAD_IGNORE_ORIENTATION);
+      final tDecode = sw.elapsedMicroseconds;
+      final srcW = bgr.cols, srcH = bgr.rows;
+
+      sw.reset();
+      final small = cv.resize(bgr, (size, size), interpolation: cv.INTER_LINEAR);
+      final px = small.data; // BGR, HWC
+      final input = Float32List(3 * size * size);
+      for (var p = 0; p < size * size; p++) {
+        for (var c = 0; c < 3; c++) {
+          input[c * size * size + p] = px[3 * p + c] / 255.0;
+        }
+      }
+      final tResize = sw.elapsedMicroseconds;
+      bgr.dispose();
+      small.dispose();
+
+      sw.reset();
+      final inVal = await OrtValue.fromList(input, [1, 3, size, size]);
+      final outs = await session.run({session.inputNames[0]: inVal});
+      final hmName = outs.containsKey('heatmap') ? 'heatmap' : session.outputNames[0];
+      final hm = outs[hmName]!;
+      final hmShape = hm.shape; // expected [1, 4, H, W]
+      final flat = await hm.asFlattenedList();
+      final others = <String, Object?>{};
+      for (final e in outs.entries) {
+        if (e.key == hmName) continue;
+        final l = await e.value.asFlattenedList();
+        others[e.key] = {'shape': e.value.shape, 'values': l.length <= 16 ? l : 'len ${l.length}'};
+      }
+      await inVal.dispose();
+      for (final v in outs.values) {
+        await v.dispose();
+      }
+      final tInfer = sw.elapsedMicroseconds;
+
+      sw.reset();
+      final ch = hmShape[1], hh = hmShape[2], hw = hmShape[3];
+      final pred = Float32List(ch * hh * hw);
+      for (var i = 0; i < pred.length; i++) {
+        pred[i] = (flat[i] as num).toDouble();
+      }
+      final det = detectFromHeatmap(pred, hh, hw, srcW, srcH, confidenceThreshold: 0.0);
+      final tPost = sw.elapsedMicroseconds;
+
+      if (first) {
+        result['firstRun'] = {'decode': tDecode, 'resize': tResize, 'inference': tInfer, 'post': tPost};
+        dk('DA first (cold) run: infer=${tInfer ~/ 1000} post=${tPost ~/ 1000} ms');
+      } else {
+        File('${hmDir.path}/$name.f32').writeAsBytesSync(pred.buffer.asUint8List());
+        perImage.add({
+          'file': name,
+          'group': group,
+          'srcW': srcW,
+          'srcH': srcH,
+          'heatmapShape': hmShape,
+          'otherOutputs': others,
+          'us': {'decode': tDecode, 'resize': tResize, 'inference': tInfer, 'post': tPost, 'total': tResize + tInfer + tPost},
+          'det': det.toJson(),
+        });
+        dk('DA ${group == 'ids' ? 'id' : name} ${srcW}x$srcH hm=$hmShape decode=${tDecode ~/ 1000} '
+            'resize=${tResize ~/ 1000} infer=${tInfer ~/ 1000} post=${tPost ~/ 1000} ms '
+            'corners=${det.squareCount} conf=${det.confidence.toStringAsFixed(3)} fallback=${det.usedFallback}');
+      }
+      first = false;
+    }
+    await session.close();
+    result['memAfter'] = {'VmRSS': status('VmRSS'), 'VmHWM': status('VmHWM')};
+    dk('DA memory before ${result['memBefore']} after ${result['memAfter']}');
+    result['inputSize'] = size;
+    result['images'] = perImage;
+    File('${outDir.path}/docaligner.json').writeAsStringSync(jsonEncode(result));
+    dk('DA wrote ${perImage.length} images');
   }, timeout: const Timeout(Duration(minutes: 30)));
 }

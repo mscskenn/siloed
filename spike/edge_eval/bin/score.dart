@@ -38,7 +38,16 @@ void main(List<String> args) {
   final faithful = (opt('--center') ?? 'faithful') == 'faithful';
   final detail = opt('--detail');
   if (args.contains('--u2netp')) {
-    scoreU2netp(fixtures, args[1], threshold);
+    final d = args[1];
+    scoreHost('u2netp', 'rules: mask >= 128, largest 4-connected region (>= 1% of mask), hull -> 4 sides by least added area, confidence = region area / quad area, region touching all 4 borders -> full frame',
+        (t) => evalU2netp('$d/u2netp.json', '$d/u2netp_masks', fixtures, threshold: t), threshold);
+    return;
+  }
+  if (args.contains('--docaligner')) {
+    final d = args[1];
+    scoreHost('docaligner', 'rules: DocAligner heatmap_reg postprocess (bilinear to full size, < 0.3 -> 0, Otsu, largest external contour centroid), '
+        'channels 0..3 = TL,TR,BR,BL, fewer than 4 corners -> full frame, confidence = weakest channel peak',
+        (t) => evalDocAligner('$d/docaligner.json', '$d/docaligner_heatmaps', fixtures, threshold: t), threshold);
     return;
   }
   final paramSets = paramsSel == null ? MlsdParams.all : MlsdParams.all.where((p) => p.name == paramsSel).toList();
@@ -147,12 +156,10 @@ void main(List<String> args) {
   }
 }
 
-void scoreU2netp(List<Fixture> fixtures, String dir, double threshold) {
-  final json = '$dir/u2netp.json', masks = '$dir/u2netp_masks';
-  stdout.writeln('u2netp; rules: mask >= 128, largest 4-connected region (>= 1% of mask), hull -> 4 sides by least added area, '
-      'confidence = region area / quad area, region touching all 4 borders -> full frame; threshold: $threshold');
+void scoreHost(String label, String rules, VariantEval Function(double t) ev, double threshold) {
+  stdout.writeln('$label; $rules; threshold: $threshold');
 
-  final v0 = evalU2netp(json, masks, fixtures, threshold: 0.0);
+  final v0 = ev(0.0);
   var maxDiff = 0.0, mismatch = 0;
   for (final e in v0.images) {
     final h = e.detection.candidate, p = e.phoneQuad;
@@ -165,10 +172,10 @@ void scoreU2netp(List<Fixture> fixtures, String dir, double threshold) {
       maxDiff = math.max(maxDiff, (h[k] - p![k]).abs());
     }
   }
-  stdout.writeln('\n== reproducibility (host geometry from pulled masks vs phone candidate, thr 0)');
+  stdout.writeln('\n== reproducibility (host geometry from the pulled model outputs vs phone candidate, thr 0)');
   stdout.writeln('images=${v0.images.length} null-mismatch=$mismatch max |host-phone| = ${maxDiff.toStringAsFixed(3)} px');
 
-  final v = evalU2netp(json, masks, fixtures, threshold: threshold);
+  final v = ev(threshold);
   final tot = [for (final e in v.images) e.us['total']!];
   stdout.writeln('\n== summary (threshold $threshold)');
   stdout.writeln('model bytes | input | pass/21 | IDs fallback | fallbacks/21 | median total ms | max total ms | '
@@ -188,7 +195,7 @@ void scoreU2netp(List<Fixture> fixtures, String dir, double threshold) {
   var bestAt = '';
   for (final c in confs) {
     final t = c == 0.0 ? 0.0 : c + 1e-9;
-    final vt = evalU2netp(json, masks, fixtures, threshold: t);
+    final vt = ev(t);
     final ids = vt.ids.where((e) => e.detection.usedFallback).length;
     final fb = vt.fixtures.where((e) => e.detection.usedFallback).length;
     parts.add('t>${c.toStringAsFixed(3)}: ${vt.passCount}/21 ids $ids/${vt.ids.length} fb $fb');
@@ -201,13 +208,15 @@ void scoreU2netp(List<Fixture> fixtures, String dir, double threshold) {
   stdout.writeln(bestAt);
   stdout.writeln('   ${parts.join(' | ')}');
 
-  stdout.writeln('\n== detail u2netp threshold=$threshold');
-  stdout.writeln('id | expect | max corner err % | inward cut % | fallback | border rule | conf | region px | total ms | pass');
+  stdout.writeln('\n== detail $label threshold=$threshold');
+  stdout.writeln('id | expect | max corner err % | inward cut % | fallback | border rule | conf | '
+      '${label == 'docaligner' ? 'corners found' : 'region px'} | total ms | pass');
   for (final e in v.fixtures) {
     final s = e.score!;
     stdout.writeln('${e.fixture!.id} | ${e.fixture!.expectFullFrame ? 'full_frame' : 'quad'} | ${pct(s.cornerErr)} | '
         '${pct(s.cut)} | ${e.detection.usedFallback ? 'yes' : 'no'} | ${e.detection.candidateScore == 1.0 ? 'yes' : 'no'} | '
-        '${e.detection.confidence.toStringAsFixed(3)} | ${e.detection.mergedCount} | ${ms(e.us['total']!)} | ${s.pass ? 'PASS' : 'FAIL'}');
+        '${e.detection.confidence.toStringAsFixed(3)} | ${label == 'docaligner' ? e.detection.squareCount : e.detection.mergedCount} | '
+        '${ms(e.us['total']!)} | ${s.pass ? 'PASS' : 'FAIL'}');
   }
   for (final e in v.ids) {
     final w = e.srcW, h = e.srcH;

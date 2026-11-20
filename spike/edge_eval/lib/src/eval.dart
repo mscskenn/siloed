@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'detect.dart';
+import 'docaligner.dart';
 import 'maskquad.dart';
 import 'mlsd.dart';
 import 'score.dart';
@@ -153,6 +155,31 @@ VariantEval evalVariant(
 /// Round 2: u2netp. Re-runs the mask -> quad geometry on the host from the
 /// pulled 320x320 masks (`<masksDir>/<file>.bin`), with one global threshold.
 VariantEval evalU2netp(String resultJsonPath, String masksDir, List<Fixture> fixtures, {required double threshold}) {
+  return _evalFromModelOutput(resultJsonPath, fixtures, (im, size, srcW, srcH) {
+    final file = im['file'] as String;
+    final mask = File('$masksDir/$file.bin').readAsBytesSync();
+    if (mask.length != size * size) throw StateError('$file: mask has ${mask.length} bytes');
+    return detectFromMask(mask, size, size, srcW: srcW, srcH: srcH, confidenceThreshold: threshold);
+  });
+}
+
+/// Round 3: DocAligner. Re-runs the heatmap -> corners post-processing on the
+/// host from the pulled raw heatmaps (`<heatmapsDir>/<file>.f32`, float32,
+/// shape `heatmapShape` [1, 4, H, W]).
+VariantEval evalDocAligner(String resultJsonPath, String heatmapsDir, List<Fixture> fixtures, {required double threshold}) {
+  return _evalFromModelOutput(resultJsonPath, fixtures, (im, size, srcW, srcH) {
+    final file = im['file'] as String;
+    final shape = [for (final v in im['heatmapShape'] as List) v as int];
+    final bytes = File('$heatmapsDir/$file.f32').readAsBytesSync();
+    final hm = bytes.buffer.asFloat32List(bytes.offsetInBytes, bytes.length ~/ 4);
+    if (hm.length != shape[1] * shape[2] * shape[3]) throw StateError('$file: heatmap has ${hm.length} values');
+    return detectFromHeatmap(Float32List.fromList(hm), shape[2], shape[3], srcW.toInt(), srcH.toInt(),
+        confidenceThreshold: threshold);
+  });
+}
+
+VariantEval _evalFromModelOutput(String resultJsonPath, List<Fixture> fixtures,
+    Detection Function(Map<String, dynamic> im, int size, double srcW, double srcH) detect) {
   final j = jsonDecode(File(resultJsonPath).readAsStringSync()) as Map<String, dynamic>;
   final size = j['inputSize'] as int;
   final byFile = {for (final f in fixtures) f.file: f};
@@ -161,9 +188,7 @@ VariantEval evalU2netp(String resultJsonPath, String masksDir, List<Fixture> fix
     final file = im['file'] as String;
     final group = im['group'] as String;
     final srcW = (im['srcW'] as num).toDouble(), srcH = (im['srcH'] as num).toDouble();
-    final mask = File('$masksDir/$file.bin').readAsBytesSync();
-    if (mask.length != size * size) throw StateError('$file: mask has ${mask.length} bytes');
-    final det = detectFromMask(mask, size, size, srcW: srcW, srcH: srcH, confidenceThreshold: threshold);
+    final det = detect(im, size, srcW, srcH);
     final fx = group == 'fixtures' ? byFile[file] : null;
     if (group == 'fixtures' && fx == null) throw StateError('no fixture entry for $file');
     if (fx != null && (fx.width != srcW || fx.height != srcH)) {
@@ -190,5 +215,5 @@ VariantEval evalU2netp(String resultJsonPath, String masksDir, List<Fixture> fix
     ));
   }
   out.sort((a, b) => (a.fixture?.id ?? 'z${a.file}').compareTo(b.fixture?.id ?? 'z${b.file}'));
-  return VariantEval('u2netp', j['modelBytes'] as int, [1, 3, size, size], j['outputs'] as List, out, null);
+  return VariantEval(j['variant'] as String, j['modelBytes'] as int, [1, 3, size, size], j['outputs'] as List, out, null);
 }
