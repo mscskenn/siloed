@@ -82,7 +82,7 @@ Decision (John): keep opencv_dart; the fallback (`Matrix.setPolyToPoly` through 
 
 Tried in CLAUDE.md order. All three failed the plan's bar (19 of 21 plus both IDs full frame); John then chose DocAligner and set a new bar.
 
-| | M-LSD tiny 512 fp16 (utils params, thr 0.94) | u2netp (thr 0.75) | **DocAligner fastvit_sa24 (thr 0.67)** |
+| | M-LSD tiny 512 fp16 (utils params, thr 0.94) | u2netp (thr 0.75) | **DocAligner fastvit_sa24 (thr 0.70, John's choice)** |
 |---|---|---|---|
 | Pass /21 | 13 | 18 | **17** |
 | IDs full frame | 1/2 | 1/2 | 1/2 |
@@ -98,18 +98,18 @@ Tried in CLAUDE.md order. All three failed the plan's bar (19 of 21 plus both ID
 - The plan's "under 10 MB" limit is waived for it (the spec accepts a 1 to 2 GB app).
 - Runtime: flutter_onnxruntime 1.9.0 (MIT), CPU, 4 intra-op threads. ONNX Runtime adds about **28.7 MB per ABI** (`libonnxruntime.so` 28,637,280 B + `libonnxruntime4j_jni.so` 83,224 B).
 - The 17 passes: 4 misses are f10 (quad too big, includes stacked sheets) and full-frame fallbacks f17, f18, f19 (a corner was not found; safe). IDs: ID 1 full frame, ID 2 returns an inner rectangle (confident, so this is not caught).
-- Accepted bar: **17 of 21 with zero cuts into the paper**. M-LSD and u2netp are dropped.
+- Accepted bar: **17 of 21 with zero cuts into the paper**, at the global threshold **0.70** (John's choice). M-LSD and u2netp are dropped. The "zero cuts" result relies on the threshold keeping f07-type full-frame receipts out: f07 has 4 confident-looking corners at confidence 0.666 whose quad would cut 7.37% into the paper, and ID 1 sits at 0.663. The nearest values are 0.666 (f07) below 0.70 and 0.735 (f16) above it; the scorer at 0.70 gives the same 17/21, 0 cuts over 3%, IDs 1/2 as at 0.67 (the old 0.67 left only 0.004 margin).
 - **No screenshot rule:** DocAligner runs on every image, including screenshots. A screenshot may be cropped to an inner rectangle (the ID 2 case). The original is always kept and corners can be set by hand. (No fixture file has camera make/model EXIF, so a "no camera info" rule would have skipped every import; John also declined a shape-based rule.)
 - Model files go in `assets/models/` in Task 12. Whether the model file is git-tracked is decided in Task 12 (the model is public, Apache-2.0).
 
 DocAligner technical contract (from 1C round 3; Task 12 must follow it exactly):
-- Tensors: input `img` float32 `[-1, 3, 256, 256]`, output `heatmap` float32 `[-1, 4, 128, 128]`. No "document present" output. Channel order 0..3 = TL, TR, BR, BL (identity mapping to `corners.json`).
+- Tensors: input `img` float32 `[-1, 3, 256, 256]`, output `heatmap` float32 `[-1, 4, 128, 128]`. No "document present" output. Channel order 0..3 = TL, TR, BR, BL (identity mapping to `corners.json`). The order was not taken on trust from the README: it was confirmed against the hand-marked corners on every fixture where 4 corners were found (16 fixtures: f01-f04, f07-f16, f20, f21; plus both ID screenshots), where the identity mapping gives errors of 0.24 to 4.16% of the diagonal.
 - Pre-processing: image in **BGR**, resize to 256x256 with `INTER_LINEAR` (aspect not kept), HWC to CHW, float32 / 255. Decode in the stored frame.
 - Post-processing: per channel, bilinear resize of the 128x128 heatmap to the full photo size, set values under 0.3 to 0, `uint8(x * 255)`, Otsu threshold, external contours (at least 3 vertices), centroid (`m10/(m00+1e-5)`) of the single largest-area contour. A channel with a tied largest area gives no corner.
-- Our rules: fewer than 4 corners gives full frame. Confidence = the weakest channel's heatmap peak. Below threshold **0.67** gives full frame. Fallbacks are full frame and set `needsCornerCheck` (the "Check corners" badge).
+- Our rules: fewer than 4 corners gives full frame. Confidence = the weakest channel's heatmap peak. Below threshold **0.70** (John's choice, see below) gives full frame. Fallbacks are full frame and set `needsCornerCheck` (the "Check corners" badge).
 - Cost: session creation 436 ms, first inference 262 ms plus 112 ms post. Peak process memory (VmHWM) 671,348 kB, about 320 MB above the level before the model was loaded.
 
-New acceptance for Task 12 (replaces the plan's "9 of 10 within 3%"): on the 21 fixtures, **at least 17 within 3% of the image diagonal with no result cutting more than 3% inside the paper**; fallbacks are full frame with `needsCornerCheck`.
+New acceptance for Task 12 (replaces the plan's "9 of 10 within 3%"): on the 21 fixtures, **at least 17 within 3% of the image diagonal with no result cutting more than 3% inside the paper**, at global threshold 0.70 (no cuts relies on that threshold rejecting f07-type receipts); fallbacks are full frame with `needsCornerCheck`.
 
 ### 5. ML Kit text recognition (bundled Latin)
 
@@ -124,7 +124,7 @@ New acceptance for Task 12 (replaces the plan's "9 of 10 within 3%"): on the 21 
 | Model in the APK | yes, 35 entries under `assets/mlkit-google-ocr-models/`, 1,486,803 bytes, plus `libmlkit_google_ocr_pipeline.so` (11.1 MB arm64) |
 | Without Google Play services | **Not tested** (this phone has GMS) |
 
-Note: the three OCR timings above are single runs, kept as printed as printed in 1A.md (the raw file gives one number per path, not three). The native SDK is under Google's ML Kit terms, not open source.
+Note: the three OCR timings above are single runs, kept as printed in 1A.md (the raw file gives one number per path, not three). The native SDK is under Google's ML Kit terms, not open source.
 
 ### 6. pdfrx 3.1.0
 
@@ -186,7 +186,7 @@ Rule (ruling R4): tests of native packages (opencv_dart, pdfrx, onnxruntime) run
 ## Release manifest and size (committed spike, release, debug-signed)
 
 - Permissions in the merged release manifest: CAMERA, USE_FINGERPRINT, USE_BIOMETRIC, RECORD_AUDIO, WRITE_EXTERNAL_STORAGE, READ_EXTERNAL_STORAGE. **No INTERNET, no ACCESS_NETWORK_STATE.**
-- `tools:node="remove"` was **rejected** for INTERNET/ACCESS_NETWORK_STATE added by `com.google.android.datatransport:transport-backend-cct:2.3.3` (both), and for ACCESS_NETWORK_STATE added by `androidx.media3:media3-common:1.9.0` and `transport-runtime:2.2.6`. opencv_dart added none.
+- Our `tools:node="remove"` removed (merger report: REJECTED) the INTERNET/ACCESS_NETWORK_STATE that `com.google.android.datatransport:transport-backend-cct:2.3.3` tried to add (both), and the ACCESS_NETWORK_STATE that `androidx.media3:media3-common:1.9.0` and `transport-runtime:2.2.6` tried to add. opencv_dart added none.
 - Fat APK (3 ABIs): 127,707,769 bytes. opencv_dart `libdartcv.so` arm64 9,460,736 B (armeabi-v7a 6,427,608, x86_64 13,796,072). Other arm64 libs: libflutter 11.3 MB, ML Kit OCR 11.1 MB (+1.5 MB model), pdfium 6.6 MB, libapp 4.6 MB. ONNX Runtime adds about 28.7 MB per ABI on top (measured in a debug APK). The DocAligner model (83 MB) is an asset on top of that.
 - Release build needs R8 rules: `-dontwarn` for the optional ML Kit non-Latin classes (`spike/android/app/proguard-rules.pro`, from `missing_rules.txt`) and `-keep class ai.onnxruntime.** { *; }`. (The ONNX keep rule was added but no release build with it was made.)
 
@@ -196,12 +196,12 @@ Rule (ruling R4): tests of native packages (opencv_dart, pdfrx, onnxruntime) run
 |---|---|---|---|
 | 1 | Edge model is a TFLite model run through `tflite_flutter` (M-LSD/other), under 10 MB, 9 of 10 within 3% | **DocAligner** (ONNX, 83 MB) via **flutter_onnxruntime 1.9.0**. `tflite_flutter` is not used. New Task 12 acceptance as in item 4 (17 of 21 within 3%, no cut over 3%, fallback full frame plus "Check corners"). No screenshot rule. | 12 |
 | 2 | AES-256-GCM on whole blobs | Store every blob as **1 MiB pieces**, each AES-256-GCM, AAD = blob id + piece index + last-piece flag. One 20 MB buffer took 6.6 s (fail), 0.42 s as pieces. `Aead` interface unchanged. Argon2id stays at `KdfParams.standard`. | 3, 4, 20 |
-| 3 | HEIC import | opencv cannot decode HEIC. Decode via Android `ImageDecoder` (method channel, API 28+) before cleanup. | 11, 15 |
+| 3 | HEIC import | opencv cannot decode HEIC. Decode via Android `ImageDecoder` (method channel, API 28+) before cleanup. | 11, 14, 15 |
 | 4 | Camera plugin permissions | Remove `RECORD_AUDIO`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` with `tools:node="remove"`. The camera temp file must be deleted in `try/finally` (D1). Captures are 12 MP (3000x4000), accepted. | 16 |
 | 5 | Biometric unlock | Optional. Show only when it really works (`canAuthenticate()` can report success with 0 fingerprints; key creation then throws). A read returning null without a prompt means "fingerprints changed". Father's phone has no screen lock, so password plus printed recovery key. | 9 |
 | 6 | Build targets | **arm64 only** (`--target-platform android-arm64` / split-per-abi). Both phones are HONOR X9c. | 22, all builds |
 | 7 | Tests for native packages | Device-only integration tests (ruling R4). Host tests only for pure Dart and `cryptography`. | all builds |
-| 8 | pdfrx in the app | Adding pdfrx (or opencv_dart) breaks plain `flutter test` on this laptop. **Decision deferred to Task 13, ask John.** | 13, 18 |
+| 8 | pdfrx in the app | Adding pdfrx (or opencv_dart) breaks plain `flutter test` on this laptop. **Decision deferred to Task 13, ask John.** | 13, 14, 18 |
 | 9 | dartcv keep-list | Trap: any profile/release build rewrites `.dart_tool/hooks_runner/shared/dartcv4/dartcv_keep.txt` from the symbols that build uses, and later debug builds link a 757 KB `libdartcv.so` that fails with `Failed to lookup symbol 'std_VecUChar_new'`. Fix: move the keep-list out of `.dart_tool`, delete the hook's cached `output.json` and build stamps, change a Dart file so Gradle reruns the hook. Check `libdartcv.so` arm64 is about 9.46 MB. | 11, 12, 22 |
 | 10 | Remove INTERNET | ML Kit pulls in `datatransport` (INTERNET and ACCESS_NETWORK_STATE). `tools:node="remove"` removes them from the merged manifest. The datatransport library **must stay**: excluding it crashes ML Kit (`NoClassDefFoundError: CCTDestination`). It cannot send anything with no INTERNET. John asked to try the exclusion; recorded as failed. The release test must keep checking the merged manifest. | 0, 22 |
 | 11 | Camera resolution | 12 MP, not 108 MP | 16 |
