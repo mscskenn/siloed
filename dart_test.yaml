@@ -1,0 +1,5 @@
+tags:
+  release:
+    description: Checks on the built release APK (run after flutter build apk --release).
+  device:
+    description: Tests that need the real phone connected.
