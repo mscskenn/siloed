@@ -13,7 +13,7 @@ All device numbers were measured on the real phone in airplane mode with Wi-Fi o
 | Laptop | Windows 11, 8 GB RAM, Flutter 3.50.1 (Dart 3.14), AGP 9.3.1 |
 | CMake | SDK `cmake;3.22.1` (with Ninja 1.10.2), found automatically by the opencv_dart build hook. `sdkmanager` install of cmake 4.1.2 fails with "Failed to connect to remote repository" on this machine. |
 | NDK | 28.2.13676358 (installed by hand, see CLAUDE.md) |
-| JDK | Only JDK 25 (Android Studio JBR) is installed. biometric_storage needs JDK 17, so the spike used the foojay toolchain resolver in `settings.gradle.kts` to auto-download JDK 17. `JAVA_HOME` = `C:Program FilesAndroidAndroid Studiojbr` (JDK 25, Android Studio's bundled JBR). It is used by apkanalyzer, sdkmanager and Gradle; the root app's `test/release/manifest_test.dart` falls back to it. |
+| JDK | Only JDK 25 (Android Studio JBR) is installed. biometric_storage needs JDK 17, so the spike used the foojay toolchain resolver in `settings.gradle.kts` to auto-download JDK 17. `JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr` (JDK 25, Android Studio's bundled JBR). It is used by apkanalyzer, sdkmanager and Gradle; the root app's `test/release/manifest_test.dart` falls back to it. |
 | Host tests | Only pure Dart and `cryptography` run on the laptop. Visual Studio C++ tools are not installed. |
 | First OpenCV build | About 20 min per build mode (compiled from source), RAM-heavy on 8 GB. |
 
