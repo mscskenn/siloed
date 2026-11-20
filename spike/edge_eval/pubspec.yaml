@@ -1,0 +1,15 @@
+name: edge_eval
+description: >-
+  Spike only (Task 1C). Pure-Dart M-LSD post-processing (line segments to a
+  document quad) and the host scorer for the edge-model gate. No Flutter, no
+  plugins, so it runs in `dart test` on the laptop. Never shipped.
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.14.0
+
+dev_dependencies:
+  test: ^1.29.0
+  # Review overlays only (tool/overlays.dart), host side.
+  image: ^4.13.1

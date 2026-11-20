@@ -33,3 +33,14 @@ subprojects {
     }
     if (state.executed) force.execute(this) else afterEvaluate(force)
 }
+
+// Spike only (Task 1C): tflite_flutter 0.12.1 sets Java 11 for javac, but AGP 9's built-in Kotlin
+// compiles with the JDK's own target (25), so Gradle stops with "Inconsistent JVM-target compatibility
+// (11) vs (25)". Align the Kotlin JVM target of that one plugin module with its Java target (11).
+subprojects {
+    if (name == "tflite_flutter") {
+        tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>().configureEach {
+            compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+        }
+    }
+}
