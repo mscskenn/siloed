@@ -1,0 +1,229 @@
+# Library spike results (Task 1)
+
+Date: 2026-11-20. This file is the contract for Tasks 2 to 22: later tasks may only use the packages, models and numbers confirmed here. Raw evidence: `spike/results/1A.md` (libraries) and `spike/results/1C.md` (edge models, three rounds). Where this file says "John's decision", it is binding, not a proposal.
+
+All device numbers were measured on the real phone in airplane mode with Wi-Fi off (checked with adb before each run), median of 3 runs unless noted. Timings are from profile builds (crypto) or debug builds (the rest) as stated in the raw files.
+
+## Device and environment
+
+| Item | Value |
+|---|---|
+| Phone | HONOR X9c, model BRP-NX1, Android 16 (API 36), arm64, about 12 GB RAM. John's father has the same model. |
+| Google Play services | Present on this phone (so ML Kit without GMS was not tested). |
+| Laptop | Windows 11, 8 GB RAM, Flutter 3.50.1 (Dart 3.14), AGP 9.3.1 |
+| CMake | SDK `cmake;3.22.1` (with Ninja 1.10.2), found automatically by the opencv_dart build hook. `sdkmanager` install of cmake 4.1.2 fails with "Failed to connect to remote repository" on this machine. |
+| NDK | 28.2.13676358 (installed by hand, see CLAUDE.md) |
+| JDK | Only JDK 25 (Android Studio JBR) is installed. biometric_storage needs JDK 17, so the spike used the foojay toolchain resolver in `settings.gradle.kts` to auto-download JDK 17. The exact `JAVA_HOME` value is not recorded in the raw files (gap, see report). |
+| Host tests | Only pure Dart and `cryptography` run on the laptop. Visual Studio C++ tools are not installed. |
+| First OpenCV build | About 20 min per build mode (compiled from source), RAM-heavy on 8 GB. |
+
+## Fixtures
+
+21 photos (f01 to f21) plus 2 National ID screenshots, all in `private/` (git-ignored). `test/fixtures/corners.json` (coordinates only) was approved by John. Corner convention: a cut, rounded or hidden corner is marked where the paper's straight edges meet; paper running past the photo edge uses the photo edge. The plan's "9 of 10" bar became 90%, i.e. 19 of 21 plus both IDs full frame.
+
+## Packages and versions
+
+| Package | Version | License |
+|---|---|---|
+| cryptography | 2.9.0 | Apache-2.0 |
+| cryptography_flutter | 2.3.4 | Apache-2.0 |
+| biometric_storage | 5.0.1 | MIT |
+| opencv_dart (dartcv4 2.3.1, OpenCV 4.13.0) | 2.2.2 | Apache-2.0 |
+| google_mlkit_text_recognition (+ google_mlkit_commons 1.0.3) | 1.0.3 | MIT wrapper. Native SDK `com.google.mlkit:text-recognition:16.0.1` is under Google's ML Kit terms (free, not open source). |
+| pdfrx (pdfrx_engine 0.9.6, pdfium_dart 0.4.4, pdfium_flutter 0.4.4) | 3.1.0 | MIT (PDFium binary BSD-3/Apache-2.0) |
+| pdf | 3.13.1 | Apache-2.0 |
+| camera (camera_android_camerax 0.7.6+1) | 0.12.2 | BSD-3 |
+| crypto | 3.0.8 | BSD-3 |
+| flutter_onnxruntime (ONNX Runtime Android 1.28.0) | 1.9.0 | MIT (masic.ai; ONNX Runtime MIT) |
+| tflite_flutter | 0.12.1 | Apache-2.0. **Not used by the app** (only M-LSD needed it). |
+
+## Results per brief item
+
+### 1. Encryption and key derivation (cryptography + cryptography_flutter)
+
+| Check | Measured | Threshold | Result |
+|---|---|---|---|
+| AES-256-GCM seal+open, one 20 MB buffer | 6627, 6596, 6591 ms, median **6596 ms** (encrypt 3236 + decrypt 3242). Same for BackgroundAesGcm and DartAesGcm. | under 2000 ms | **FAIL** |
+| AES-256-GCM seal+open, 20 x 1 MiB pieces (native, each own nonce and MAC) | 426, 416, 406 ms, median **416 ms** | under 2000 ms (informational) | PASS |
+| Argon2id 65536 KiB, 3 iterations, parallelism 1 (`KdfParams.standard`) | 1183, 1146, 1220 ms, median **1183 ms** (pure Dart implementation) | under 3000 ms | **PASS** |
+| Argon2id 19456 KiB, 2, 1 (OWASP minimum, extra) | median 224 ms | not needed | info |
+
+Decision (John): keep `KdfParams.standard` (65536, 3, 1). Store **every blob as 1 MiB pieces**, each sealed with AES-256-GCM, with the AAD binding blob id, piece index and a last-piece flag, so pieces cannot be reordered, dropped or truncated unnoticed. The `Aead` interface itself stays unchanged. Use the platform (`FlutterAesGcm`) implementation. `FlutterCryptography.enable()` is deprecated (the plugin enables itself) but still works.
+
+### 2. biometric_storage 5.0.1
+
+| Check | Result |
+|---|---|
+| Store with authentication required, fingerprint-bound key | **PASS** on John's phone |
+| Reading triggers the fingerprint prompt | PASS |
+| Adding a new fingerprint | Key becomes unusable: reads return **null with no prompt** |
+| `canAuthenticate()` with 0 fingerprints enrolled | Returned success, then key creation threw "At least one biometric must be enrolled" |
+
+Decision (John): fingerprint unlock stays **optional**. It is shown only when it really works. His father has the hardware but uses no screen lock, so on his phone the app unlocks by master password only, and recovery is the printed recovery key (plus hint). Task 9 must treat null-without-prompt as "fingerprints changed".
+
+Build workarounds needed (from 1A): JDK 17 toolchain (foojay resolver), force `compileSdk = 36` on library subprojects (the plugin's `androidx.biometric:1.2.0-alpha05` needs 33+), `MainActivity` extends `FlutterFragmentActivity`, styles use `Theme.AppCompat.*.NoActionBar`.
+
+### 3. opencv_dart 2.2.2 (OpenCV 4.13.0)
+
+| Check | Measured | Threshold | Result |
+|---|---|---|---|
+| Builds for arm64 Android | builds (also armeabi-v7a, x86_64) | builds | **PASS** |
+| `warpPerspective` 4032x3024 to 3800x2800 | 102, 86, 85 ms, median **86 ms** | under 3000 ms | **PASS** |
+| `imdecode` of the 12 MP JPEG (10.9 MB), separate | median 201 ms | info | info |
+| JPEG encode q95, 4:4:4 (`IMWRITE_JPEG_SAMPLING_FACTOR_444` = 0x111111) | 188, 182, 187 ms, median 187 ms; SOF shows all components 1x1 (proved by parsing), 13,591,348 bytes | works | **PASS** |
+| Default q95 (control) | 4:2:0, 9,994,378 bytes | | info |
+| EXIF orientation | Default `imdecode(IMREAD_COLOR)` **applies** EXIF rotation (400x300 stored with Orientation=6 gives 300x400). `IMREAD_COLOR \| IMREAD_IGNORE_ORIENTATION` gives the stored frame. | | info |
+
+Decision (John): keep opencv_dart; the fallback (`Matrix.setPolyToPoly` through a method channel) is not needed. Later code must choose deliberately between the rotated and the stored frame; corner coordinates are in the stored frame (use `IGNORE_ORIENTATION` or rotate explicitly).
+
+### 4. Document edge detection (gate outcome)
+
+Tried in CLAUDE.md order. All three failed the plan's bar (19 of 21 plus both IDs full frame); John then chose DocAligner and set a new bar.
+
+| | M-LSD tiny 512 fp16 (utils params, thr 0.94) | u2netp (thr 0.75) | **DocAligner fastvit_sa24 (thr 0.67)** |
+|---|---|---|---|
+| Pass /21 | 13 | 18 | **17** |
+| IDs full frame | 1/2 | 1/2 | 1/2 |
+| Cuts into the paper by more than 3% | 4 (f05, f16, f17, f20) | 1 (f18, 5.87%) | **0** (worst 1.90%, f21) |
+| Median ms (phone, debug, decode excluded) | 256 | 568 | **211** (max 284) |
+| Model file | 1.28 MB | 4.57 MB | 83.08 MB |
+| Runtime | tflite_flutter 0.12.1 | flutter_onnxruntime 1.9.0 | flutter_onnxruntime 1.9.0 |
+| License | Apache-2.0 | rembg MIT, U-2-Net code Apache-2.0, weights license not stated separately | Apache-2.0 (code and weights, docsaid.org) |
+| Gate vs plan | FAIL | FAIL | FAIL, accepted by John under the new bar |
+
+**John's decision: DocAligner.**
+- File `fastvit_sa24_h_e_bifpn_256_fp32.onnx`, 83,084,930 bytes, SHA-256 `7f9f5a8935b2eb22b3ee0245d34996063f54562df390d34714af2d76928695bc`, release `docaligner-1.1.1-fastvit-sa24-7f9f5a89`.
+- The plan's "under 10 MB" limit is waived for it (the spec accepts a 1 to 2 GB app).
+- Runtime: flutter_onnxruntime 1.9.0 (MIT), CPU, 4 intra-op threads. ONNX Runtime adds about **28.7 MB per ABI** (`libonnxruntime.so` 28,637,280 B + `libonnxruntime4j_jni.so` 83,224 B).
+- The 17 passes: 4 misses are f10 (quad too big, includes stacked sheets) and full-frame fallbacks f17, f18, f19 (a corner was not found; safe). IDs: ID 1 full frame, ID 2 returns an inner rectangle (confident, so this is not caught).
+- Accepted bar: **17 of 21 with zero cuts into the paper**. M-LSD and u2netp are dropped.
+- **No screenshot rule:** DocAligner runs on every image, including screenshots. A screenshot may be cropped to an inner rectangle (the ID 2 case). The original is always kept and corners can be set by hand. (No fixture file has camera make/model EXIF, so a "no camera info" rule would have skipped every import; John also declined a shape-based rule.)
+- Model files go in `assets/models/` in Task 12. Whether the model file is git-tracked is decided in Task 12 (the model is public, Apache-2.0).
+
+DocAligner technical contract (from 1C round 3; Task 12 must follow it exactly):
+- Tensors: input `img` float32 `[-1, 3, 256, 256]`, output `heatmap` float32 `[-1, 4, 128, 128]`. No "document present" output. Channel order 0..3 = TL, TR, BR, BL (identity mapping to `corners.json`).
+- Pre-processing: image in **BGR**, resize to 256x256 with `INTER_LINEAR` (aspect not kept), HWC to CHW, float32 / 255. Decode in the stored frame.
+- Post-processing: per channel, bilinear resize of the 128x128 heatmap to the full photo size, set values under 0.3 to 0, `uint8(x * 255)`, Otsu threshold, external contours (at least 3 vertices), centroid (`m10/(m00+1e-5)`) of the single largest-area contour. A channel with a tied largest area gives no corner.
+- Our rules: fewer than 4 corners gives full frame. Confidence = the weakest channel's heatmap peak. Below threshold **0.67** gives full frame. Fallbacks are full frame and set `needsCornerCheck` (the "Check corners" badge).
+- Cost: session creation 436 ms, first inference 262 ms plus 112 ms post. Peak process memory (VmHWM) 671,348 kB, about 320 MB above the level before the model was loaded.
+
+New acceptance for Task 12 (replaces the plan's "9 of 10 within 3%"): on the 21 fixtures, **at least 17 within 3% of the image diagonal with no result cutting more than 3% inside the paper**; fallbacks are full frame with `needsCornerCheck`.
+
+### 5. ML Kit text recognition (bundled Latin)
+
+| Check | Result |
+|---|---|
+| Recognizes printed text offline (f06) | **PASS**: found "FUNG'S GARMENT", "SERVICE RECEIPT" and "20409" (inside a noisy line); handwriting is read poorly, as expected |
+| In-memory NV21 (`InputImage.fromBytes`) | works, 452 ms, no cache file |
+| In-memory RGBA (`InputImage.fromBitmap`) | works, 353 ms |
+| File path | works, 216 ms (not needed) |
+| Image files in app cache before/after | 0 / 0, so **no D1 for OCR** |
+| Release manifest | no INTERNET, no ACCESS_NETWORK_STATE (see Substitutions) |
+| Model in the APK | yes, 35 entries under `assets/mlkit-google-ocr-models/`, 1,486,803 bytes, plus `libmlkit_google_ocr_pipeline.so` (11.1 MB arm64) |
+| Without Google Play services | **Not tested** (this phone has GMS) |
+
+Note: the timings above are single-run values as printed in 1A.md (the raw file gives one number per path, not three). The native SDK is under Google's ML Kit terms, not open source.
+
+### 6. pdfrx 3.1.0
+
+| Check | Result |
+|---|---|
+| `PdfDocument.openData(bytes)` from memory | 60 ms, 2 pages; needs `pdfrxFlutterInitialize()` first |
+| Render page 1 | 1191x1684 px (2x), 8,022,576 bytes BGRA, 24 ms, not blank |
+| `page.loadText()` | returns the text layer, contains "20409" |
+| Files added to cache/support/documents dirs | **0** |
+| Result | **PASS** (no temp file) |
+
+### 7. camera 0.12.2
+
+| Check | Result |
+|---|---|
+| Full resolution capture | **3000x4000 (12 MP)**, the phone's standard maximum output via CameraX. The 108 MP mode is not exposed; John accepted this. |
+| Photo in the gallery | No: MediaStore count 785 before and after |
+| Temp file | Written to the private cache, deleted afterwards |
+| Result | **PASS** |
+
+The plugin adds `RECORD_AUDIO`, `READ_EXTERNAL_STORAGE` and `WRITE_EXTERNAL_STORAGE`; remove them in Task 16.
+
+### 8. pdf 3.13.1: JPEG embedded unchanged
+
+| Check | Result |
+|---|---|
+| `PdfImage.jpeg(doc, image: bytes)` | `/Filter/DCTDecode`, `/Length 301360`; extracted stream SHA-256 `711e989c...f440` equals the source (301,360 bytes, progressive 2048x1906) |
+| `pw.MemoryImage(bytes)` in `pw.Image` | identical stream, same hash |
+| Result | **PASS** |
+
+Note: `PdfImage.jpeg` reads the JPEG's EXIF orientation and applies it through a transform (f06 has orientation 1).
+
+### HEIC
+
+| Check | Result |
+|---|---|
+| Android `ImageDecoder.decodeBitmap` on a HEIC made on the phone | ok (640x480) |
+| `BitmapFactory.decodeFile` | ok |
+| `opencv_dart.imdecode` on HEIC | **returns an empty Mat** (cannot decode) |
+| HeifWriter (androidx.heifwriter 1.1.0) | created a 7224-byte HEIC (hardware encoder present); needs minSdk 28 (spike used `tools:overrideLibrary`; not needed by the app) |
+
+Decision (John): decode HEIC through Android `ImageDecoder` (API 28+) before cleanup.
+
+### Host-test viability (Windows laptop, `flutter test`)
+
+| Package | Result |
+|---|---|
+| cryptography (AES-GCM + Argon2id 1024 KiB) | **PASS** (pure Dart) |
+| opencv_dart | **FAIL** (needs Visual Studio C++ tools and a CMake) |
+| tflite_flutter | **FAIL** (`libtensorflowlite_c-win.dll` not found). Irrelevant now, the app does not use it. |
+| pdfrx | **FAIL**: any `flutter test` in a project that depends on pdfrx fails (pdfium hook needs a C compiler) |
+| flutter_onnxruntime | Not probed on the host; it also needs native toolchains per John's decision notes (gap, see report) |
+
+Rule (ruling R4): tests of native packages (opencv_dart, pdfrx, onnxruntime) run on the phone as integration tests. Only pure Dart and `cryptography` are host tests.
+
+## Release manifest and size (committed spike, release, debug-signed)
+
+- Permissions in the merged release manifest: CAMERA, USE_FINGERPRINT, USE_BIOMETRIC, RECORD_AUDIO, WRITE_EXTERNAL_STORAGE, READ_EXTERNAL_STORAGE. **No INTERNET, no ACCESS_NETWORK_STATE.**
+- `tools:node="remove"` was **rejected** for INTERNET/ACCESS_NETWORK_STATE added by `com.google.android.datatransport:transport-backend-cct:2.3.3` (both), and for ACCESS_NETWORK_STATE added by `androidx.media3:media3-common:1.9.0` and `transport-runtime:2.2.6`. opencv_dart added none.
+- Fat APK (3 ABIs): 127,707,769 bytes. opencv_dart `libdartcv.so` arm64 9,460,736 B (armeabi-v7a 6,427,608, x86_64 13,796,072). Other arm64 libs: libflutter 11.3 MB, ML Kit OCR 11.1 MB (+1.5 MB model), pdfium 6.6 MB, libapp 4.6 MB. ONNX Runtime adds about 28.7 MB per ABI on top (measured in a debug APK). The DocAligner model (83 MB) is an asset on top of that.
+- Release build needs R8 rules: `-dontwarn` for the optional ML Kit non-Latin classes (`spike/android/app/proguard-rules.pro`, from `missing_rules.txt`) and `-keep class ai.onnxruntime.** { *; }`. (The ONNX keep rule was added but no release build with it was made.)
+
+## Substitutions and changes to the plan
+
+| # | Plan text | Change | Tasks affected |
+|---|---|---|---|
+| 1 | Edge model is a TFLite model run through `tflite_flutter` (M-LSD/other), under 10 MB, 9 of 10 within 3% | **DocAligner** (ONNX, 83 MB) via **flutter_onnxruntime 1.9.0**. `tflite_flutter` is not used. New Task 12 acceptance as in item 4 (17 of 21 within 3%, no cut over 3%, fallback full frame plus "Check corners"). No screenshot rule. | 12 (and any task listing dependencies) |
+| 2 | AES-256-GCM on whole blobs | Store every blob as **1 MiB pieces**, each AES-256-GCM, AAD = blob id + piece index + last-piece flag. One 20 MB buffer took 6.6 s (fail), 0.42 s as pieces. `Aead` interface unchanged. Argon2id stays at `KdfParams.standard`. | 3, 4, 20 |
+| 3 | HEIC import | opencv cannot decode HEIC. Decode via Android `ImageDecoder` (method channel, API 28+) before cleanup. | 11, 15 |
+| 4 | Camera plugin permissions | Remove `RECORD_AUDIO`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` with `tools:node="remove"`. The camera temp file must be deleted in `try/finally` (D1). Captures are 12 MP (3000x4000), accepted. | 16 |
+| 5 | Biometric unlock | Optional. Show only when it really works (`canAuthenticate()` can report success with 0 fingerprints; key creation then throws). A read returning null without a prompt means "fingerprints changed". Father's phone has no screen lock, so password plus printed recovery key. | 9 |
+| 6 | Build targets | **arm64 only** (`--target-platform android-arm64` / split-per-abi). Both phones are HONOR X9c. | 0, 22 |
+| 7 | Tests for native packages | Device-only integration tests (ruling R4). Host tests only for pure Dart and `cryptography`. | all test tasks |
+| 8 | pdfrx in the app | Adding pdfrx (or opencv_dart) breaks plain `flutter test` on this laptop. **Decision deferred to Task 13, ask John.** | 13 |
+| 9 | dartcv keep-list | Trap: any profile/release build rewrites `.dart_tool/hooks_runner/shared/dartcv4/dartcv_keep.txt` from the symbols that build uses, and later debug builds link a 757 KB `libdartcv.so` that fails with `Failed to lookup symbol 'std_VecUChar_new'`. Fix: move the keep-list out of `.dart_tool`, delete the hook's cached `output.json` and build stamps, change a Dart file so Gradle reruns the hook. Check `libdartcv.so` arm64 is about 9.46 MB. | 11, 12, 22 |
+| 10 | Remove INTERNET | ML Kit pulls in `datatransport` (INTERNET and ACCESS_NETWORK_STATE). `tools:node="remove"` removes them from the merged manifest. The datatransport library **must stay**: excluding it crashes ML Kit (`NoClassDefFoundError: CCTDestination`). It cannot send anything with no INTERNET. John asked to try the exclusion; recorded as failed. The release test must keep checking the merged manifest. | 0, 22 |
+| 11 | Camera resolution | 12 MP, not 108 MP | 16 |
+| 12 | Image decode orientation | opencv default decode applies EXIF; stored-frame corners need `IMREAD_IGNORE_ORIENTATION` | 11, 12 |
+| 13 | OCR input | In-memory NV21 or RGBA works; no cache file, no D1 for OCR. R8 `-dontwarn` rules needed for release. | OCR task, 22 |
+| 14 | Build setup for biometric_storage | JDK 17 toolchain resolver, `compileSdk = 36` on library subprojects, `FlutterFragmentActivity`, AppCompat NoActionBar styles | 0, 9 |
+
+Not needed by the app: `tflite_flutter` (and the Gradle JVM-target workaround it needed), `androidx.heifwriter`.
+
+## Known deviation D1 (short-lived decrypted cache files)
+
+Rule: decrypted data is never written to disk, except private, short-lived cache files for plugins that need a path, deleted right after use (in `try/finally`), plus explicit exports.
+
+| Plugin | Writes a cache file? |
+|---|---|
+| camera | **Yes** (temp JPEG in the private cache; deleted after reading, measured) |
+| file picker | Not yet measured |
+| share | Not yet measured |
+| ML Kit OCR | **No** (in-memory NV21/RGBA) |
+| pdfrx | **No** (0 files, open from memory) |
+| pdf (writing) | No file involved (bytes in memory) |
+
+The file picker and share rows must be measured in the tasks that use them.
+
+## Open questions
+
+1. **pdfrx vs laptop host tests (Task 13):** keep pdfrx and run all PDF-touching tests on the phone, or install Visual Studio C++ tools on the laptop. Ask John.
+2. **Auto-lock length (Task 21):** John's father may want longer than 2 minutes. Ask John.
+3. **ML Kit on a phone without Google Play services** was not tested (this phone has GMS). Both phones are the same model, so low risk.
+4. **Tagalog strings** remain drafts for John's review (CLAUDE.md rule 7).
