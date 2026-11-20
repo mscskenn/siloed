@@ -10,6 +10,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'jpeg_util.dart';
 import 'spike_util.dart';
 
 void main() => runApp(const SpikeApp());
@@ -121,14 +122,18 @@ class _SpikeHomeState extends State<SpikeHome> {
           final bytes = await f.readAsBytes();
           _log('read ${bytes.length} bytes into memory');
           try {
+            final info = parseJpegSof(Uint8List.fromList(bytes));
+            _log('CAPTURED IMAGE (from JPEG SOF): ${info.width} x ${info.height} px, ${bytes.length} bytes, $info');
+          } catch (e) {
+            _log('could not parse JPEG SOF: $e');
+          }
+          try {
             await f.delete();
           } catch (e) {
             _log('delete threw: $e');
           }
           _log('temp file deleted: ${!await f.exists()}');
-          // JPEG SOF gives the pixel size without decoding.
-          _log('JPEG starts ${bytes.take(2).map((b) => b.toRadixString(16)).join()} '
-              '(ffd8 = JPEG). Now run tool/count_gallery.sh before/after to check MediaStore.');
+          _log('Now run tool/count_gallery.sh before/after to check MediaStore.');
         } finally {
           await c.dispose();
         }
