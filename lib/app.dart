@@ -8,6 +8,7 @@ import 'core/crypto/kdf.dart';
 import 'core/security/app_lock_controller.dart';
 import 'core/security/biometric_unlock.dart';
 import 'core/security/pre_unlock_prefs.dart';
+import 'core/security/screen_guard.dart';
 import 'domain/settings_repository.dart';
 import 'features/common/activity_scope.dart';
 import 'features/home/placeholder_home.dart';
@@ -87,6 +88,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(ScreenGuard.apply());
     final root = widget.rootDir;
     final cache = widget.cacheDir;
     if (root != null && cache != null) {
@@ -181,6 +183,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _lock?.onLifecycle(state);
+    if (state == AppLifecycleState.resumed) unawaited(ScreenGuard.apply());
   }
 
   @override
