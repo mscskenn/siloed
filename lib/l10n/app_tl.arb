@@ -1,4 +1,8 @@
 {
   "@@locale": "tl",
-  "appTitle": "Taga-ingat ng Dokumento"
+  "appTitle": "Taga-ingat ng Dokumento",
+  "show": "Ipakita",
+  "hide": "Itago",
+  "back": "Bumalik",
+  "optional": "(hindi kailangan)"
 }

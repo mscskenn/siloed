@@ -103,6 +103,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Document Keeper'**
   String get appTitle;
+
+  /// Button inside a password box that shows the typed password.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get show;
+
+  /// Button inside a password box that hides the typed password again.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get hide;
+
+  /// Text next to the back arrow at the top of a screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get back;
+
+  /// Added after the label of an input that may be left empty.
+  ///
+  /// In en, this message translates to:
+  /// **'(optional)'**
+  String get optional;
 }
 
 class _AppLocalizationsDelegate

@@ -1,4 +1,3 @@
-import '../theme/text_size.dart';
 
 /// Which date the list sorts and filters by.
 enum DateBasis { documentDate, dateAdded }
@@ -159,9 +158,6 @@ class AppSettings {
     'other',
   ];
 
-  /// Null follows the phone. When set, `en` or `tl`.
-  String? languageCode;
-  TextSizeChoice textSize;
   DateBasis dateBasis;
   int autoLockSeconds;
   bool biometricEnabled;
@@ -169,8 +165,6 @@ class AppSettings {
   List<String> categories;
 
   AppSettings({
-    this.languageCode,
-    this.textSize = TextSizeChoice.normal,
     this.dateBasis = DateBasis.documentDate,
     this.autoLockSeconds = 90,
     this.biometricEnabled = false,
@@ -180,8 +174,6 @@ class AppSettings {
 
   Map<String, dynamic> toJson() => {
         'v': schemaVersion,
-        'languageCode': languageCode,
-        'textSize': textSize.name,
         'dateBasis': dateBasis.name,
         'autoLockSeconds': autoLockSeconds,
         'biometricEnabled': biometricEnabled,
@@ -189,20 +181,18 @@ class AppSettings {
         'categories': categories,
       };
 
-  /// A missing field takes its default and an unknown enum name or language
+  /// A missing field takes its default and an unknown enum name
   /// falls back to the default; a field of the wrong type is a
-  /// [FormatException].
+  /// [FormatException]. Old `languageCode` and `textSize` keys (removed in
+  /// Task 8a) are ignored.
   factory AppSettings.fromJson(Map<String, dynamic> j) {
     checkVersion(j);
     final d = AppSettings();
-    final lang = optString(j, 'languageCode');
     final cats = j['categories'];
     if (cats != null && (cats is! List || cats.any((c) => c is! String))) {
       throw const FormatException('categories must be a list of strings');
     }
     return AppSettings(
-      languageCode: (lang == 'en' || lang == 'tl') ? lang : null,
-      textSize: _enum(TextSizeChoice.values, j['textSize'], d.textSize),
       dateBasis: _enum(DateBasis.values, j['dateBasis'], d.dateBasis),
       autoLockSeconds: j.containsKey('autoLockSeconds')
           ? reqInt(j, 'autoLockSeconds')

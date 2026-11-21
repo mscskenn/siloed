@@ -4,13 +4,15 @@ import 'l10n/app_delegates.dart';
 import 'l10n/app_localizations.dart';
 import 'l10n/locale_resolution.dart';
 import 'theme/app_theme.dart';
+import 'theme/font_licenses.dart';
 
 void main() {
+  registerFontLicenses();
   runApp(const DocKeeperApp());
 }
 
-/// Minimal shell. Real screens arrive in later tasks; Task 21 adds the saved
-/// language and text-size settings (for now: phone language, normal size).
+/// Minimal shell. Real screens arrive in later tasks (8c wires the saved
+/// language choice; for now: phone language).
 class DocKeeperApp extends StatelessWidget {
   const DocKeeperApp({super.key, this.locale});
 
@@ -21,7 +23,7 @@ class DocKeeperApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-      theme: AppTheme.warmPaper(textScale: TextSizeChoice.normal.scale),
+      theme: AppTheme.warmPaper(),
       locale: locale,
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,

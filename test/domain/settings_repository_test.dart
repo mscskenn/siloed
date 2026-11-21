@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:dockeeper/core/vault/vault.dart';
 import 'package:dockeeper/domain/models.dart';
 import 'package:dockeeper/domain/settings_repository.dart';
-import 'package:dockeeper/theme/text_size.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -22,8 +21,6 @@ void main() {
 
   test('defaults when nothing is stored, and load does not write', () async {
     final s = await repo.load();
-    expect(s.languageCode, isNull);
-    expect(s.textSize, TextSizeChoice.normal);
     expect(s.dateBasis, DateBasis.documentDate);
     expect(s.autoLockSeconds, 90);
     expect(s.biometricEnabled, false);
@@ -35,8 +32,6 @@ void main() {
 
   test('round trip', () async {
     final s = AppSettings(
-      languageCode: 'tl',
-      textSize: TextSizeChoice.extraLarge,
       dateBasis: DateBasis.dateAdded,
       autoLockSeconds: 300,
       biometricEnabled: true,
@@ -45,8 +40,6 @@ void main() {
     );
     await repo.save(s);
     final r = await repo.load();
-    expect(r.languageCode, 'tl');
-    expect(r.textSize, TextSizeChoice.extraLarge);
     expect(r.dateBasis, DateBasis.dateAdded);
     expect(r.autoLockSeconds, 300);
     expect(r.biometricEnabled, true);
@@ -66,22 +59,37 @@ void main() {
           updatedAtMs: 1,
           body: body));
 
-  test('unknown enum names and bad language fall back to defaults', () async {
+  test('unknown enum names fall back to defaults', () async {
     await putBody({
       'v': 1,
-      'languageCode': 'fr',
-      'textSize': 'huge',
       'dateBasis': 'whenever',
       'autoLockSeconds': 60,
       'biometricEnabled': false,
       'categories': ['bill'],
     });
     final s = await repo.load();
-    expect(s.languageCode, isNull);
-    expect(s.textSize, TextSizeChoice.normal);
     expect(s.dateBasis, DateBasis.documentDate);
     expect(s.autoLockSeconds, 60);
     expect(s.categories, ['bill']);
+  });
+
+  test('old settings with textSize and languageCode still load', () async {
+    await putBody({
+      'v': 1,
+      'languageCode': 'tl',
+      'textSize': 'extraLarge',
+      'dateBasis': 'dateAdded',
+      'autoLockSeconds': 300,
+    });
+    final s = await repo.load();
+    expect(s.dateBasis, DateBasis.dateAdded);
+    expect(s.autoLockSeconds, 300);
+  });
+
+  test('saved settings no longer contain textSize or languageCode', () {
+    final json = AppSettings().toJson();
+    expect(json.containsKey('textSize'), isFalse);
+    expect(json.containsKey('languageCode'), isFalse);
   });
 
   test('wrong-typed field is FormatException', () async {

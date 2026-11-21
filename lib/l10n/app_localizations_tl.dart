@@ -11,4 +11,16 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get appTitle => 'Taga-ingat ng Dokumento';
+
+  @override
+  String get show => 'Ipakita';
+
+  @override
+  String get hide => 'Itago';
+
+  @override
+  String get back => 'Bumalik';
+
+  @override
+  String get optional => '(hindi kailangan)';
 }

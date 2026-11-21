@@ -3,5 +3,21 @@
   "appTitle": "Document Keeper",
   "@appTitle": {
     "description": "The name of the app, shown in the task switcher and on the home screen."
+  },
+  "show": "Show",
+  "@show": {
+    "description": "Button inside a password box that shows the typed password."
+  },
+  "hide": "Hide",
+  "@hide": {
+    "description": "Button inside a password box that hides the typed password again."
+  },
+  "back": "Back",
+  "@back": {
+    "description": "Text next to the back arrow at the top of a screen."
+  },
+  "optional": "(optional)",
+  "@optional": {
+    "description": "Added after the label of an input that may be left empty."
   }
 }

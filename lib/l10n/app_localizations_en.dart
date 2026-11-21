@@ -11,4 +11,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appTitle => 'Document Keeper';
+
+  @override
+  String get show => 'Show';
+
+  @override
+  String get hide => 'Hide';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get optional => '(optional)';
 }
