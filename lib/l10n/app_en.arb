@@ -19,5 +19,198 @@
   "optional": "(optional)",
   "@optional": {
     "description": "Added after the label of an input that may be left empty."
+  },
+  "setupStep1": "Step 1 of 2",
+  "@setupStep1": {
+    "description": "Small line at the top of the first setup screen."
+  },
+  "setupStep2Back": "Back · Step 2 of 2",
+  "@setupStep2Back": {
+    "description": "Back button on the recovery key screen; says which step it is."
+  },
+  "langEnglish": "English",
+  "@langEnglish": {
+    "description": "Language choice button. Stays the same in every language."
+  },
+  "langTagalog": "Tagalog",
+  "@langTagalog": {
+    "description": "Language choice button. Stays the same in every language."
+  },
+  "setupTitle": "Choose a master password",
+  "@setupTitle": {
+    "description": "Title of the first setup screen."
+  },
+  "setupIntro": "You'll type it to open your documents. It never leaves this phone.",
+  "@setupIntro": {
+    "description": "Text under the title of the first setup screen."
+  },
+  "masterPassword": "Master password",
+  "@masterPassword": {
+    "description": "Label of the master password input."
+  },
+  "passwordHelper": "At least 8 letters. A short sentence you'll remember works well.",
+  "@passwordHelper": {
+    "description": "Helper text under the new master password input. 8 is the minimum length."
+  },
+  "typeAgain": "Type it again",
+  "@typeAgain": {
+    "description": "Label of the input where the new password is typed a second time."
+  },
+  "bothMatch": "Both match",
+  "@bothMatch": {
+    "description": "Shown when the two typed passwords are the same."
+  },
+  "notMatching": "They don't match yet",
+  "@notMatching": {
+    "description": "Shown when the two typed passwords differ."
+  },
+  "hintLabel": "Password hint",
+  "@hintLabel": {
+    "description": "Label of the optional password hint input."
+  },
+  "hintPlaceholder": "Something only you would understand",
+  "@hintPlaceholder": {
+    "description": "Grey example text inside the empty hint input."
+  },
+  "hintHelper": "Anyone holding the phone can see the hint. Don't write the password itself.",
+  "@hintHelper": {
+    "description": "Helper text under the hint input."
+  },
+  "hintHasPassword": "The hint must not contain the password.",
+  "@hintHasPassword": {
+    "description": "Warning shown when the typed hint contains the typed password."
+  },
+  "continueBtn": "Continue",
+  "@continueBtn": {
+    "description": "Button that goes to the next step."
+  },
+  "pleaseWait": "Please wait…",
+  "@pleaseWait": {
+    "description": "Text on a button while the phone is busy (checking a password takes a moment)."
+  },
+  "recoveryTitle": "Your recovery key",
+  "@recoveryTitle": {
+    "description": "Title of the recovery key screen."
+  },
+  "recoveryIntro": "If you forget the master password, this key opens your documents. Print it or write it down, and keep it at home, away from the phone.",
+  "@recoveryIntro": {
+    "description": "Text under the title of the recovery key screen."
+  },
+  "recoveryWarning": "Without the password or this key, nobody can open the documents — not even you. Don't take a photo of it with this phone.",
+  "@recoveryWarning": {
+    "description": "Warning box on the recovery key screen."
+  },
+  "recoverySaved": "I saved the recovery key in a safe place",
+  "@recoverySaved": {
+    "description": "Checkbox on the recovery key screen."
+  },
+  "typeBackLabel": "Type the last 6 characters of the key",
+  "@typeBackLabel": {
+    "description": "Label of the input where the end of the recovery key is typed back to prove it was copied."
+  },
+  "typeBackHelper": "This checks that you copied it correctly.",
+  "@typeBackHelper": {
+    "description": "Helper text under the type-back input."
+  },
+  "typeBackMismatch": "That doesn't match the key above.",
+  "@typeBackMismatch": {
+    "description": "Shown when the typed end of the key is wrong."
+  },
+  "finishSetup": "Finish setup",
+  "@finishSetup": {
+    "description": "Button that ends the setup."
+  },
+  "appName": "Document Keeper",
+  "@appName": {
+    "description": "The name of the app, shown as a title on the lock screen."
+  },
+  "lockedLine": "Locked. Your documents are safe.",
+  "@lockedLine": {
+    "description": "Line under the app name on the lock screen."
+  },
+  "unlock": "Unlock",
+  "@unlock": {
+    "description": "Button that opens the app with the typed password."
+  },
+  "wrongPassword": "That password isn't right.",
+  "@wrongPassword": {
+    "description": "Shown under the password input after a wrong password."
+  },
+  "tooManyTries": "Too many tries. Wait {seconds} seconds.",
+  "@tooManyTries": {
+    "description": "Shown after several wrong tries. The button is disabled until the wait is over.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "showHint": "Show password hint",
+  "@showHint": {
+    "description": "Button on the lock screen that shows the password hint."
+  },
+  "noHint": "No hint was set",
+  "@noHint": {
+    "description": "Shown instead of the hint when none was written."
+  },
+  "hintWarningLock": "Anyone holding the phone can see this hint.",
+  "@hintWarningLock": {
+    "description": "Warning shown under the password hint on the lock screen."
+  },
+  "forgotPassword": "Forgot it? Use recovery key",
+  "@forgotPassword": {
+    "description": "Button on the lock screen that opens the recovery screen."
+  },
+  "forgotTitle": "Open with your recovery key",
+  "@forgotTitle": {
+    "description": "Title of the screen where the recovery key is typed."
+  },
+  "forgotBody": "Type the recovery key you printed or wrote down when you set up the app.",
+  "@forgotBody": {
+    "description": "Text under the title of the recovery screen."
+  },
+  "recoveryKeyLabel": "Recovery key",
+  "@recoveryKeyLabel": {
+    "description": "Label of the recovery key input."
+  },
+  "recoveryKeyHelper": "Capital or small letters, with or without dashes.",
+  "@recoveryKeyHelper": {
+    "description": "Helper text under the recovery key input."
+  },
+  "openWithKey": "Open documents",
+  "@openWithKey": {
+    "description": "Button that opens the documents with the typed recovery key."
+  },
+  "wrongRecoveryKey": "That recovery key isn't right.",
+  "@wrongRecoveryKey": {
+    "description": "Shown after a wrong recovery key."
+  },
+  "malformedRecoveryKey": "A recovery key has 26 letters and numbers.",
+  "@malformedRecoveryKey": {
+    "description": "Shown when the typed key has the wrong length or characters."
+  },
+  "useFingerprint": "Use fingerprint",
+  "@useFingerprint": {
+    "description": "Button that starts fingerprint unlock."
+  },
+  "newPasswordTitle": "Choose a new master password",
+  "@newPasswordTitle": {
+    "description": "Title of the screen where a new password is chosen after the recovery key was used."
+  },
+  "saveNewPassword": "Save new password",
+  "@saveNewPassword": {
+    "description": "Button that saves the new master password."
+  },
+  "somethingWrong": "Something went wrong. Please try again.",
+  "@somethingWrong": {
+    "description": "Shown when an unexpected error happens. Never shows technical details."
+  },
+  "documentsTitle": "Documents",
+  "@documentsTitle": {
+    "description": "Title of the documents list screen."
+  },
+  "lock": "Lock",
+  "@lock": {
+    "description": "Button that locks the app."
   }
 }

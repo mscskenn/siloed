@@ -10,7 +10,7 @@ class AppLocalizationsTl extends AppLocalizations {
   AppLocalizationsTl([String locale = 'tl']) : super(locale);
 
   @override
-  String get appTitle => 'Taga-ingat ng Dokumento';
+  String get appTitle => 'Document Keeper';
 
   @override
   String get show => 'Ipakita';
@@ -23,4 +23,157 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get optional => '(hindi kailangan)';
+
+  @override
+  String get setupStep1 => 'Hakbang 1 sa 2';
+
+  @override
+  String get setupStep2Back => 'Bumalik · Hakbang 2 sa 2';
+
+  @override
+  String get langEnglish => 'English';
+
+  @override
+  String get langTagalog => 'Tagalog';
+
+  @override
+  String get setupTitle => 'Pumili ng master password';
+
+  @override
+  String get setupIntro =>
+      'Ito ang ita-type mo para mabuksan ang mga dokumento mo. Hindi ito lalabas sa teleponong ito.';
+
+  @override
+  String get masterPassword => 'Master password';
+
+  @override
+  String get passwordHelper =>
+      'Hindi bababa sa 8 letra. Mainam ang maikling pangungusap na madali mong maaalala.';
+
+  @override
+  String get typeAgain => 'I-type ulit';
+
+  @override
+  String get bothMatch => 'Magkapareho na';
+
+  @override
+  String get notMatching => 'Hindi pa magkapareho';
+
+  @override
+  String get hintLabel => 'Pahiwatig sa password';
+
+  @override
+  String get hintPlaceholder => 'Isang bagay na ikaw lang ang makakaintindi';
+
+  @override
+  String get hintHelper =>
+      'Makikita ng sinumang may hawak ng telepono ang pahiwatig. Huwag isulat dito ang mismong password.';
+
+  @override
+  String get hintHasPassword => 'Hindi dapat nasa pahiwatig ang password.';
+
+  @override
+  String get continueBtn => 'Magpatuloy';
+
+  @override
+  String get pleaseWait => 'Sandali lang…';
+
+  @override
+  String get recoveryTitle => 'Ang recovery key mo';
+
+  @override
+  String get recoveryIntro =>
+      'Kapag nakalimutan mo ang master password, mabubuksan ng key na ito ang mga dokumento mo. I-print o isulat ito, at itago sa bahay, malayo sa telepono.';
+
+  @override
+  String get recoveryWarning =>
+      'Kung wala ang password o ang key na ito, walang makakabukas ng mga dokumento — kahit ikaw. Huwag itong kunan ng litrato gamit ang teleponong ito.';
+
+  @override
+  String get recoverySaved =>
+      'Naitago ko na ang recovery key sa ligtas na lugar';
+
+  @override
+  String get typeBackLabel => 'I-type ang huling 6 na karakter ng key';
+
+  @override
+  String get typeBackHelper => 'Tinitiyak nito na tama ang pagkakopya mo.';
+
+  @override
+  String get typeBackMismatch => 'Hindi ito tugma sa key sa itaas.';
+
+  @override
+  String get finishSetup => 'Tapusin ang setup';
+
+  @override
+  String get appName => 'Document Keeper';
+
+  @override
+  String get lockedLine => 'Naka-lock. Ligtas ang mga dokumento mo.';
+
+  @override
+  String get unlock => 'Buksan';
+
+  @override
+  String get wrongPassword => 'Mali ang password na iyan.';
+
+  @override
+  String tooManyTries(int seconds) {
+    return 'Masyadong maraming subok. Maghintay ng $seconds segundo.';
+  }
+
+  @override
+  String get showHint => 'Ipakita ang pahiwatig';
+
+  @override
+  String get noHint => 'Walang inilagay na pahiwatig';
+
+  @override
+  String get hintWarningLock =>
+      'Makikita ng sinumang may hawak ng telepono ang pahiwatig na ito.';
+
+  @override
+  String get forgotPassword => 'Nakalimutan? Gamitin ang recovery key';
+
+  @override
+  String get forgotTitle => 'Buksan gamit ang recovery key';
+
+  @override
+  String get forgotBody =>
+      'I-type ang recovery key na na-print o isinulat mo noong ini-setup mo ang app.';
+
+  @override
+  String get recoveryKeyLabel => 'Recovery key';
+
+  @override
+  String get recoveryKeyHelper =>
+      'Malalaki o maliliit na letra, may gitling man o wala.';
+
+  @override
+  String get openWithKey => 'Buksan ang mga dokumento';
+
+  @override
+  String get wrongRecoveryKey => 'Mali ang recovery key na iyan.';
+
+  @override
+  String get malformedRecoveryKey =>
+      'Ang recovery key ay may 26 na letra at numero.';
+
+  @override
+  String get useFingerprint => 'Gamitin ang fingerprint';
+
+  @override
+  String get newPasswordTitle => 'Pumili ng bagong master password';
+
+  @override
+  String get saveNewPassword => 'I-save ang bagong password';
+
+  @override
+  String get somethingWrong => 'May nangyaring mali. Pakisubukan ulit.';
+
+  @override
+  String get documentsTitle => 'Mga Dokumento';
+
+  @override
+  String get lock => 'I-lock';
 }

@@ -32,8 +32,11 @@ class LabeledInput extends StatefulWidget {
     this.showCheck = false,
     this.placeholder,
     this.onChanged,
+    this.onSubmitted,
     this.textInputAction,
     this.focusNode,
+    this.uppercase = false,
+    this.plainText = false,
   });
 
   final String label;
@@ -53,8 +56,16 @@ class LabeledInput extends StatefulWidget {
 
   final String? placeholder;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
   final TextInputAction? textInputAction;
   final FocusNode? focusNode;
+
+  /// Capital letters on the keyboard (recovery key).
+  final bool uppercase;
+
+  /// Not a password, but autocorrect and suggestions are still off (codes
+  /// such as the recovery key).
+  final bool plainText;
 
   @override
   State<LabeledInput> createState() => _LabeledInputState();
@@ -163,10 +174,14 @@ class _LabeledInputState extends State<LabeledInput> {
                         controller: widget.controller,
                         focusNode: _node,
                         obscureText: hidden,
-                        enableSuggestions: !widget.obscure,
-                        autocorrect: !widget.obscure,
+                        enableSuggestions: !(widget.obscure || widget.plainText),
+                        autocorrect: !(widget.obscure || widget.plainText),
+                        textCapitalization: widget.uppercase
+                            ? TextCapitalization.characters
+                            : TextCapitalization.none,
                         autofillHints: null,
                         onChanged: widget.onChanged,
+                        onSubmitted: widget.onSubmitted,
                         textInputAction: widget.textInputAction,
                         style: textStyle,
                         cursorColor: AppColors.green,

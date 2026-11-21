@@ -23,4 +23,155 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get optional => '(optional)';
+
+  @override
+  String get setupStep1 => 'Step 1 of 2';
+
+  @override
+  String get setupStep2Back => 'Back · Step 2 of 2';
+
+  @override
+  String get langEnglish => 'English';
+
+  @override
+  String get langTagalog => 'Tagalog';
+
+  @override
+  String get setupTitle => 'Choose a master password';
+
+  @override
+  String get setupIntro =>
+      'You\'ll type it to open your documents. It never leaves this phone.';
+
+  @override
+  String get masterPassword => 'Master password';
+
+  @override
+  String get passwordHelper =>
+      'At least 8 letters. A short sentence you\'ll remember works well.';
+
+  @override
+  String get typeAgain => 'Type it again';
+
+  @override
+  String get bothMatch => 'Both match';
+
+  @override
+  String get notMatching => 'They don\'t match yet';
+
+  @override
+  String get hintLabel => 'Password hint';
+
+  @override
+  String get hintPlaceholder => 'Something only you would understand';
+
+  @override
+  String get hintHelper =>
+      'Anyone holding the phone can see the hint. Don\'t write the password itself.';
+
+  @override
+  String get hintHasPassword => 'The hint must not contain the password.';
+
+  @override
+  String get continueBtn => 'Continue';
+
+  @override
+  String get pleaseWait => 'Please wait…';
+
+  @override
+  String get recoveryTitle => 'Your recovery key';
+
+  @override
+  String get recoveryIntro =>
+      'If you forget the master password, this key opens your documents. Print it or write it down, and keep it at home, away from the phone.';
+
+  @override
+  String get recoveryWarning =>
+      'Without the password or this key, nobody can open the documents — not even you. Don\'t take a photo of it with this phone.';
+
+  @override
+  String get recoverySaved => 'I saved the recovery key in a safe place';
+
+  @override
+  String get typeBackLabel => 'Type the last 6 characters of the key';
+
+  @override
+  String get typeBackHelper => 'This checks that you copied it correctly.';
+
+  @override
+  String get typeBackMismatch => 'That doesn\'t match the key above.';
+
+  @override
+  String get finishSetup => 'Finish setup';
+
+  @override
+  String get appName => 'Document Keeper';
+
+  @override
+  String get lockedLine => 'Locked. Your documents are safe.';
+
+  @override
+  String get unlock => 'Unlock';
+
+  @override
+  String get wrongPassword => 'That password isn\'t right.';
+
+  @override
+  String tooManyTries(int seconds) {
+    return 'Too many tries. Wait $seconds seconds.';
+  }
+
+  @override
+  String get showHint => 'Show password hint';
+
+  @override
+  String get noHint => 'No hint was set';
+
+  @override
+  String get hintWarningLock => 'Anyone holding the phone can see this hint.';
+
+  @override
+  String get forgotPassword => 'Forgot it? Use recovery key';
+
+  @override
+  String get forgotTitle => 'Open with your recovery key';
+
+  @override
+  String get forgotBody =>
+      'Type the recovery key you printed or wrote down when you set up the app.';
+
+  @override
+  String get recoveryKeyLabel => 'Recovery key';
+
+  @override
+  String get recoveryKeyHelper =>
+      'Capital or small letters, with or without dashes.';
+
+  @override
+  String get openWithKey => 'Open documents';
+
+  @override
+  String get wrongRecoveryKey => 'That recovery key isn\'t right.';
+
+  @override
+  String get malformedRecoveryKey =>
+      'A recovery key has 26 letters and numbers.';
+
+  @override
+  String get useFingerprint => 'Use fingerprint';
+
+  @override
+  String get newPasswordTitle => 'Choose a new master password';
+
+  @override
+  String get saveNewPassword => 'Save new password';
+
+  @override
+  String get somethingWrong => 'Something went wrong. Please try again.';
+
+  @override
+  String get documentsTitle => 'Documents';
+
+  @override
+  String get lock => 'Lock';
 }

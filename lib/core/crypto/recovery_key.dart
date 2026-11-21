@@ -33,16 +33,20 @@ class RecoveryKey {
     return chars.join();
   }
 
+  /// Upper-cases and removes spaces and dashes; maps O to 0, I and L to 1.
+  /// No length or alphabet check (for comparing a partly typed key).
+  static String clean(String input) => input
+      .replaceAll(RegExp(r'[\s-]'), '')
+      .toUpperCase()
+      .replaceAll('O', '0')
+      .replaceAll('I', '1')
+      .replaceAll('L', '1');
+
   /// Ignores case, spaces and dashes; maps O to 0, I and L to 1. Returns the
   /// 26-character canonical form or throws [FormatException] (the message
   /// never contains the input).
   static String normalize(String input) {
-    final s = input
-        .replaceAll(RegExp(r'[\s-]'), '')
-        .toUpperCase()
-        .replaceAll('O', '0')
-        .replaceAll('I', '1')
-        .replaceAll('L', '1');
+    final s = clean(input);
     if (s.length != _length) {
       throw const FormatException('Recovery key has the wrong length');
     }

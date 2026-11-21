@@ -34,6 +34,11 @@ class SegmentedChoice<T> extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         color: AppColors.surface,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      // Drawn on top, so the segments keep the full height (a 48 dp tap
+      // target) and the border does not eat into it.
+      foregroundDecoration: BoxDecoration(
         border: Border.all(color: AppColors.borderStrong, width: 1.5),
         borderRadius: BorderRadius.circular(radius),
       ),

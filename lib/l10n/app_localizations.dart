@@ -127,6 +127,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'(optional)'**
   String get optional;
+
+  /// Small line at the top of the first setup screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Step 1 of 2'**
+  String get setupStep1;
+
+  /// Back button on the recovery key screen; says which step it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Back · Step 2 of 2'**
+  String get setupStep2Back;
+
+  /// Language choice button. Stays the same in every language.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get langEnglish;
+
+  /// Language choice button. Stays the same in every language.
+  ///
+  /// In en, this message translates to:
+  /// **'Tagalog'**
+  String get langTagalog;
+
+  /// Title of the first setup screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a master password'**
+  String get setupTitle;
+
+  /// Text under the title of the first setup screen.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll type it to open your documents. It never leaves this phone.'**
+  String get setupIntro;
+
+  /// Label of the master password input.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get masterPassword;
+
+  /// Helper text under the new master password input. 8 is the minimum length.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 letters. A short sentence you\'ll remember works well.'**
+  String get passwordHelper;
+
+  /// Label of the input where the new password is typed a second time.
+  ///
+  /// In en, this message translates to:
+  /// **'Type it again'**
+  String get typeAgain;
+
+  /// Shown when the two typed passwords are the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Both match'**
+  String get bothMatch;
+
+  /// Shown when the two typed passwords differ.
+  ///
+  /// In en, this message translates to:
+  /// **'They don\'t match yet'**
+  String get notMatching;
+
+  /// Label of the optional password hint input.
+  ///
+  /// In en, this message translates to:
+  /// **'Password hint'**
+  String get hintLabel;
+
+  /// Grey example text inside the empty hint input.
+  ///
+  /// In en, this message translates to:
+  /// **'Something only you would understand'**
+  String get hintPlaceholder;
+
+  /// Helper text under the hint input.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone holding the phone can see the hint. Don\'t write the password itself.'**
+  String get hintHelper;
+
+  /// Warning shown when the typed hint contains the typed password.
+  ///
+  /// In en, this message translates to:
+  /// **'The hint must not contain the password.'**
+  String get hintHasPassword;
+
+  /// Button that goes to the next step.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueBtn;
+
+  /// Text on a button while the phone is busy (checking a password takes a moment).
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait…'**
+  String get pleaseWait;
+
+  /// Title of the recovery key screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Your recovery key'**
+  String get recoveryTitle;
+
+  /// Text under the title of the recovery key screen.
+  ///
+  /// In en, this message translates to:
+  /// **'If you forget the master password, this key opens your documents. Print it or write it down, and keep it at home, away from the phone.'**
+  String get recoveryIntro;
+
+  /// Warning box on the recovery key screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Without the password or this key, nobody can open the documents — not even you. Don\'t take a photo of it with this phone.'**
+  String get recoveryWarning;
+
+  /// Checkbox on the recovery key screen.
+  ///
+  /// In en, this message translates to:
+  /// **'I saved the recovery key in a safe place'**
+  String get recoverySaved;
+
+  /// Label of the input where the end of the recovery key is typed back to prove it was copied.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the last 6 characters of the key'**
+  String get typeBackLabel;
+
+  /// Helper text under the type-back input.
+  ///
+  /// In en, this message translates to:
+  /// **'This checks that you copied it correctly.'**
+  String get typeBackHelper;
+
+  /// Shown when the typed end of the key is wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'That doesn\'t match the key above.'**
+  String get typeBackMismatch;
+
+  /// Button that ends the setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish setup'**
+  String get finishSetup;
+
+  /// The name of the app, shown as a title on the lock screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Document Keeper'**
+  String get appName;
+
+  /// Line under the app name on the lock screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked. Your documents are safe.'**
+  String get lockedLine;
+
+  /// Button that opens the app with the typed password.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get unlock;
+
+  /// Shown under the password input after a wrong password.
+  ///
+  /// In en, this message translates to:
+  /// **'That password isn\'t right.'**
+  String get wrongPassword;
+
+  /// Shown after several wrong tries. The button is disabled until the wait is over.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries. Wait {seconds} seconds.'**
+  String tooManyTries(int seconds);
+
+  /// Button on the lock screen that shows the password hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password hint'**
+  String get showHint;
+
+  /// Shown instead of the hint when none was written.
+  ///
+  /// In en, this message translates to:
+  /// **'No hint was set'**
+  String get noHint;
+
+  /// Warning shown under the password hint on the lock screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone holding the phone can see this hint.'**
+  String get hintWarningLock;
+
+  /// Button on the lock screen that opens the recovery screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot it? Use recovery key'**
+  String get forgotPassword;
+
+  /// Title of the screen where the recovery key is typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Open with your recovery key'**
+  String get forgotTitle;
+
+  /// Text under the title of the recovery screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the recovery key you printed or wrote down when you set up the app.'**
+  String get forgotBody;
+
+  /// Label of the recovery key input.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery key'**
+  String get recoveryKeyLabel;
+
+  /// Helper text under the recovery key input.
+  ///
+  /// In en, this message translates to:
+  /// **'Capital or small letters, with or without dashes.'**
+  String get recoveryKeyHelper;
+
+  /// Button that opens the documents with the typed recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'Open documents'**
+  String get openWithKey;
+
+  /// Shown after a wrong recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'That recovery key isn\'t right.'**
+  String get wrongRecoveryKey;
+
+  /// Shown when the typed key has the wrong length or characters.
+  ///
+  /// In en, this message translates to:
+  /// **'A recovery key has 26 letters and numbers.'**
+  String get malformedRecoveryKey;
+
+  /// Button that starts fingerprint unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Use fingerprint'**
+  String get useFingerprint;
+
+  /// Title of the screen where a new password is chosen after the recovery key was used.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a new master password'**
+  String get newPasswordTitle;
+
+  /// Button that saves the new master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Save new password'**
+  String get saveNewPassword;
+
+  /// Shown when an unexpected error happens. Never shows technical details.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get somethingWrong;
+
+  /// Title of the documents list screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
+  String get documentsTitle;
+
+  /// Button that locks the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get lock;
 }
 
 class _AppLocalizationsDelegate
