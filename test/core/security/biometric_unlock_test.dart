@@ -5,7 +5,8 @@ import 'package:biometric_storage/biometric_storage.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:dockeeper/core/security/biometric_unlock.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart'
+    show MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 
 /// A stand-in for the Android plugin, so [KeystoreBiometricUnlock] can be
@@ -67,6 +68,7 @@ class _FakePlatform extends BiometricStorage {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late _FakePlatform platform;
   late String title;
   late KeystoreBiometricUnlock unlock;
@@ -182,15 +184,58 @@ void main() {
       await unlock.disable(); // nothing left: still fine
     });
 
-    test('isAvailable follows canAuthenticate and never throws', () async {
-      expect(await unlock.isAvailable(), isTrue);
+    test('isAvailable is false for every plugin answer but success, never throws', () async {
       for (final r in CanAuthenticateResponse.values) {
-        if (r == CanAuthenticateResponse.success) continue;
         platform.can = r;
         expect(await unlock.isAvailable(), isFalse, reason: '$r');
       }
       platform.canError = StateError('boom');
       expect(await unlock.isAvailable(), isFalse);
+    });
+
+    group('isAvailable and the secure-lock-screen check', () {
+      const channel = MethodChannel(KeystoreBiometricUnlock.deviceChannelName);
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var calls = 0;
+
+      void answer(Future<Object?> Function() f) {
+        messenger.setMockMethodCallHandler(channel, (call) {
+          calls++;
+          expect(call.method, KeystoreBiometricUnlock.deviceReadyMethod);
+          return f();
+        });
+      }
+
+      setUp(() => calls = 0);
+      tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      test('channel false + plugin ok -> false', () async {
+        answer(() async => false);
+        expect(await unlock.isAvailable(), isFalse);
+        expect(calls, 1);
+      });
+
+      test('channel true + plugin not ok -> false', () async {
+        answer(() async => true);
+        platform.can = CanAuthenticateResponse.errorNoBiometricEnrolled;
+        expect(await unlock.isAvailable(), isFalse);
+      });
+
+      test('channel throws -> false', () async {
+        answer(() async => throw PlatformException(code: 'boom'));
+        expect(await unlock.isAvailable(), isFalse);
+      });
+
+      test('channel null -> false', () async {
+        answer(() async => null);
+        expect(await unlock.isAvailable(), isFalse);
+      });
+
+      test('both ok -> true', () async {
+        answer(() async => true);
+        expect(await unlock.isAvailable(), isTrue);
+      });
     });
   });
 

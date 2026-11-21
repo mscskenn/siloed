@@ -157,7 +157,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       SecondaryButton(
                         label: l10n.useFingerprint,
                         icon: Icons.fingerprint_rounded,
-                        onPressed: (_busy || waiting) ? null : _useFingerprint,
+                        onPressed: _busy ? null : _useFingerprint,
                       ),
                     ],
                     const SizedBox(height: 18),

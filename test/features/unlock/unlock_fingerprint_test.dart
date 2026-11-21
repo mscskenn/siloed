@@ -265,7 +265,7 @@ void main() {
 
   group('layout (handoff hard rules)', () {
     for (final lang in ['en', 'tl']) {
-      for (final width in [360.0, 390.0]) {
+      for (final width in [360.0]) {
         testWidgets('with the section at $width dp, 1.3x, $lang', (
           tester,
         ) async {

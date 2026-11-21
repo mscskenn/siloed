@@ -213,7 +213,7 @@ void main() {
       expect(bio.hasStoredKey, isTrue);
     });
 
-    test('never changes the throttle counters, not on cancel or a gone key', () async {
+    test('cancel and a gone key leave the wrong-password counters alone', () async {
       await createWithFingerprint();
       for (var i = 0; i < 5; i++) {
         await expectLater(s.unlock('wrong $i'), throwsA(isA<WrongSecret>()));
@@ -231,6 +231,32 @@ void main() {
       expect(PreUnlockPrefs.load(root).failedAttempts, failed);
     });
 
+    test('a stale key (wrong for this vault) leaves the counters alone', () async {
+      await createWithFingerprint();
+      for (var i = 0; i < 3; i++) {
+        await expectLater(s.unlock('wrong $i'), throwsA(isA<WrongSecret>()));
+      }
+      bio.scriptedUnlocks.add(SecretKey(List<int>.filled(32, 9)));
+      await s.unlockWithFingerprint();
+      expect(lock.failedAttempts, 3);
+      expect(PreUnlockPrefs.load(root).failedAttempts, 3);
+    });
+
+    test('a fingerprint success resets the wrong-password counters, in memory and in prefs', () async {
+      await createWithFingerprint();
+      for (var i = 0; i < 4; i++) {
+        await expectLater(s.unlock('wrong $i'), throwsA(isA<WrongSecret>()));
+      }
+      expect(lock.failedAttempts, 4);
+      expect(PreUnlockPrefs.load(root).failedAttempts, 4);
+      await s.unlockWithFingerprint();
+      expect(s.isUnlocked, isTrue);
+      expect(lock.failedAttempts, 0);
+      expect(lock.lastFailureMs, isNull);
+      expect(PreUnlockPrefs.load(root).failedAttempts, 0);
+      expect(PreUnlockPrefs.load(root).lastFailureMs, isNull);
+    });
+
     test('is not throttled: works during the wrong-password wait', () async {
       await createWithFingerprint();
       for (var i = 0; i < 5; i++) {
@@ -239,7 +265,8 @@ void main() {
       expect(lock.msUntilNextAttempt(), greaterThan(0));
       await s.unlockWithFingerprint();
       expect(s.isUnlocked, isTrue);
-      expect(lock.failedAttempts, 5, reason: 'success does not reset them');
+      expect(lock.failedAttempts, 0, reason: 'success resets them');
+      expect(lock.msUntilNextAttempt(), 0);
     });
 
     test('FingerprintKeyGone turns it off, sets the notice flag, stays locked', () async {
@@ -293,6 +320,34 @@ void main() {
       await running;
       expect(s.isUnlocked, isFalse);
     });
+  });
+
+  group('disableFingerprint is serialized', () {
+    test('a disable during the enable prompt runs after it', () async {
+      await create();
+      final gate = Completer<void>();
+      bio.enableGate = gate.future;
+      final enabling = s.enableFingerprint(_pw);
+      while (bio.enableCalls == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      final disabling = s.disableFingerprint();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      gate.complete();
+      await enabling;
+      await disabling;
+      expect(s.fingerprintEnabled, isFalse);
+      expect(bio.hasStoredKey, isFalse);
+      expect(PreUnlockPrefs.load(root).fingerprintEnabled, isFalse);
+    }, timeout: const Timeout(Duration(seconds: 20)));
+
+    test('the key-gone path inside unlockWithFingerprint does not hang', () async {
+      await createWithFingerprint();
+      bio.scriptedUnlocks.add(const FingerprintKeyGone());
+      await s.unlockWithFingerprint();
+      expect(s.fingerprintEnabled, isFalse);
+      expect(s.fingerprintWasTurnedOff, isTrue);
+    }, timeout: const Timeout(Duration(seconds: 20)));
   });
 
   test('fingerprintAvailable asks the biometric layer', () async {

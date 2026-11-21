@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 
 /// The stored fingerprint key can no longer be read: the fingerprints on the
 /// phone changed (Android made the Keystore key unusable), the store is gone,
@@ -78,6 +78,14 @@ class KeystoreBiometricUnlock implements BiometricUnlock {
   /// Called each time a prompt is shown.
   final BiometricPromptTexts Function() promptTexts;
 
+  /// Prompt-free native check in MainActivity: the phone has a secure lock
+  /// screen AND a strong fingerprint is enrolled. (biometric_storage's
+  /// canAuthenticate() says yes even with no screen lock, and then the
+  /// Keystore key cannot be made.)
+  static const String deviceChannelName = 'com.mscskenn.dockeeper/device';
+  static const String deviceReadyMethod = 'isSecureWithStrongBiometric';
+  static const MethodChannel _deviceChannel = MethodChannel(deviceChannelName);
+
   static const String storeName = 'dockeeper_data_key';
   static const int _keyLength = 32;
 
@@ -106,6 +114,9 @@ class KeystoreBiometricUnlock implements BiometricUnlock {
   @override
   Future<bool> isAvailable() async {
     try {
+      // Any channel error, missing plugin or null counts as not available.
+      final ready = await _deviceChannel.invokeMethod<bool>(deviceReadyMethod);
+      if (ready != true) return false;
       return await BiometricStorage().canAuthenticate() ==
           CanAuthenticateResponse.success;
     } catch (_) {

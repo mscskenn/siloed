@@ -47,3 +47,9 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// The native device check in MainActivity uses androidx.biometric directly. Same
+// version biometric_storage 5.0.1 uses (already in the Gradle cache).
+dependencies {
+    implementation("androidx.biometric:biometric:1.2.0-alpha05")
+}

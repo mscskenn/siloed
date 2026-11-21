@@ -22,6 +22,7 @@ class FingerprintSection extends StatelessWidget {
           button: true,
           enabled: enabled,
           label: '${l10n.useFingerprint}. ${l10n.touchSensor}',
+          onTap: onPressed,
           excludeSemantics: true,
           child: Opacity(
             opacity: enabled ? 1 : 0.5,

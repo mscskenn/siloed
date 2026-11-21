@@ -115,8 +115,14 @@ class SessionController extends ChangeNotifier {
       return await body();
     } finally {
       _busy = false;
+      final waiter = _idleSignal;
+      _idleSignal = null;
+      if (waiter != null && !waiter.isCompleted) waiter.complete();
     }
   }
+
+  // Completed when the running exclusive call ends; see [disableFingerprint].
+  Completer<void>? _idleSignal;
 
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -335,15 +341,11 @@ class SessionController extends ChangeNotifier {
 
   /// For fingerprint unlock: the key is checked by decrypting the vault's
   /// settings record, which must exist. A wrong key is [WrongSecret] and is
-  /// not counted.
+  /// not counted; a right one resets the wrong-password counters.
   Future<void> unlockWithDataKey(SecretKey dataKey) =>
-      _exclusive(() => _unlockWithDataKey(dataKey, _epoch, countsAsSuccess: true));
+      _exclusive(() => _unlockWithDataKey(dataKey, _epoch));
 
-  Future<void> _unlockWithDataKey(
-    SecretKey dataKey,
-    int epoch, {
-    required bool countsAsSuccess,
-  }) async {
+  Future<void> _unlockWithDataKey(SecretKey dataKey, int epoch) async {
     final header = await _files.readHeader();
     try {
       final vault = Vault.open(_root, dataKey, deviceId: header.deviceId);
@@ -357,7 +359,6 @@ class SessionController extends ChangeNotifier {
       dataKey,
       _UnlockedBy.dataKey,
       epoch,
-      resetsThrottle: countsAsSuccess,
     );
   }
 
@@ -395,7 +396,20 @@ class SessionController extends ChangeNotifier {
 
   /// Turns fingerprint unlock off. No password needed; never throws because
   /// the store is missing or cannot be removed.
+  ///
+  /// Runs inside the same serializer as the other state-changing calls, but
+  /// waits for a running one to finish instead of throwing [SessionBusy]
+  /// (turning it off must always work, and must not be overtaken by an
+  /// enable whose prompt is still open). Inside [unlockWithFingerprint], which
+  /// already holds the serializer, [_disableFingerprintNow] is used instead.
   Future<void> disableFingerprint() async {
+    while (_busy) {
+      await (_idleSignal ??= Completer<void>()).future;
+    }
+    await _exclusive(_disableFingerprintNow);
+  }
+
+  Future<void> _disableFingerprintNow() async {
     await _removeStoredKey();
     _prefs = _prefs.copyWith(fingerprintEnabled: false);
     try {
@@ -417,7 +431,8 @@ class SessionController extends ChangeNotifier {
   /// Shows the fingerprint prompt and opens the vault with the stored key.
   /// A cancel or a failed finger leaves the app locked and returns normally.
   /// Not throttled (Android limits fingerprint tries itself) and never a
-  /// failed password attempt. When the stored key can no longer open the
+  /// failed password attempt; a success resets the wrong-password counters,
+  /// a cancel, a gone key or a null result leave them alone. When the stored key can no longer open the
   /// vault, fingerprint unlock is turned off ([fingerprintWasTurnedOff]) and
   /// the app stays locked.
   Future<void> unlockWithFingerprint() => _exclusive(() async {
@@ -431,7 +446,7 @@ class SessionController extends ChangeNotifier {
     }
     if (key == null) return;
     try {
-      await _unlockWithDataKey(key, epoch, countsAsSuccess: false);
+      await _unlockWithDataKey(key, epoch);
     } on WrongSecret {
       await _turnOffBecauseKeyIsUnusable();
     }
@@ -439,7 +454,7 @@ class SessionController extends ChangeNotifier {
 
   Future<void> _turnOffBecauseKeyIsUnusable() async {
     _fingerprintWasTurnedOff = true;
-    await disableFingerprint();
+    await _disableFingerprintNow();
   }
 
   Future<void> _recordFailure() async {
@@ -464,13 +479,12 @@ class SessionController extends ChangeNotifier {
     VaultHeader header,
     SecretKey dataKey,
     _UnlockedBy how,
-    int epoch, {
-    bool resetsThrottle = true,
-  }) async {
-    if (resetsThrottle) {
-      _lock.recordSuccess();
-      await _persistCounters();
-    }
+    int epoch,
+  ) async {
+    // Every successful unlock (password, recovery key, fingerprint) resets the
+    // wrong-password counters.
+    _lock.recordSuccess();
+    await _persistCounters();
     final vault = Vault.open(_root, dataKey, deviceId: header.deviceId);
     // Before reporting unlocked, so no screen can restore a document while it
     // is being purged.
