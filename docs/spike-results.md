@@ -63,6 +63,22 @@ Evidence: `spike/results/1B.md` (run on the phone 2026-11-20 19:23 to 19:29, raw
 
 Decision (John): fingerprint unlock stays **optional**. It is shown only when it really works. His father has the hardware but uses no screen lock, so on his phone the app unlocks by master password only, and recovery is the printed recovery key (plus hint). Task 9 must treat null-without-prompt as "fingerprints changed".
 
+#### Task 9 phone session (2026-11-21, John's phone, debug APK of `ae36c9c`, airplane mode on, Wi-Fi off)
+
+| Check | Result |
+|---|---|
+| No screen lock and 0 fingerprints (same state as the father's phone): "Unlock with fingerprint" row | **Hidden** (new native check: `KeyguardManager.isDeviceSecure` and `BiometricManager.canAuthenticate(BIOMETRIC_STRONG)`; sensor reports strength 15 = Strong) |
+| After adding a PIN and a fingerprint: row | Shown |
+| Device test `integration_test/biometric_unlock_test.dart` (store, read back, remove) | **PASS** (1/1, 6 s; same 32 bytes read back; after remove, `FingerprintKeyGone`) |
+| Turning it on | Asks for the master password, then the fingerprint prompt; switch on. PASS |
+| Lock, then fingerprint | Prompt opens by itself once; fingerprint opens Documents. PASS |
+| Cancel ("Use password") | Prompt closes; password still works. PASS |
+| Close from recents and reopen | Prompt opens by itself; fingerprint opens Documents. PASS |
+| Home, wait more than 2 minutes, reopen | App locked; prompt opens exactly once, on return. PASS |
+| Add a second fingerprint in Android settings | Fingerprint no longer opens the app; the "fingerprints on this phone changed" note shows; password works; switch is off. PASS |
+
+Note: the first device-test run failed at `isAvailable()` because the phone had no screen lock and no fingerprints at the time. That was the correct answer, not a bug.
+
 Build workarounds needed (from 1A): JDK 17 toolchain (foojay resolver), force `compileSdk = 36` on library subprojects (the plugin's `androidx.biometric:1.2.0-alpha05` needs 33+), `MainActivity` extends `FlutterFragmentActivity`, styles use `Theme.AppCompat.*.NoActionBar`.
 
 ### 3. opencv_dart 2.2.2 (OpenCV 4.13.0)
