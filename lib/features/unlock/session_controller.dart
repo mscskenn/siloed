@@ -39,6 +39,13 @@ class MalformedRecoveryKey implements Exception {
   String toString() => 'MalformedRecoveryKey';
 }
 
+/// Another session call (create, unlock, password change) is still running.
+class SessionBusy implements Exception {
+  const SessionBusy();
+  @override
+  String toString() => 'SessionBusy';
+}
+
 /// Runs slow key derivation. The default runs it in a separate isolate so the
 /// Argon2id work never blocks the UI.
 typedef KdfRunner = Future<T> Function<T>(Future<T> Function() work);
@@ -73,6 +80,34 @@ class SessionController extends ChangeNotifier {
   late PreUnlockPrefs _prefs;
   Vault? _vault;
   SecretKey? _dataKey;
+  _UnlockedBy? _unlockedBy;
+
+  // One session call at a time. A second call throws [SessionBusy] without
+  // running the KDF, so a double tap cannot get around the throttle.
+  bool _busy = false;
+
+  // Raised by every lock (and dispose). A call that was started before a lock
+  // must not publish its key afterwards.
+  int _epoch = 0;
+  bool _disposed = false;
+
+  /// Test hook: awaited before the housekeeping steps.
+  @visibleForTesting
+  Future<void> Function()? debugHousekeepingHook;
+
+  Future<T> _exclusive<T>(Future<T> Function() body) async {
+    if (_busy) throw const SessionBusy();
+    _busy = true;
+    try {
+      return await body();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
 
   bool get hasVault => _files.exists;
   Vault? get vault => _vault;
@@ -127,9 +162,10 @@ class SessionController extends ChangeNotifier {
     String? hint,
     required Future<bool> Function(String recoveryKeyDisplay)
     confirmRecoveryKey,
-  }) async {
+  }) => _exclusive(() async {
     if (hasVault) throw StateError('A vault already exists');
     KeyHierarchy.validateNewPassword(password, hint: hint);
+    final epoch = _epoch;
 
     final created = await _create(_runKdf, password, hint, _kdf);
     if (!await confirmRecoveryKey(created.recoveryKey)) return false;
@@ -138,32 +174,59 @@ class SessionController extends ChangeNotifier {
 
     final header = VaultHeader.fromJson(created.headerJson);
     final dataKey = SecretKey(created.keyBytes);
+    final sep = Platform.pathSeparator;
+    final recordsPath = '${_root.path}${sep}records';
+    final blobsPath = '${_root.path}${sep}blobs';
+    final recordsExisted = _exists(recordsPath);
+    final blobsExisted = _exists(blobsPath);
+    var headerWritten = false;
+    final Vault vault;
     try {
       await _files.writeHeader(header);
-      final vault = Vault.open(_root, dataKey, deviceId: header.deviceId);
+      headerWritten = true;
+      vault = Vault.open(_root, dataKey, deviceId: header.deviceId);
       await SettingsRepository(vault, nowMs: _nowMs).save(AppSettings());
-      _vault = vault;
-      _dataKey = dataKey;
     } catch (_) {
-      _discardPartialVault();
+      _rollbackCreate(
+        headerWritten: headerWritten,
+        recordsPath: recordsExisted ? null : recordsPath,
+        blobsPath: blobsExisted ? null : blobsPath,
+      );
       rethrow;
     }
+    // The written vault is valid. If the app was locked meanwhile, it stays
+    // locked and the key is dropped.
+    if (_disposed || epoch != _epoch) return true;
+    _vault = vault;
+    _dataKey = dataKey;
+    _unlockedBy = _UnlockedBy.created;
     _lock.unlocked();
-    notifyListeners();
+    _notify();
     return true;
-  }
+  });
+
+  static bool _exists(String path) =>
+      FileSystemEntity.typeSync(path, followLinks: false) !=
+      FileSystemEntityType.notFound;
 
   /// A failed first write must not leave a header that blocks a new setup.
-  /// No header means nothing here can be decrypted, so nothing is lost.
-  void _discardPartialVault() {
-    final sep = Platform.pathSeparator;
-    try {
-      final f = File('${_root.path}${sep}vault.json');
-      if (f.existsSync()) f.deleteSync();
-    } catch (_) {}
-    for (final name in ['records', 'blobs']) {
+  /// Deletes only what this call wrote: the header if its write completed, and
+  /// the folders this call created (never ones that existed before).
+  void _rollbackCreate({
+    required bool headerWritten,
+    String? recordsPath,
+    String? blobsPath,
+  }) {
+    if (headerWritten) {
       try {
-        final d = Directory('${_root.path}$sep$name');
+        final f = File('${_root.path}${Platform.pathSeparator}vault.json');
+        if (f.existsSync()) f.deleteSync();
+      } catch (_) {}
+    }
+    for (final path in [recordsPath, blobsPath]) {
+      if (path == null) continue;
+      try {
+        final d = Directory(path);
         if (d.existsSync()) d.deleteSync(recursive: true);
       } catch (_) {}
     }
@@ -176,8 +239,9 @@ class SessionController extends ChangeNotifier {
     if (left > 0) throw TooManyAttempts(left);
   }
 
-  Future<void> unlock(String password) async {
+  Future<void> unlock(String password) => _exclusive(() async {
     _checkThrottle();
+    final epoch = _epoch;
     final header = await _files.readHeader();
     final Uint8List keyBytes;
     try {
@@ -186,11 +250,17 @@ class SessionController extends ChangeNotifier {
       await _recordFailure();
       throw const WrongSecret();
     }
-    await _finishUnlock(header, SecretKey(keyBytes));
-  }
+    await _finishUnlock(
+      header,
+      SecretKey(keyBytes),
+      _UnlockedBy.password,
+      epoch,
+    );
+  });
 
-  Future<void> unlockWithRecoveryKey(String key) async {
+  Future<void> unlockWithRecoveryKey(String key) => _exclusive(() async {
     _checkThrottle();
+    final epoch = _epoch;
     final header = await _files.readHeader();
     final Uint8List keyBytes;
     try {
@@ -201,21 +271,29 @@ class SessionController extends ChangeNotifier {
       await _recordFailure();
       throw const WrongSecret();
     }
-    await _finishUnlock(header, SecretKey(keyBytes));
-  }
+    await _finishUnlock(
+      header,
+      SecretKey(keyBytes),
+      _UnlockedBy.recovery,
+      epoch,
+    );
+  });
 
-  /// For fingerprint unlock: the key is checked by opening the vault's
-  /// settings record. A wrong key is [WrongSecret] and is not counted.
-  Future<void> unlockWithDataKey(SecretKey dataKey) async {
+  /// For fingerprint unlock: the key is checked by decrypting the vault's
+  /// settings record, which must exist. A wrong key is [WrongSecret] and is
+  /// not counted.
+  Future<void> unlockWithDataKey(SecretKey dataKey) => _exclusive(() async {
+    final epoch = _epoch;
     final header = await _files.readHeader();
     try {
       final vault = Vault.open(_root, dataKey, deviceId: header.deviceId);
-      await SettingsRepository(vault, nowMs: _nowMs).load();
+      final r = await vault.records.get(SettingsRepository.recordId);
+      if (r == null || r.deletedAtMs != null) throw const WrongSecret();
     } on AuthFailure {
       throw const WrongSecret();
     }
-    await _finishUnlock(header, dataKey);
-  }
+    await _finishUnlock(header, dataKey, _UnlockedBy.dataKey, epoch);
+  });
 
   Future<void> _recordFailure() async {
     _lock.recordFailure();
@@ -235,17 +313,25 @@ class SessionController extends ChangeNotifier {
     }
   }
 
-  Future<void> _finishUnlock(VaultHeader header, SecretKey dataKey) async {
+  Future<void> _finishUnlock(
+    VaultHeader header,
+    SecretKey dataKey,
+    _UnlockedBy how,
+    int epoch,
+  ) async {
     _lock.recordSuccess();
     await _persistCounters();
     final vault = Vault.open(_root, dataKey, deviceId: header.deviceId);
     // Before reporting unlocked, so no screen can restore a document while it
     // is being purged.
     await _housekeeping(vault);
+    // Locked (or disposed) while this ran: drop everything, stay locked.
+    if (_disposed || epoch != _epoch) return;
     _vault = vault;
     _dataKey = dataKey;
+    _unlockedBy = how;
     _lock.unlocked();
-    notifyListeners();
+    _notify();
   }
 
   // ---- Housekeeping ------------------------------------------------------
@@ -255,6 +341,7 @@ class SessionController extends ChangeNotifier {
   };
 
   Future<void> _housekeeping(Vault vault) async {
+    await debugHousekeepingHook?.call();
     final repo = DocumentRepository(vault, nowMs: _nowMs);
     await _step('purge trash', () => repo.purgeTrash(nowMs: _nowMs()));
     await _step(
@@ -317,19 +404,24 @@ class SessionController extends ChangeNotifier {
     return header;
   }
 
-  Future<void> changePassword(
-    String currentPassword,
-    String newPassword,
-  ) async {
-    _requireUnlocked();
-    final header = await _verifiedHeader(currentPassword);
-    await _rewrap(header, newPassword);
-  }
+  Future<void> changePassword(String currentPassword, String newPassword) =>
+      _exclusive(() async {
+        _requireUnlocked();
+        final header = await _verifiedHeader(currentPassword);
+        await _rewrap(header, newPassword);
+      });
 
-  Future<void> resetPasswordUnlocked(String newPassword) async {
-    _requireUnlocked();
-    await _rewrap(await _files.readHeader(), newPassword);
-  }
+  /// Only for a session opened with the recovery key or the fingerprint (the
+  /// user does not know the current password); otherwise [StateError].
+  Future<void> resetPasswordUnlocked(String newPassword) =>
+      _exclusive(() async {
+        _requireUnlocked();
+        if (_unlockedBy != _UnlockedBy.recovery &&
+            _unlockedBy != _UnlockedBy.dataKey) {
+          throw StateError('Not unlocked with the recovery key or fingerprint');
+        }
+        await _rewrap(await _files.readHeader(), newPassword);
+      });
 
   Future<void> _rewrap(VaultHeader header, String newPassword) async {
     KeyHierarchy.validateNewPassword(newPassword, hint: header.hint);
@@ -339,41 +431,49 @@ class SessionController extends ChangeNotifier {
   }
 
   /// Replaces the recovery key and returns the new one (shown once).
-  Future<String> newRecoveryKey(String currentPassword) async {
+  Future<String> newRecoveryKey(String currentPassword) => _exclusive(() async {
     _requireUnlocked();
     final header = await _verifiedHeader(currentPassword);
     final keyBytes = await _dataKey!.extractBytes();
     final rotated = await _rotateIn(_runKdf, header, keyBytes);
     await _files.writeHeader(rotated.header);
     return rotated.recoveryKey;
-  }
+  });
 
   // ---- Lock --------------------------------------------------------------
 
   void lock() {
     final was = isUnlocked;
+    _epoch++;
     _drop();
     _lock.lock();
-    if (was) notifyListeners();
+    if (was) _notify();
   }
 
   void _drop() {
     _vault = null;
     _dataKey = null;
+    _unlockedBy = null;
   }
 
   void _onLockChanged() {
-    if (_lock.state != LockState.locked || !isUnlocked) return;
+    if (_lock.state != LockState.locked) return;
+    _epoch++;
+    if (!isUnlocked) return;
     _drop();
-    notifyListeners();
+    _notify();
   }
 
   @override
   void dispose() {
+    _disposed = true;
+    _epoch++;
     _lock.removeListener(_onLockChanged);
     super.dispose();
   }
 }
+
+enum _UnlockedBy { created, password, recovery, dataKey }
 
 // The functions below build their closures outside the class, so the work
 // sent to another isolate captures only plain data (headers, strings, key

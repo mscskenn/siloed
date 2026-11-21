@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -654,20 +655,21 @@ void main() {
     test('runs before the session reports unlocked', () async {
       await seed();
       s.lock();
-      var unlockedDuring = <bool>[];
+      final unlockedDuring = <bool>[];
+      final cacheGoneWhenUnlocked = <bool>[];
       s.addListener(() => unlockedDuring.add(s.isUnlocked));
       File('${cache.path}${Platform.pathSeparator}z.jpg')
           .writeAsStringSync('x');
       lock.addListener(() {
         if (lock.state == LockState.unlocked) {
-          expect(
+          cacheGoneWhenUnlocked.add(
             File('${cache.path}${Platform.pathSeparator}z.jpg').existsSync(),
-            isFalse,
           );
         }
       });
       await s.unlock(_pw);
       expect(unlockedDuring, [true]);
+      expect(cacheGoneWhenUnlocked, [false]);
     });
 
     test('a failing step never blocks the unlock', () async {
@@ -716,6 +718,257 @@ void main() {
       await s.unlock(_pw);
       expect(s.isUnlocked, isTrue);
     });
+  });
+
+  group('fix round 1', () {
+    var gate = Completer<void>();
+
+    Future<T> gatedRunner<T>(Future<T> Function() work) async {
+      kdfRuns++;
+      await gate.future;
+      return work();
+    }
+
+    Future<void> pump() => Future<void>.delayed(Duration.zero);
+
+    setUp(() => gate = Completer<void>());
+
+    test(
+      'parallel wrong unlocks: KDF runs once, second is SessionBusy',
+      () async {
+        await create();
+        s.lock();
+        for (var i = 0; i < 4; i++) {
+          await expectLater(
+            s.unlock('wrong password!'),
+            throwsA(isA<WrongSecret>()),
+          );
+        }
+        final s2 = newSession(runner: gatedRunner);
+        addTearDown(s2.dispose);
+        kdfRuns = 0;
+        final first = expectLater(
+          s2.unlock('wrong password!'),
+          throwsA(isA<WrongSecret>()),
+        );
+        await pump();
+        await expectLater(
+          s2.unlock('wrong password!'),
+          throwsA(isA<SessionBusy>()),
+        );
+        await expectLater(
+          s2.unlockWithRecoveryKey('abc'),
+          throwsA(isA<SessionBusy>()),
+        );
+        gate.complete();
+        await first;
+        expect(kdfRuns, 1);
+        expect(lock.failedAttempts, 5);
+        // free again afterwards: now throttled, not busy
+        await expectLater(s2.unlock(_pw), throwsA(isA<TooManyAttempts>()));
+      },
+    );
+
+    test('every session call is single-flight', () async {
+      await create();
+      final dk = s.dataKey!;
+      s.lock();
+      final s2 = newSession(runner: gatedRunner);
+      addTearDown(s2.dispose);
+      gate.complete();
+      await s2.unlock(_pw);
+      gate = Completer<void>();
+      final first = s2.changePassword(_pw, 'a brand new password');
+      await pump();
+      await expectLater(s2.newRecoveryKey(_pw), throwsA(isA<SessionBusy>()));
+      await expectLater(
+        s2.resetPasswordUnlocked('another new password'),
+        throwsA(isA<SessionBusy>()),
+      );
+      await expectLater(s2.unlockWithDataKey(dk), throwsA(isA<SessionBusy>()));
+      await expectLater(
+        s2.createVault(_pw, confirmRecoveryKey: (k) async => true),
+        throwsA(isA<SessionBusy>()),
+      );
+      gate.complete();
+      await first;
+    });
+
+    test('lock() during the KDF keeps the session locked', () async {
+      await create();
+      s.lock();
+      final s2 = newSession(runner: gatedRunner);
+      addTearDown(s2.dispose);
+      final f = s2.unlock(_pw);
+      await pump();
+      s2.lock();
+      gate.complete();
+      await f;
+      expect(s2.isUnlocked, isFalse);
+      expect(s2.dataKey, isNull);
+      expect(s2.vault, isNull);
+      expect(lock.state, LockState.locked);
+    });
+
+    test('lock() during housekeeping keeps the session locked', () async {
+      await create();
+      s.lock();
+      final hook = Completer<void>();
+      final s2 = newSession();
+      addTearDown(s2.dispose);
+      s2.debugHousekeepingHook = () => hook.future;
+      final f = s2.unlock(_pw);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      s2.lock();
+      hook.complete();
+      await f;
+      expect(s2.isUnlocked, isFalse);
+      expect(s2.dataKey, isNull);
+      expect(lock.state, LockState.locked);
+    });
+
+    test('dispose during an unlock: no key, no notify after dispose', () async {
+      await create();
+      s.lock();
+      final s2 = newSession(runner: gatedRunner);
+      final f = s2.unlock(_pw);
+      await pump();
+      s2.dispose();
+      gate.complete();
+      await f; // would throw if it notified a disposed notifier
+      expect(s2.isUnlocked, isFalse);
+    });
+
+    test('parallel createVault: second is SessionBusy, header key is the '
+        'session key', () async {
+      final confirm = Completer<bool>();
+      final first = s.createVault(
+        _pw,
+        confirmRecoveryKey: (k) => confirm.future,
+      );
+      await pump();
+      await expectLater(
+        s.createVault(
+          'another password',
+          confirmRecoveryKey: (k) async => true,
+        ),
+        throwsA(isA<SessionBusy>()),
+      );
+      confirm.complete(true);
+      expect(await first, isTrue);
+      final sessionKey = await s.dataKey!.extractBytes();
+      s.lock();
+      final s3 = newSession();
+      addTearDown(s3.dispose);
+      await s3.unlock(_pw);
+      expect(await s3.dataKey!.extractBytes(), sessionKey);
+    });
+
+    test('lock() while the recovery key is being confirmed: vault kept, '
+        'session stays locked', () async {
+      final confirm = Completer<bool>();
+      final f = s.createVault(_pw, confirmRecoveryKey: (k) => confirm.future);
+      await pump();
+      s.lock();
+      confirm.complete(true);
+      expect(await f, isTrue);
+      expect(s.hasVault, isTrue);
+      expect(s.isUnlocked, isFalse);
+      expect(s.dataKey, isNull);
+      expect(lock.state, LockState.locked);
+      await s.unlock(_pw); // the written vault is valid
+      expect(s.isUnlocked, isTrue);
+    });
+
+    test('createVault rollback: removes the header, keeps what existed, '
+        'and a retry works', () async {
+      final sep = Platform.pathSeparator;
+      // records/ already exists with a file; blobs is in the way (a file),
+      // so Vault.open fails after the header was written.
+      final records = Directory('${root.path}${sep}records')..createSync();
+      final keep = File('${records.path}${sep}keep.bin')
+        ..writeAsBytesSync([1, 2, 3]);
+      final blocker = File('${root.path}${sep}blobs')..writeAsStringSync('x');
+
+      await expectLater(
+        s.createVault(_pw, confirmRecoveryKey: (k) async => true),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(file('vault.json').existsSync(), isFalse);
+      expect(s.hasVault, isFalse);
+      expect(s.isUnlocked, isFalse);
+      expect(keep.readAsBytesSync(), [1, 2, 3]);
+      expect(blocker.readAsStringSync(), 'x');
+
+      blocker.deleteSync();
+      expect(
+        await s.createVault(_pw, confirmRecoveryKey: (k) async => true),
+        isTrue,
+      );
+      expect(keep.existsSync(), isTrue);
+    });
+
+    test('createVault: a failing header write deletes nothing', () async {
+      final sep = Platform.pathSeparator;
+      // vault.json is a directory, so writeHeader itself fails.
+      Directory('${root.path}${sep}vault.json').createSync();
+      final records = Directory('${root.path}${sep}records')..createSync();
+      final keep = File('${records.path}${sep}keep.bin')..writeAsBytesSync([9]);
+      await expectLater(
+        s.createVault(_pw, confirmRecoveryKey: (k) async => true),
+        throwsA(isA<Exception>()),
+      );
+      expect(keep.readAsBytesSync(), [9]);
+      expect(Directory('${root.path}${sep}vault.json').existsSync(), isTrue);
+    });
+
+    test('unlockWithDataKey: missing settings record is WrongSecret, '
+        'not counted', () async {
+      await create();
+      final key = s.dataKey!;
+      s.lock();
+      final records = Directory('${root.path}${Platform.pathSeparator}records');
+      for (final e in records.listSync()) {
+        e.deleteSync();
+      }
+      await expectLater(s.unlockWithDataKey(key), throwsA(isA<WrongSecret>()));
+      expect(s.isUnlocked, isFalse);
+      expect(lock.failedAttempts, 0);
+    });
+
+    test(
+      'resetPasswordUnlocked only after recovery key or fingerprint',
+      () async {
+        final key = await create();
+        // created session
+        await expectLater(
+          s.resetPasswordUnlocked('reset password 123'),
+          throwsStateError,
+        );
+        // password session
+        s.lock();
+        await s.unlock(_pw);
+        await expectLater(
+          s.resetPasswordUnlocked('reset password 123'),
+          throwsStateError,
+        );
+        // fingerprint session
+        final dk = s.dataKey!;
+        s.lock();
+        await s.unlockWithDataKey(dk);
+        await s.resetPasswordUnlocked('reset password 123');
+        // recovery session; the flag is cleared by lock()
+        s.lock();
+        await s.unlockWithRecoveryKey(key);
+        await s.resetPasswordUnlocked('reset password 456');
+        s.lock();
+        await s.unlock('reset password 456');
+        await expectLater(
+          s.resetPasswordUnlocked('reset password 789'),
+          throwsStateError,
+        );
+      },
+    );
   });
 
   group('default isolate runner', () {
