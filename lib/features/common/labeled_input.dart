@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import 'activity_scope.dart';
 
 /// Colour of the helper line under a [LabeledInput].
 enum InputHelperStyle {
@@ -174,13 +175,19 @@ class _LabeledInputState extends State<LabeledInput> {
                         controller: widget.controller,
                         focusNode: _node,
                         obscureText: hidden,
-                        enableSuggestions: !(widget.obscure || widget.plainText),
+                        enableSuggestions:
+                            !(widget.obscure || widget.plainText),
                         autocorrect: !(widget.obscure || widget.plainText),
                         textCapitalization: widget.uppercase
                             ? TextCapitalization.characters
                             : TextCapitalization.none,
                         autofillHints: null,
-                        onChanged: widget.onChanged,
+                        enableIMEPersonalizedLearning:
+                            !(widget.obscure || widget.plainText),
+                        onChanged: (v) {
+                          ActivityScope.report(context);
+                          widget.onChanged?.call(v);
+                        },
                         onSubmitted: widget.onSubmitted,
                         textInputAction: widget.textInputAction,
                         style: textStyle,

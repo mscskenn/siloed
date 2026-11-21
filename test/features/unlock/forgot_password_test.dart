@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cryptography/cryptography.dart';
 import 'package:dockeeper/core/crypto/recovery_key.dart';
 import 'package:dockeeper/features/unlock/forgot_password_screen.dart';
@@ -170,6 +172,21 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('Too many tries'), findsNothing);
     expect(isEnabled(tester, 'Open documents'), isTrue);
+  });
+
+  testWidgets('system back during an attempt does not skip the new-password '
+      'screen', (tester) async {
+    await seed(tester);
+    final release = Completer<SecretKey?>();
+    await pumpForgot(tester, fingerprint: () => release.future);
+    await tapLabel(tester, 'Use fingerprint');
+    await tester.binding.handlePopRoute(); // gesture while busy
+    await tester.pumpAndSettle();
+    expect(find.text('Open with your recovery key'), findsOneWidget);
+    release.complete(dataKey);
+    await waitFor(tester, () => h.session.isUnlocked);
+    await tester.pumpAndSettle();
+    expect(find.byType(NewPasswordScreen), findsOneWidget);
   });
 
   group('new password screen', () {

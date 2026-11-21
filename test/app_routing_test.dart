@@ -1,6 +1,10 @@
 import 'dart:convert';
 
 import 'package:dockeeper/app.dart';
+import 'package:dockeeper/domain/models.dart';
+import 'package:dockeeper/domain/settings_repository.dart';
+import 'package:dockeeper/features/common/labeled_input.dart';
+import 'package:dockeeper/features/unlock/unlock_screen.dart';
 import 'package:dockeeper/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -244,16 +248,148 @@ void main() {
     expect(Localizations.localeOf(context).languageCode, 'tl');
   });
 
-  testWidgets('the auto-lock timeout from the settings applies after unlock', (
-    tester,
-  ) async {
-    await pumpApp(tester, locale: const Locale('en'));
-    await doSetup(tester);
-    await waitIdle(tester);
-    // 91 s later (default 90 s) the periodic check locks the app.
-    h.now += 91000;
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pump();
-    expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
+  group('auto-lock in the app shell', () {
+    const lockedLine = 'Locked. Your documents are safe.';
+
+    Future<void> tick(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+    }
+
+    Future<void> setupUnlocked(WidgetTester tester) async {
+      await pumpApp(tester, locale: const Locale('en'));
+      await doSetup(tester);
+      await waitIdle(tester);
+    }
+
+    Future<void> pushOverHome(WidgetTester tester) async {
+      Navigator.of(tester.element(find.text('Documents'))).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('PUSHED')),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('locks after the default 90 s of inactivity', (tester) async {
+      await setupUnlocked(tester);
+      h.now += 89000;
+      await tick(tester);
+      expect(find.text('Documents'), findsOneWidget);
+      h.now += 2000;
+      await tick(tester);
+      expect(find.text(lockedLine), findsOneWidget);
+    });
+
+    testWidgets('a tap counts as activity', (tester) async {
+      await setupUnlocked(tester);
+      h.now += 60000;
+      await tick(tester);
+      await tester.tap(find.text('Documents'));
+      await tester.pump();
+      h.now += 60000;
+      await tick(tester);
+      expect(find.text('Documents'), findsOneWidget);
+      expect(find.text(lockedLine), findsNothing);
+    });
+
+    testWidgets('going to the background and back within the time keeps it '
+        'unlocked', (tester) async {
+      await setupUnlocked(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      h.now += 20000;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text('Documents'), findsOneWidget);
+    });
+
+    testWidgets('coming back after the time has passed locks at once', (
+      tester,
+    ) async {
+      await setupUnlocked(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      h.now += 91000;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text(lockedLine), findsOneWidget);
+    });
+
+    testWidgets('the saved timeout replaces the default after unlock', (
+      tester,
+    ) async {
+      await setupUnlocked(tester);
+      // Save 300 s with a separate session on the same vault.
+      await tester.runAsync(() async {
+        await h.session.unlock(_pw);
+        await SettingsRepository(
+          h.session.vault!,
+          nowMs: () => h.now,
+        ).save(AppSettings(autoLockSeconds: 300));
+        h.session.lock();
+      });
+      await pumpApp(tester, locale: const Locale('en')); // restart
+      await tester.pumpAndSettle();
+      await typeInto(tester, 'Master password', _pw);
+      await tapLabel(tester, 'Unlock');
+      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await waitIdle(tester);
+      h.now += 91000;
+      await tick(tester);
+      expect(find.text('Documents'), findsOneWidget);
+      h.now += 215000; // 306 s in total
+      await tick(tester);
+      expect(find.text(lockedLine), findsOneWidget);
+    });
+
+    testWidgets('auto-lock removes a screen pushed over the documents', (
+      tester,
+    ) async {
+      await setupUnlocked(tester);
+      await pushOverHome(tester);
+      h.now += 91000;
+      await tick(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(lockedLine), findsOneWidget);
+      expect(find.text('PUSHED'), findsNothing);
+    });
+
+    testWidgets('locking when the app returns late removes a pushed screen too', (
+      tester,
+    ) async {
+      await setupUnlocked(tester);
+      await pushOverHome(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      h.now += 91000;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text(lockedLine), findsOneWidget);
+      expect(find.text('PUSHED'), findsNothing);
+    });
+
+    testWidgets('typing without any tap counts as activity', (tester) async {
+      await setupUnlocked(tester);
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      Navigator.of(tester.element(find.text('Documents'))).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            body: LabeledInput(label: 'Typed here', controller: controller),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      h.now += 60000;
+      await tick(tester);
+      await typeInto(tester, 'Typed here', 'a');
+      h.now += 60000;
+      await tick(tester);
+      await typeInto(tester, 'Typed here', 'ab');
+      expect(find.text('Typed here', findRichText: true), findsOneWidget);
+      expect(
+        find.byType(UnlockScreen, skipOffstage: false),
+        findsNothing,
+        reason: 'still unlocked',
+      );
+    });
   });
 }

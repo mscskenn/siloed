@@ -109,69 +109,76 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-          child: ListenableBuilder(
-            listenable: _countdown,
-            builder: (context, _) {
-              final waiting = _countdown.waiting;
-              String? error;
-              if (waiting) {
-                error = l10n.tooManyTries(_countdown.seconds);
-              } else if (_malformed) {
-                error = l10n.malformedRecoveryKey;
-              } else if (_wrong) {
-                error = l10n.wrongRecoveryKey;
-              } else if (_failed) {
-                error = l10n.somethingWrong;
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  BackButtonLabeled(
-                    onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(l10n.forgotTitle, style: AppText.display),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.forgotBody,
-                    style: AppText.body.copyWith(color: AppColors.inkMuted),
-                  ),
-                  if (widget.fingerprintUnlock != null) ...[
+    // No system back while an attempt runs: the new-password screen must not
+    // be skipped after the vault was already opened.
+    return PopScope(
+      canPop: !_busy,
+      child: Scaffold(
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+            child: ListenableBuilder(
+              listenable: _countdown,
+              builder: (context, _) {
+                final waiting = _countdown.waiting;
+                String? error;
+                if (waiting) {
+                  error = l10n.tooManyTries(_countdown.seconds);
+                } else if (_malformed) {
+                  error = l10n.malformedRecoveryKey;
+                } else if (_wrong) {
+                  error = l10n.wrongRecoveryKey;
+                } else if (_failed) {
+                  error = l10n.somethingWrong;
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BackButtonLabeled(
+                      onPressed: _busy
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                    ),
                     const SizedBox(height: 18),
-                    SecondaryButton(
-                      label: l10n.useFingerprint,
-                      icon: Icons.fingerprint_rounded,
-                      onPressed: (_busy || waiting) ? null : _useFingerprint,
+                    Text(l10n.forgotTitle, style: AppText.display),
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.forgotBody,
+                      style: AppText.body.copyWith(color: AppColors.inkMuted),
+                    ),
+                    if (widget.fingerprintUnlock != null) ...[
+                      const SizedBox(height: 18),
+                      SecondaryButton(
+                        label: l10n.useFingerprint,
+                        icon: Icons.fingerprint_rounded,
+                        onPressed: (_busy || waiting) ? null : _useFingerprint,
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    LabeledInput(
+                      label: l10n.recoveryKeyLabel,
+                      controller: _key,
+                      plainText: true,
+                      uppercase: true,
+                      helper: error ?? l10n.recoveryKeyHelper,
+                      helperStyle: error == null
+                          ? InputHelperStyle.normal
+                          : InputHelperStyle.warn,
+                      textInputAction: TextInputAction.done,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _useKey(),
+                    ),
+                    const SizedBox(height: 18),
+                    PrimaryButton(
+                      label: _busy ? l10n.pleaseWait : l10n.openWithKey,
+                      onPressed: (_busy || waiting || _key.text.trim().isEmpty)
+                          ? null
+                          : _useKey,
                     ),
                   ],
-                  const SizedBox(height: 18),
-                  LabeledInput(
-                    label: l10n.recoveryKeyLabel,
-                    controller: _key,
-                    plainText: true,
-                    uppercase: true,
-                    helper: error ?? l10n.recoveryKeyHelper,
-                    helperStyle: error == null
-                        ? InputHelperStyle.normal
-                        : InputHelperStyle.warn,
-                    textInputAction: TextInputAction.done,
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) => _useKey(),
-                  ),
-                  const SizedBox(height: 18),
-                  PrimaryButton(
-                    label: _busy ? l10n.pleaseWait : l10n.openWithKey,
-                    onPressed: (_busy || waiting || _key.text.trim().isEmpty)
-                        ? null
-                        : _useKey,
-                  ),
-                ],
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),

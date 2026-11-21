@@ -120,7 +120,26 @@ void main() {
     }
     h.now += 29500; // 500 ms left
     await pumpUnlock(tester);
-    expect(find.text('Too many tries. Wait 1 seconds.'), findsOneWidget);
+    expect(find.text('Too many tries. Wait 1 second.'), findsOneWidget);
+  });
+
+  testWidgets('Tagalog wait text has one form for any number', (tester) async {
+    await tester.runAsync(seed);
+    for (var i = 0; i < 5; i++) {
+      h.lock.recordFailure();
+    }
+    h.now += 29500;
+    await pumpUnlock(tester, lang: 'tl');
+    expect(
+      find.text('Masyadong maraming subok. Maghintay ng 1 segundo.'),
+      findsOneWidget,
+    );
+    h.now -= 20000; // 20.5 s left, shown as 21
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      find.text('Masyadong maraming subok. Maghintay ng 21 segundo.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the right password unlocks the session', (tester) async {

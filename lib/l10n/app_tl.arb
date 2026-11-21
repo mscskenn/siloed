@@ -34,7 +34,7 @@
   "lockedLine": "Naka-lock. Ligtas ang mga dokumento mo.",
   "unlock": "Buksan",
   "wrongPassword": "Mali ang password na iyan.",
-  "tooManyTries": "Masyadong maraming subok. Maghintay ng {seconds} segundo.",
+  "tooManyTries": "{seconds, plural, =1{Masyadong maraming subok. Maghintay ng {seconds} segundo.} other{Masyadong maraming subok. Maghintay ng {seconds} segundo.}}",
   "showHint": "Ipakita ang pahiwatig",
   "noHint": "Walang inilagay na pahiwatig",
   "hintWarningLock": "Makikita ng sinumang may hawak ng telepono ang pahiwatig na ito.",

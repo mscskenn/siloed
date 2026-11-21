@@ -23,6 +23,7 @@ class ThrottleCountdown extends ChangeNotifier {
 
   /// Re-reads the lock controller. Call after every failed try.
   void refresh() {
+    if (_disposed) return;
     final ms = _lock.msUntilNextAttempt();
     final next = ms <= 0 ? 0 : (ms + 999) ~/ 1000;
     if (next > 0) {

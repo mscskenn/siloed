@@ -305,7 +305,7 @@ abstract class AppLocalizations {
   /// Shown after several wrong tries. The button is disabled until the wait is over.
   ///
   /// In en, this message translates to:
-  /// **'Too many tries. Wait {seconds} seconds.'**
+  /// **'{seconds, plural, =1{Too many tries. Wait 1 second.} other{Too many tries. Wait {seconds} seconds.}}'**
   String tooManyTries(int seconds);
 
   /// Button on the lock screen that shows the password hint.

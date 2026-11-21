@@ -119,7 +119,13 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String tooManyTries(int seconds) {
-    return 'Masyadong maraming subok. Maghintay ng $seconds segundo.';
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Masyadong maraming subok. Maghintay ng $seconds segundo.',
+      one: 'Masyadong maraming subok. Maghintay ng $seconds segundo.',
+    );
+    return '$_temp0';
   }
 
   @override

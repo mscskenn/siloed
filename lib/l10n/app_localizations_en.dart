@@ -118,7 +118,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String tooManyTries(int seconds) {
-    return 'Too many tries. Wait $seconds seconds.';
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Too many tries. Wait $seconds seconds.',
+      one: 'Too many tries. Wait 1 second.',
+    );
+    return '$_temp0';
   }
 
   @override

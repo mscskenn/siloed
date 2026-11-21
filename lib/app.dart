@@ -8,6 +8,7 @@ import 'core/crypto/kdf.dart';
 import 'core/security/app_lock_controller.dart';
 import 'core/security/pre_unlock_prefs.dart';
 import 'domain/settings_repository.dart';
+import 'features/common/activity_scope.dart';
 import 'features/home/placeholder_home.dart';
 import 'features/onboarding/setup_flow.dart';
 import 'features/unlock/session_controller.dart';
@@ -63,9 +64,9 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   Timer? _idleTimer;
   int _autoLockSeconds = _defaultAutoLockSeconds;
   bool _wasUnlocked = false;
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
-  int _now() =>
-      widget.nowMs != null
+  int _now() => widget.nowMs != null
       ? widget.nowMs!()
       : DateTime.now().millisecondsSinceEpoch;
 
@@ -122,6 +123,10 @@ class _DocKeeperAppState extends State<DocKeeperApp>
     final session = _session!;
     if (session.isUnlocked && !_wasUnlocked) {
       unawaited(_loadAutoLock(session));
+    }
+    if (!session.isUnlocked && _wasUnlocked) {
+      // Locked: nothing but the lock screen may stay on top of the home.
+      _navigatorKey.currentState?.popUntil((r) => r.isFirst);
     }
     _wasUnlocked = session.isUnlocked;
   }
@@ -187,6 +192,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
     VoidCallback? onTouch,
   }) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       theme: AppTheme.warmPaper(),
       locale: locale,
@@ -194,10 +200,13 @@ class _DocKeeperAppState extends State<DocKeeperApp>
       supportedLocales: AppLocalizations.supportedLocales,
       localeResolutionCallback: (device, supported) =>
           resolveLocale(device, null),
-      builder: (context, child) => Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (_) => onTouch?.call(),
-        child: child,
+      builder: (context, child) => ActivityScope(
+        onActivity: () => onTouch?.call(),
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => onTouch?.call(),
+          child: child,
+        ),
       ),
       home: home,
     );
