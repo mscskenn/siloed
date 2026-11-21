@@ -33,6 +33,7 @@ class DocKeeperApp extends StatefulWidget {
     this.kdf,
     this.runKdf,
     this.locale,
+    this.resolveDirs,
   });
 
   /// The vault folder. Default: `<app support dir>/vault`.
@@ -51,6 +52,11 @@ class DocKeeperApp extends StatefulWidget {
   /// phone language.
   final Locale? locale;
 
+  /// Finds the vault and cache folders when [rootDir] and [cacheDir] are not
+  /// both given. Default: path_provider. Tests pass a delayed future to
+  /// exercise the asynchronous start the phone uses.
+  final Future<(Directory root, Directory cache)> Function()? resolveDirs;
+
   @override
   State<DocKeeperApp> createState() => _DocKeeperAppState();
 }
@@ -65,6 +71,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   int _autoLockSeconds = _defaultAutoLockSeconds;
   bool _wasUnlocked = false;
   final _navigatorKey = GlobalKey<NavigatorState>();
+  final _changes = _Changes();
 
   int _now() => widget.nowMs != null
       ? widget.nowMs!()
@@ -83,14 +90,18 @@ class _DocKeeperAppState extends State<DocKeeperApp>
     }
   }
 
+  Future<(Directory, Directory)> _realPaths() async {
+    final root = Directory(
+      '${(await getApplicationSupportDirectory()).path}'
+      '${Platform.pathSeparator}vault',
+    );
+    return (root, await getTemporaryDirectory());
+  }
+
   Future<void> _startWithRealPaths(Directory? root, Directory? cache) async {
-    final r =
-        root ??
-        Directory(
-          '${(await getApplicationSupportDirectory()).path}'
-          '${Platform.pathSeparator}vault',
-        );
-    final c = cache ?? await getTemporaryDirectory();
+    final (r, c) = root != null && cache != null
+        ? (root, cache)
+        : await (widget.resolveDirs ?? _realPaths)();
     if (!mounted) return;
     setState(() => _start(r, c));
   }
@@ -129,6 +140,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
       _navigatorKey.currentState?.popUntil((r) => r.isFirst);
     }
     _wasUnlocked = session.isUnlocked;
+    _changes.ping();
   }
 
   /// Until the settings are read, the 90-second default applies.
@@ -155,6 +167,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
     _session?.removeListener(_onSession);
     _session?.dispose();
     _lock?.dispose();
+    _changes.dispose();
     super.dispose();
   }
 
@@ -168,14 +181,18 @@ class _DocKeeperAppState extends State<DocKeeperApp>
 
   @override
   Widget build(BuildContext context) {
-    final session = _session;
-    final lock = _lock;
-    if (session == null || lock == null) {
-      return _shell(locale: widget.locale, home: const Scaffold());
-    }
+    // One fixed structure: the same MaterialApp from the first frame on, so
+    // the Navigator is never replaced. Only the `home` widget changes, and it
+    // is rebuilt whenever the session changes (or the start finishes).
     return ListenableBuilder(
-      listenable: session,
+      listenable: _changes,
       builder: (context, _) {
+        final session = _session;
+        final lock = _lock;
+        if (session == null || lock == null) {
+          // Still starting: the cream background.
+          return _shell(locale: widget.locale, home: const Scaffold());
+        }
         final saved = session.prefs.languageCode;
         return _shell(
           locale: widget.locale ?? (saved == null ? null : Locale(saved)),
@@ -211,4 +228,9 @@ class _DocKeeperAppState extends State<DocKeeperApp>
       home: home,
     );
   }
+}
+
+/// Tells the app's build that the session changed or the start finished.
+class _Changes extends ChangeNotifier {
+  void ping() => notifyListeners();
 }

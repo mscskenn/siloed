@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dockeeper/app.dart';
 import 'package:dockeeper/domain/models.dart';
@@ -246,6 +248,69 @@ void main() {
     final context = tester.element(find.byType(Scaffold).first);
     expect(MaterialLocalizations.of(context).okButtonLabel, isNotEmpty);
     expect(Localizations.localeOf(context).languageCode, 'tl');
+  });
+
+  group('asynchronous start (what the phone does)', () {
+    // Like production: the folders arrive later, after the first frame.
+    late Completer<(Directory, Directory)> dirs;
+
+    Future<void> pumpAsyncApp(WidgetTester tester, {Locale? locale}) async {
+      setWindow(tester);
+      dirs = Completer<(Directory, Directory)>();
+      await tester.pumpWidget(
+        DocKeeperApp(
+          key: UniqueKey(),
+          resolveDirs: () => dirs.future,
+          nowMs: () => h.now,
+          kdf: fastKdf,
+          runKdf: immediateRunner,
+          locale: locale,
+        ),
+      );
+      await tester.pump(); // first frame: still starting
+      expect(find.byType(TextField), findsNothing);
+      dirs.complete((h.root, h.cache));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('no vault: the setup screen replaces the empty start screen', (
+      tester,
+    ) async {
+      await pumpAsyncApp(tester, locale: const Locale('en'));
+      expect(find.text('Choose a master password'), findsOneWidget);
+    });
+
+    testWidgets('a vault: the lock screen is shown', (tester) async {
+      await tester.runAsync(h.seed);
+      await pumpAsyncApp(tester, locale: const Locale('en'));
+      expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
+    });
+
+    testWidgets('setup, lock and unlock still swap the screens', (
+      tester,
+    ) async {
+      await pumpAsyncApp(tester, locale: const Locale('en'));
+      await doSetup(tester);
+      expect(find.text('Documents'), findsOneWidget);
+      await tapLabel(tester, 'Lock');
+      await tester.pumpAndSettle();
+      expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
+      await typeInto(tester, 'Master password', _pw);
+      await tapLabel(tester, 'Unlock');
+      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+    });
+
+    testWidgets('the language switch works after an async start', (
+      tester,
+    ) async {
+      await pumpAsyncApp(tester);
+      await tapLabel(tester, 'Tagalog');
+      await waitFor(
+        tester,
+        () => find.text('Pumili ng master password').evaluate().isNotEmpty,
+      );
+    });
   });
 
   group('auto-lock in the app shell', () {
