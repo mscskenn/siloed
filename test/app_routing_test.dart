@@ -33,6 +33,7 @@ void main() {
         kdf: fastKdf,
         runKdf: immediateRunner,
         locale: locale,
+        biometric: h.biometric,
       ),
     );
     await tester.pump();
@@ -265,6 +266,7 @@ void main() {
           kdf: fastKdf,
           runKdf: immediateRunner,
           locale: locale,
+          biometric: h.biometric,
         ),
       );
       await tester.pump(); // first frame: still starting
@@ -285,6 +287,68 @@ void main() {
       await tester.runAsync(h.seed);
       await pumpAsyncApp(tester, locale: const Locale('en'));
       expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
+    });
+
+    /// A vault with fingerprint unlock on (real file I/O), left locked.
+    Future<void> seedWithFingerprint() async {
+      await h.seed(password: _pw);
+      await h.session.unlock(_pw);
+      await h.session.enableFingerprint(_pw);
+      h.session.lock();
+      h.biometric.unlockCalls = 0;
+    }
+
+    testWidgets('fingerprint on and available: the lock screen shows the '
+        'button and the prompt starts once', (tester) async {
+      await tester.runAsync(seedWithFingerprint);
+      h.biometric.scriptedUnlocks.add(null); // cancelled: stay on the screen
+      await pumpAsyncApp(tester, locale: const Locale('en'));
+      await settleIo(tester);
+      expect(find.text('Use fingerprint'), findsOneWidget);
+      expect(find.text('or'), findsOneWidget);
+      expect(h.biometric.unlockCalls, 1);
+    });
+
+    testWidgets('fingerprint on and available: the prompt opens the documents', (
+      tester,
+    ) async {
+      await tester.runAsync(seedWithFingerprint);
+      await pumpAsyncApp(tester, locale: const Locale('en'));
+      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      expect(h.biometric.unlockCalls, 1);
+      expect(find.text('Use fingerprint'), findsNothing);
+    });
+
+    testWidgets('fingerprint off: no button and no prompt', (tester) async {
+      await tester.runAsync(() => h.seed(password: _pw));
+      await pumpAsyncApp(tester, locale: const Locale('en'));
+      await settleIo(tester);
+      expect(find.text('Use fingerprint'), findsNothing);
+      expect(h.biometric.unlockCalls, 0);
+    });
+
+    testWidgets('without an injected fingerprint layer the real one is used; '
+        'with no Android plugin it says "not available" and the password '
+        'screen still works', (tester) async {
+      await tester.runAsync(seedWithFingerprint);
+      setWindow(tester);
+      dirs = Completer<(Directory, Directory)>();
+      await tester.pumpWidget(
+        DocKeeperApp(
+          key: UniqueKey(),
+          resolveDirs: () => dirs.future,
+          nowMs: () => h.now,
+          kdf: fastKdf,
+          runKdf: immediateRunner,
+          locale: const Locale('en'),
+        ),
+      );
+      dirs.complete((h.root, h.cache));
+      await tester.pump();
+      await settleIo(tester);
+      expect(find.text('Use fingerprint'), findsNothing);
+      expect(find.text('Master password'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('setup, lock and unlock still swap the screens', (

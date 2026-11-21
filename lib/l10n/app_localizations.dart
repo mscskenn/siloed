@@ -409,6 +409,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lock'**
   String get lock;
+
+  /// Caption under the big fingerprint button on the lock screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch the sensor on the phone'**
+  String get touchSensor;
+
+  /// Word in the divider between the fingerprint button and the password input.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get or;
+
+  /// Settings row with a switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with fingerprint'**
+  String get fingerprintUnlock;
+
+  /// Title of the system fingerprint prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Document Keeper'**
+  String get fingerprintPromptTitle;
+
+  /// Button on the system fingerprint prompt that closes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Use password'**
+  String get fingerprintPromptCancel;
+
+  /// Notice on the lock screen after fingerprint unlock turned itself off.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprint unlock was turned off because the fingerprints on this phone changed. Use your password, then turn it on again in Settings.'**
+  String get fingerprintChanged;
+
+  /// Title of the dialog that asks for the master password before turning on fingerprint unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your master password to turn on fingerprint unlock'**
+  String get fingerprintConfirmTitle;
+
+  /// Shown when the phone has no fingerprint enrolled.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a fingerprint in the phone\'s settings first.'**
+  String get fingerprintNotSetUp;
+
+  /// Button that confirms turning a setting on.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get turnOn;
+
+  /// Button that closes a dialog without doing anything.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
 }
 
 class _AppLocalizationsDelegate

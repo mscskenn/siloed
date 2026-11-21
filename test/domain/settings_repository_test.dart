@@ -23,7 +23,6 @@ void main() {
     final s = await repo.load();
     expect(s.dateBasis, DateBasis.documentDate);
     expect(s.autoLockSeconds, 90);
-    expect(s.biometricEnabled, false);
     expect(s.lastBackupMs, isNull);
     expect(s.categories,
         ['receipt', 'bill', 'id', 'warranty', 'school', 'other']);
@@ -34,7 +33,6 @@ void main() {
     final s = AppSettings(
       dateBasis: DateBasis.dateAdded,
       autoLockSeconds: 300,
-      biometricEnabled: true,
       lastBackupMs: 99,
       categories: ['receipt', 'other'],
     );
@@ -42,7 +40,6 @@ void main() {
     final r = await repo.load();
     expect(r.dateBasis, DateBasis.dateAdded);
     expect(r.autoLockSeconds, 300);
-    expect(r.biometricEnabled, true);
     expect(r.lastBackupMs, 99);
     expect(r.categories, ['receipt', 'other']);
     final rec = (await vault.records.get('settings'))!;
@@ -71,6 +68,15 @@ void main() {
     expect(s.dateBasis, DateBasis.documentDate);
     expect(s.autoLockSeconds, 60);
     expect(s.categories, ['bill']);
+  });
+
+  test('an old biometricEnabled key is ignored, even a wrong-typed one', () async {
+    for (final v in <Object?>[true, 'yes']) {
+      await putBody({'v': 1, 'biometricEnabled': v, 'autoLockSeconds': 120});
+      final s = await repo.load();
+      expect(s.autoLockSeconds, 120);
+      expect(s.toJson().containsKey('biometricEnabled'), isFalse);
+    }
   });
 
   test('old settings with textSize and languageCode still load', () async {

@@ -182,4 +182,37 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get lock => 'I-lock';
+
+  @override
+  String get touchSensor => 'Idikit ang daliri sa sensor ng telepono';
+
+  @override
+  String get or => 'o';
+
+  @override
+  String get fingerprintUnlock => 'Buksan gamit ang fingerprint';
+
+  @override
+  String get fingerprintPromptTitle => 'Buksan ang Document Keeper';
+
+  @override
+  String get fingerprintPromptCancel => 'Gamitin ang password';
+
+  @override
+  String get fingerprintChanged =>
+      'Pinatay ang pagbukas gamit ang fingerprint dahil nagbago ang mga fingerprint sa teleponong ito. Gamitin ang password mo, saka ito i-on muli sa Settings.';
+
+  @override
+  String get fingerprintConfirmTitle =>
+      'I-type ang master password mo para i-on ang pagbukas gamit ang fingerprint';
+
+  @override
+  String get fingerprintNotSetUp =>
+      'Magdagdag muna ng fingerprint sa settings ng telepono.';
+
+  @override
+  String get turnOn => 'I-on';
+
+  @override
+  String get cancel => 'Kanselahin';
 }

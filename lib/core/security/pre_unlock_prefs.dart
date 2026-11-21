@@ -4,19 +4,23 @@ import 'dart:typed_data';
 
 import '../vault/atomic_file.dart';
 
-/// Settings that must be readable before the vault is unlocked: the language
-/// and the wrong-password counters (so killing the app does not reset the
-/// slow-down). Stored as plain JSON in `<root>/prefs.json`. None of this is
-/// secret; nothing else may be added here (no hint, no document counts).
+/// Settings that must be readable before the vault is unlocked: the language,
+/// the wrong-password counters (so killing the app does not reset the
+/// slow-down) and whether fingerprint unlock is on (it only decides whether
+/// the lock screen shows the fingerprint button; the key itself sits in the
+/// Android Keystore). Stored as plain JSON in `<root>/prefs.json`. None of this
+/// is secret; nothing else may be added here (no hint, no document counts).
 class PreUnlockPrefs {
   final String? languageCode;
   final int failedAttempts;
   final int? lastFailureMs;
+  final bool fingerprintEnabled;
 
   const PreUnlockPrefs({
     this.languageCode,
     this.failedAttempts = 0,
     this.lastFailureMs,
+    this.fingerprintEnabled = false,
   });
 
   static const List<String> _languages = ['en', 'tl'];
@@ -33,10 +37,12 @@ class PreUnlockPrefs {
       final lang = json['languageCode'];
       final failed = json['failedAttempts'];
       final last = json['lastFailureMs'];
+      final fingerprint = json['fingerprintEnabled'];
       return PreUnlockPrefs(
         languageCode: _languages.contains(lang) ? lang as String : null,
         failedAttempts: failed is int && failed > 0 ? failed : 0,
         lastFailureMs: last is int ? last : null,
+        fingerprintEnabled: fingerprint is bool ? fingerprint : false,
       );
     } catch (_) {
       return const PreUnlockPrefs();
@@ -49,6 +55,7 @@ class PreUnlockPrefs {
       'languageCode': languageCode,
       'failedAttempts': failedAttempts,
       'lastFailureMs': lastFailureMs,
+      'fingerprintEnabled': fingerprintEnabled,
     };
     await AtomicFile.write(
       _file(root),
@@ -63,11 +70,13 @@ class PreUnlockPrefs {
     int? failedAttempts,
     int? lastFailureMs,
     bool clearLastFailure = false,
+    bool? fingerprintEnabled,
   }) => PreUnlockPrefs(
     languageCode: clearLanguage ? null : (languageCode ?? this.languageCode),
     failedAttempts: failedAttempts ?? this.failedAttempts,
     lastFailureMs: clearLastFailure
         ? null
         : (lastFailureMs ?? this.lastFailureMs),
+    fingerprintEnabled: fingerprintEnabled ?? this.fingerprintEnabled,
   );
 }

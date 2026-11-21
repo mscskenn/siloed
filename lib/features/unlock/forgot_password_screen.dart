@@ -1,10 +1,10 @@
-import 'package:cryptography/cryptography.dart' show SecretKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/security/app_lock_controller.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../common/back_button_labeled.dart';
+import '../common/info_box.dart';
 import '../common/labeled_input.dart';
 import '../common/primary_button.dart';
 import '../common/secondary_button.dart';
@@ -26,9 +26,9 @@ class ForgotPasswordScreen extends StatefulWidget {
   final SessionController session;
   final AppLockController lock;
 
-  /// Task 9 supplies this. Returns the data key after a successful
-  /// fingerprint check, or null (cancelled or failed). Null hides the button.
-  final Future<SecretKey?> Function()? fingerprintUnlock;
+  /// Runs the fingerprint unlock on the session
+  /// ([SessionController.unlockWithFingerprint]). Null hides the button.
+  final Future<void> Function()? fingerprintUnlock;
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
@@ -41,6 +41,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _wrong = false;
   bool _malformed = false;
   bool _failed = false;
+  // Fingerprint unlock turned itself off during an attempt here.
+  bool _fingerprintOff = false;
 
   @override
   void initState() {
@@ -101,9 +103,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _attempt(() => widget.session.unlockWithRecoveryKey(_key.text));
 
   Future<void> _useFingerprint() => _attempt(() async {
-    final key = await widget.fingerprintUnlock!();
-    if (key == null) return;
-    await widget.session.unlockWithDataKey(key);
+    await widget.fingerprintUnlock!();
+    if (widget.session.fingerprintWasTurnedOff && mounted) {
+      setState(() => _fingerprintOff = true);
+    }
   });
 
   @override
@@ -146,7 +149,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       l10n.forgotBody,
                       style: AppText.body.copyWith(color: AppColors.inkMuted),
                     ),
-                    if (widget.fingerprintUnlock != null) ...[
+                    if (_fingerprintOff) ...[
+                      const SizedBox(height: 18),
+                      InfoBox(child: Text(l10n.fingerprintChanged)),
+                    ] else if (widget.fingerprintUnlock != null) ...[
                       const SizedBox(height: 18),
                       SecondaryButton(
                         label: l10n.useFingerprint,

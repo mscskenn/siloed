@@ -212,5 +212,45 @@
   "lock": "Lock",
   "@lock": {
     "description": "Button that locks the app."
+  },
+  "touchSensor": "Touch the sensor on the phone",
+  "@touchSensor": {
+    "description": "Caption under the big fingerprint button on the lock screen."
+  },
+  "or": "or",
+  "@or": {
+    "description": "Word in the divider between the fingerprint button and the password input."
+  },
+  "fingerprintUnlock": "Unlock with fingerprint",
+  "@fingerprintUnlock": {
+    "description": "Settings row with a switch."
+  },
+  "fingerprintPromptTitle": "Open Document Keeper",
+  "@fingerprintPromptTitle": {
+    "description": "Title of the system fingerprint prompt."
+  },
+  "fingerprintPromptCancel": "Use password",
+  "@fingerprintPromptCancel": {
+    "description": "Button on the system fingerprint prompt that closes it."
+  },
+  "fingerprintChanged": "Fingerprint unlock was turned off because the fingerprints on this phone changed. Use your password, then turn it on again in Settings.",
+  "@fingerprintChanged": {
+    "description": "Notice on the lock screen after fingerprint unlock turned itself off."
+  },
+  "fingerprintConfirmTitle": "Type your master password to turn on fingerprint unlock",
+  "@fingerprintConfirmTitle": {
+    "description": "Title of the dialog that asks for the master password before turning on fingerprint unlock."
+  },
+  "fingerprintNotSetUp": "Add a fingerprint in the phone's settings first.",
+  "@fingerprintNotSetUp": {
+    "description": "Shown when the phone has no fingerprint enrolled."
+  },
+  "turnOn": "Turn on",
+  "@turnOn": {
+    "description": "Button that confirms turning a setting on."
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Button that closes a dialog without doing anything."
   }
 }

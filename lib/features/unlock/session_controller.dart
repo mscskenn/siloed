@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -10,6 +11,7 @@ import '../../core/crypto/kdf.dart';
 import '../../core/crypto/key_hierarchy.dart';
 import '../../core/crypto/vault_header.dart';
 import '../../core/security/app_lock_controller.dart';
+import '../../core/security/biometric_unlock.dart';
 import '../../core/security/pre_unlock_prefs.dart';
 import '../../core/vault/vault.dart';
 import '../../core/vault/vault_files.dart';
@@ -61,6 +63,7 @@ class SessionController extends ChangeNotifier {
     required this._cacheDir,
     required this._lock,
     required this._nowMs,
+    required this._biometric,
     this._kdf = KdfParams.standard,
     KdfRunner? runKdf,
   }) : _runKdf = runKdf ?? _runInIsolate {
@@ -73,6 +76,7 @@ class SessionController extends ChangeNotifier {
   final Directory _cacheDir;
   final AppLockController _lock;
   final int Function() _nowMs;
+  final BiometricUnlock _biometric;
   final KdfParams _kdf;
   final KdfRunner _runKdf;
   late final VaultFiles _files;
@@ -81,6 +85,15 @@ class SessionController extends ChangeNotifier {
   Vault? _vault;
   SecretKey? _dataKey;
   _UnlockedBy? _unlockedBy;
+
+  // True after fingerprint unlock turned itself off because its key was no
+  // longer usable; cleared by the next successful unlock. Memory only.
+  bool _fingerprintWasTurnedOff = false;
+
+  // Every write of prefs.json goes through [_writePrefs]: one writer at a
+  // time, always saving the latest in-memory snapshot.
+  final List<Completer<void>> _prefsWaiters = [];
+  bool _prefsDraining = false;
 
   // One session call at a time. A second call throws [SessionBusy] without
   // running the KDF, so a double tap cannot get around the throttle.
@@ -115,6 +128,47 @@ class SessionController extends ChangeNotifier {
   bool get isUnlocked => _vault != null && _dataKey != null;
   PreUnlockPrefs get prefs => _prefs;
 
+  bool get fingerprintEnabled => _prefs.fingerprintEnabled;
+
+  /// True once fingerprint unlock turned itself off (the phone's fingerprints
+  /// changed, or the stored key no longer opens this vault) and no unlock has
+  /// succeeded since. The lock screen then explains it.
+  bool get fingerprintWasTurnedOff => _fingerprintWasTurnedOff;
+
+  /// Writes the latest in-memory prefs. Callers change [_prefs] first, then
+  /// call this. Only one write runs at a time, and each saves the snapshot as
+  /// it is when its turn comes (calls that arrive meanwhile share the next
+  /// write), so an older snapshot can never land last. The returned future
+  /// completes when a write that includes the caller's change has finished.
+  Future<void> _writePrefs() {
+    final waiter = Completer<void>();
+    _prefsWaiters.add(waiter);
+    if (!_prefsDraining) unawaited(_drainPrefs());
+    return waiter.future;
+  }
+
+  Future<void> _drainPrefs() async {
+    _prefsDraining = true;
+    try {
+      while (_prefsWaiters.isNotEmpty) {
+        final batch = List<Completer<void>>.of(_prefsWaiters);
+        _prefsWaiters.clear();
+        try {
+          await _prefs.save(_root);
+          for (final w in batch) {
+            w.complete();
+          }
+        } catch (e, st) {
+          for (final w in batch) {
+            w.completeError(e, st);
+          }
+        }
+      }
+    } finally {
+      _prefsDraining = false;
+    }
+  }
+
   /// The password hint, read from the plain header without unlocking.
   String? get hint {
     try {
@@ -147,7 +201,7 @@ class SessionController extends ChangeNotifier {
     _prefs = code == null
         ? _prefs.copyWith(clearLanguage: true)
         : _prefs.copyWith(languageCode: code);
-    await _prefs.save(_root);
+    await _writePrefs();
     notifyListeners();
   }
 
@@ -282,8 +336,14 @@ class SessionController extends ChangeNotifier {
   /// For fingerprint unlock: the key is checked by decrypting the vault's
   /// settings record, which must exist. A wrong key is [WrongSecret] and is
   /// not counted.
-  Future<void> unlockWithDataKey(SecretKey dataKey) => _exclusive(() async {
-    final epoch = _epoch;
+  Future<void> unlockWithDataKey(SecretKey dataKey) =>
+      _exclusive(() => _unlockWithDataKey(dataKey, _epoch, countsAsSuccess: true));
+
+  Future<void> _unlockWithDataKey(
+    SecretKey dataKey,
+    int epoch, {
+    required bool countsAsSuccess,
+  }) async {
     final header = await _files.readHeader();
     try {
       final vault = Vault.open(_root, dataKey, deviceId: header.deviceId);
@@ -292,8 +352,95 @@ class SessionController extends ChangeNotifier {
     } on AuthFailure {
       throw const WrongSecret();
     }
-    await _finishUnlock(header, dataKey, _UnlockedBy.dataKey, epoch);
+    await _finishUnlock(
+      header,
+      dataKey,
+      _UnlockedBy.dataKey,
+      epoch,
+      resetsThrottle: countsAsSuccess,
+    );
+  }
+
+  // ---- Fingerprint -------------------------------------------------------
+
+  Future<bool> fingerprintAvailable() => _biometric.isAvailable();
+
+  /// Turns fingerprint unlock on. Needs the session to be unlocked and the
+  /// master password: someone holding an unlocked phone with their own finger
+  /// enrolled must not be able to do it. A wrong password is [WrongSecret]
+  /// and is not counted (same as [changePassword]). [FingerprintNotSetUp] and
+  /// [FingerprintCancelled] come from the prompt; the flag then stays off.
+  Future<void> enableFingerprint(String password) => _exclusive(() async {
+    _requireUnlocked();
+    final epoch = _epoch;
+    await _verifiedHeader(password);
+    if (_disposed || epoch != _epoch) return; // locked while checking
+    await _biometric.enable(_dataKey!);
+    if (_disposed || epoch != _epoch) {
+      // Locked while the prompt was open: leave no key and no flag behind.
+      await _removeStoredKey();
+      return;
+    }
+    _prefs = _prefs.copyWith(fingerprintEnabled: true);
+    try {
+      await _writePrefs();
+    } catch (_) {
+      // The flag could not be saved: do not leave a key nobody will ask for.
+      _prefs = _prefs.copyWith(fingerprintEnabled: false);
+      await _removeStoredKey();
+      rethrow;
+    }
+    _notify();
   });
+
+  /// Turns fingerprint unlock off. No password needed; never throws because
+  /// the store is missing or cannot be removed.
+  Future<void> disableFingerprint() async {
+    await _removeStoredKey();
+    _prefs = _prefs.copyWith(fingerprintEnabled: false);
+    try {
+      await _writePrefs();
+    } catch (e) {
+      debugPrint('Could not save the fingerprint setting (${e.runtimeType})');
+    }
+    _notify();
+  }
+
+  Future<void> _removeStoredKey() async {
+    try {
+      await _biometric.disable();
+    } catch (e) {
+      debugPrint('Could not remove the fingerprint key (${e.runtimeType})');
+    }
+  }
+
+  /// Shows the fingerprint prompt and opens the vault with the stored key.
+  /// A cancel or a failed finger leaves the app locked and returns normally.
+  /// Not throttled (Android limits fingerprint tries itself) and never a
+  /// failed password attempt. When the stored key can no longer open the
+  /// vault, fingerprint unlock is turned off ([fingerprintWasTurnedOff]) and
+  /// the app stays locked.
+  Future<void> unlockWithFingerprint() => _exclusive(() async {
+    final epoch = _epoch;
+    final SecretKey? key;
+    try {
+      key = await _biometric.unlock();
+    } on FingerprintKeyGone {
+      await _turnOffBecauseKeyIsUnusable();
+      return;
+    }
+    if (key == null) return;
+    try {
+      await _unlockWithDataKey(key, epoch, countsAsSuccess: false);
+    } on WrongSecret {
+      await _turnOffBecauseKeyIsUnusable();
+    }
+  });
+
+  Future<void> _turnOffBecauseKeyIsUnusable() async {
+    _fingerprintWasTurnedOff = true;
+    await disableFingerprint();
+  }
 
   Future<void> _recordFailure() async {
     _lock.recordFailure();
@@ -307,7 +454,7 @@ class SessionController extends ChangeNotifier {
       clearLastFailure: _lock.lastFailureMs == null,
     );
     try {
-      await _prefs.save(_root);
+      await _writePrefs();
     } catch (e) {
       debugPrint('Could not save attempt counters (${e.runtimeType})');
     }
@@ -317,10 +464,13 @@ class SessionController extends ChangeNotifier {
     VaultHeader header,
     SecretKey dataKey,
     _UnlockedBy how,
-    int epoch,
-  ) async {
-    _lock.recordSuccess();
-    await _persistCounters();
+    int epoch, {
+    bool resetsThrottle = true,
+  }) async {
+    if (resetsThrottle) {
+      _lock.recordSuccess();
+      await _persistCounters();
+    }
     final vault = Vault.open(_root, dataKey, deviceId: header.deviceId);
     // Before reporting unlocked, so no screen can restore a document while it
     // is being purged.
@@ -330,6 +480,7 @@ class SessionController extends ChangeNotifier {
     _vault = vault;
     _dataKey = dataKey;
     _unlockedBy = how;
+    _fingerprintWasTurnedOff = false;
     _lock.unlocked();
     _notify();
   }

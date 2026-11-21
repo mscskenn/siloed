@@ -1,5 +1,6 @@
-import 'package:cryptography/cryptography.dart' show SecretKey;
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart' hide LockState;
 
 import '../../core/security/app_lock_controller.dart';
 import '../../l10n/app_localizations.dart';
@@ -8,6 +9,7 @@ import '../common/info_box.dart';
 import '../common/labeled_input.dart';
 import '../common/plain_text_button.dart';
 import '../common/primary_button.dart';
+import 'fingerprint_section.dart';
 import 'forgot_password_screen.dart';
 import 'session_controller.dart';
 import 'throttle_countdown.dart';
@@ -19,20 +21,10 @@ class UnlockScreen extends StatefulWidget {
     super.key,
     required this.session,
     required this.lock,
-    this.fingerprintSection,
-    this.fingerprintUnlock,
   });
 
   final SessionController session;
   final AppLockController lock;
-
-  /// The fingerprint button and the "or" divider below it, supplied by Task 9
-  /// as one widget. Null hides them.
-  final Widget? fingerprintSection;
-
-  /// Passed on to the recovery screen (Task 9). Null hides its fingerprint
-  /// button.
-  final Future<SecretKey?> Function()? fingerprintUnlock;
 
   @override
   State<UnlockScreen> createState() => _UnlockScreenState();
@@ -43,6 +35,13 @@ class _UnlockScreenState extends State<UnlockScreen> {
   late final ThrottleCountdown _countdown;
   late final String? _hint;
   bool _busy = false;
+
+  // The fingerprint prompt is open (the button and Unlock are off meanwhile).
+  bool _fingerprintBusy = false;
+
+  // Fingerprint unlock is on and this phone can do it (checked once).
+  bool _fingerprintAvailable = false;
+  bool _autoStarted = false;
   bool _wrong = false;
   bool _failed = false;
   bool _showHint = false;
@@ -52,17 +51,46 @@ class _UnlockScreenState extends State<UnlockScreen> {
     super.initState();
     _countdown = ThrottleCountdown(widget.lock);
     _hint = widget.session.hint;
+    widget.session.addListener(_onSession);
+    unawaited(_checkFingerprint());
+  }
+
+  void _onSession() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _showFingerprint =>
+      _fingerprintAvailable && widget.session.fingerprintEnabled;
+
+  Future<void> _checkFingerprint() async {
+    if (!widget.session.fingerprintEnabled) return;
+    final ok = await widget.session.fingerprintAvailable();
+    if (!mounted || !ok) return;
+    setState(() => _fingerprintAvailable = true);
+    // Once, after the first frame that shows the button; never again by
+    // itself on this screen (not after a cancel, not after a rebuild).
+    if (_autoStarted) return;
+    _autoStarted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_useFingerprint());
+    });
   }
 
   @override
   void dispose() {
+    widget.session.removeListener(_onSession);
     _countdown.dispose();
     _password.dispose();
     super.dispose();
   }
 
   Future<void> _unlock() async {
-    if (_busy || _countdown.waiting || _password.text.isEmpty) return;
+    if (_busy ||
+        _fingerprintBusy ||
+        _countdown.waiting ||
+        _password.text.isEmpty) {
+      return;
+    }
     setState(() {
       _busy = true;
       _wrong = false;
@@ -86,13 +114,35 @@ class _UnlockScreenState extends State<UnlockScreen> {
     }
   }
 
+  Future<void> _useFingerprint() async {
+    if (_busy || _fingerprintBusy || !_showFingerprint) return;
+    setState(() {
+      _fingerprintBusy = true;
+      _wrong = false;
+      _failed = false;
+    });
+    try {
+      await widget.session.unlockWithFingerprint();
+      // Unlocked: the router shows the documents. Cancelled: stay here.
+    } on SessionBusy {
+      // Already working; nothing to say.
+    } catch (e) {
+      debugPrint('Fingerprint unlock failed (${e.runtimeType})');
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _fingerprintBusy = false);
+    }
+  }
+
   void _openForgot() {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => ForgotPasswordScreen(
           session: widget.session,
           lock: widget.lock,
-          fingerprintUnlock: widget.fingerprintUnlock,
+          fingerprintUnlock: _showFingerprint
+              ? widget.session.unlockWithFingerprint
+              : null,
         ),
       ),
     );
@@ -127,9 +177,17 @@ class _UnlockScreenState extends State<UnlockScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const _Header(),
-                        if (widget.fingerprintSection != null) ...[
+                        if (widget.session.fingerprintWasTurnedOff) ...[
                           const SizedBox(height: 20),
-                          widget.fingerprintSection!,
+                          InfoBox(child: Text(l10n.fingerprintChanged)),
+                        ],
+                        if (_showFingerprint) ...[
+                          const SizedBox(height: 20),
+                          FingerprintSection(
+                            onPressed: (_busy || _fingerprintBusy)
+                                ? null
+                                : _useFingerprint,
+                          ),
                         ],
                         const SizedBox(height: 20),
                         LabeledInput(
@@ -146,7 +204,10 @@ class _UnlockScreenState extends State<UnlockScreen> {
                         PrimaryButton(
                           label: _busy ? l10n.pleaseWait : l10n.unlock,
                           onPressed:
-                              (_busy || waiting || _password.text.isEmpty)
+                              (_busy ||
+                                  _fingerprintBusy ||
+                                  waiting ||
+                                  _password.text.isEmpty)
                               ? null
                               : _unlock,
                         ),

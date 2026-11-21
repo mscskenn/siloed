@@ -51,5 +51,15 @@
   "saveNewPassword": "I-save ang bagong password",
   "somethingWrong": "May nangyaring mali. Pakisubukan ulit.",
   "documentsTitle": "Mga Dokumento",
-  "lock": "I-lock"
+  "lock": "I-lock",
+  "touchSensor": "Idikit ang daliri sa sensor ng telepono",
+  "or": "o",
+  "fingerprintUnlock": "Buksan gamit ang fingerprint",
+  "fingerprintPromptTitle": "Buksan ang Document Keeper",
+  "fingerprintPromptCancel": "Gamitin ang password",
+  "fingerprintChanged": "Pinatay ang pagbukas gamit ang fingerprint dahil nagbago ang mga fingerprint sa teleponong ito. Gamitin ang password mo, saka ito i-on muli sa Settings.",
+  "fingerprintConfirmTitle": "I-type ang master password mo para i-on ang pagbukas gamit ang fingerprint",
+  "fingerprintNotSetUp": "Magdagdag muna ng fingerprint sa settings ng telepono.",
+  "turnOn": "I-on",
+  "cancel": "Kanselahin"
 }

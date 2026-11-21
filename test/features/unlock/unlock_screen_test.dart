@@ -16,14 +16,9 @@ void main() {
     double width = 360,
     double scale = 1.0,
     String lang = 'en',
-    Widget? fingerprintSection,
   }) => pumpScreen(
     tester,
-    UnlockScreen(
-      session: h.session,
-      lock: h.lock,
-      fingerprintSection: fingerprintSection,
-    ),
+    UnlockScreen(session: h.session, lock: h.lock),
     width: width,
     textScale: scale,
     lang: lang,
@@ -49,17 +44,6 @@ void main() {
     expect(find.text('Use fingerprint'), findsNothing);
     expect(find.text('or'), findsNothing);
     expect(isEnabled(tester, 'Unlock'), isFalse, reason: 'nothing typed yet');
-  });
-
-  testWidgets('a supplied fingerprint section is shown (seam for Task 9)', (
-    tester,
-  ) async {
-    await tester.runAsync(seed);
-    await pumpUnlock(
-      tester,
-      fingerprintSection: const Text('FINGERPRINT SEAM'),
-    );
-    expect(find.text('FINGERPRINT SEAM'), findsOneWidget);
   });
 
   testWidgets('a wrong password shows the message and counts the failure', (

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:cryptography/cryptography.dart';
 import 'package:dockeeper/core/crypto/kdf.dart';
 import 'package:dockeeper/core/security/app_lock_controller.dart';
+import 'package:dockeeper/core/security/biometric_unlock.dart';
 import 'package:dockeeper/core/security/pre_unlock_prefs.dart';
 import 'package:dockeeper/domain/document_repository.dart';
 import 'package:dockeeper/domain/models.dart';
@@ -43,6 +44,7 @@ void main() {
         lock: l ?? lock,
         nowMs: () => now,
         kdf: _fast,
+        biometric: FakeBiometricUnlock(),
         runKdf: runner ?? countingRunner,
       );
 
@@ -334,6 +336,7 @@ void main() {
           lock: lock,
           nowMs: () => now,
           kdf: _fast,
+          biometric: FakeBiometricUnlock(),
           runKdf: countingRunner,
         );
         addTearDown(other.dispose);
@@ -981,6 +984,7 @@ void main() {
           lock: lock,
           nowMs: () => now,
           kdf: _fast,
+          biometric: FakeBiometricUnlock(),
         );
         addTearDown(real.dispose);
         late String key;

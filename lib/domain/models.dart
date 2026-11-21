@@ -160,14 +160,12 @@ class AppSettings {
 
   DateBasis dateBasis;
   int autoLockSeconds;
-  bool biometricEnabled;
   int? lastBackupMs;
   List<String> categories;
 
   AppSettings({
     this.dateBasis = DateBasis.documentDate,
     this.autoLockSeconds = 90,
-    this.biometricEnabled = false,
     this.lastBackupMs,
     List<String>? categories,
   }) : categories = categories ?? List.of(defaultCategories);
@@ -176,15 +174,16 @@ class AppSettings {
         'v': schemaVersion,
         'dateBasis': dateBasis.name,
         'autoLockSeconds': autoLockSeconds,
-        'biometricEnabled': biometricEnabled,
         'lastBackupMs': lastBackupMs,
         'categories': categories,
       };
 
   /// A missing field takes its default and an unknown enum name
   /// falls back to the default; a field of the wrong type is a
-  /// [FormatException]. Old `languageCode` and `textSize` keys (removed in
-  /// Task 8a) are ignored.
+  /// [FormatException]. Old `languageCode`, `textSize` (removed in
+  /// Task 8a) and `biometricEnabled` (removed in Task 9: the fingerprint flag
+  /// must be readable before unlock, so it lives in the plain prefs) keys are
+  /// ignored.
   factory AppSettings.fromJson(Map<String, dynamic> j) {
     checkVersion(j);
     final d = AppSettings();
@@ -197,9 +196,6 @@ class AppSettings {
       autoLockSeconds: j.containsKey('autoLockSeconds')
           ? reqInt(j, 'autoLockSeconds')
           : d.autoLockSeconds,
-      biometricEnabled: j.containsKey('biometricEnabled')
-          ? reqBool(j, 'biometricEnabled')
-          : d.biometricEnabled,
       lastBackupMs: optInt(j, 'lastBackupMs'),
       categories: cats == null ? null : List<String>.from(cats as List),
     );

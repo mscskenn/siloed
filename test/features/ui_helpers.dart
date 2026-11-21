@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cryptography/cryptography.dart';
 import 'package:dockeeper/core/crypto/kdf.dart';
 import 'package:dockeeper/core/security/app_lock_controller.dart';
+import 'package:dockeeper/core/security/biometric_unlock.dart';
 import 'package:dockeeper/features/common/labeled_input.dart';
 import 'package:dockeeper/features/unlock/session_controller.dart';
 import 'package:dockeeper/l10n/app_delegates.dart';
@@ -36,6 +37,9 @@ class Harness {
   late final AppLockController lock;
   late final SessionController session;
 
+  /// The fingerprint stand-in the session was built with.
+  final FakeBiometricUnlock biometric = FakeBiometricUnlock();
+
   /// Fake time in milliseconds. Tests move it forward.
   int now = 300 * 86400000;
 
@@ -46,6 +50,7 @@ class Harness {
     nowMs: () => now,
     kdf: fastKdf,
     runKdf: immediateRunner,
+    biometric: biometric,
   );
 
   File file(String name) => File('${root.path}${Platform.pathSeparator}$name');

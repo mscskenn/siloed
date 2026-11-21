@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/crypto/kdf.dart';
 import 'core/security/app_lock_controller.dart';
+import 'core/security/biometric_unlock.dart';
 import 'core/security/pre_unlock_prefs.dart';
 import 'domain/settings_repository.dart';
 import 'features/common/activity_scope.dart';
@@ -34,6 +35,7 @@ class DocKeeperApp extends StatefulWidget {
     this.runKdf,
     this.locale,
     this.resolveDirs,
+    this.biometric,
   });
 
   /// The vault folder. Default: `<app support dir>/vault`.
@@ -56,6 +58,10 @@ class DocKeeperApp extends StatefulWidget {
   /// both given. Default: path_provider. Tests pass a delayed future to
   /// exercise the asynchronous start the phone uses.
   final Future<(Directory root, Directory cache)> Function()? resolveDirs;
+
+  /// The fingerprint layer. Default (production): the Android Keystore.
+  /// Tests pass a [FakeBiometricUnlock].
+  final BiometricUnlock? biometric;
 
   @override
   State<DocKeeperApp> createState() => _DocKeeperAppState();
@@ -121,6 +127,8 @@ class _DocKeeperAppState extends State<DocKeeperApp>
       nowMs: _now,
       kdf: widget.kdf ?? KdfParams.standard,
       runKdf: widget.runKdf,
+      biometric:
+          widget.biometric ?? KeystoreBiometricUnlock(promptTexts: _promptTexts),
     );
     session.addListener(_onSession);
     _lock = lock;
@@ -128,6 +136,21 @@ class _DocKeeperAppState extends State<DocKeeperApp>
     _idleTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       lock.checkIdle();
     });
+  }
+
+  /// The system fingerprint prompt's texts, in the language the app shows now.
+  BiometricPromptTexts _promptTexts() {
+    final locale =
+        widget.locale ??
+        resolveLocale(
+          WidgetsBinding.instance.platformDispatcher.locale,
+          _session?.prefs.languageCode,
+        );
+    final l10n = lookupAppLocalizations(locale);
+    return (
+      title: l10n.fingerprintPromptTitle,
+      cancelButton: l10n.fingerprintPromptCancel,
+    );
   }
 
   void _onSession() {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:dockeeper/core/crypto/recovery_key.dart';
+import 'package:dockeeper/core/security/biometric_unlock.dart';
 import 'package:dockeeper/features/unlock/forgot_password_screen.dart';
 import 'package:dockeeper/features/unlock/new_password_screen.dart';
 import 'package:dockeeper/theme/app_theme.dart';
@@ -27,7 +28,7 @@ void main() {
   // The forgot screen sits on top of a first route, like in the app.
   Future<void> pumpForgot(
     WidgetTester tester, {
-    Future<SecretKey?> Function()? fingerprint,
+    Future<void> Function()? fingerprint,
     double width = 360,
     double scale = 1.0,
     String lang = 'en',
@@ -89,7 +90,10 @@ void main() {
     tester,
   ) async {
     await seed(tester);
-    await pumpForgot(tester, fingerprint: () async => dataKey);
+    await pumpForgot(
+      tester,
+      fingerprint: () => h.session.unlockWithDataKey(dataKey),
+    );
     await tapLabel(tester, 'Use fingerprint');
     await waitFor(tester, () => h.session.isUnlocked);
     await tester.pumpAndSettle();
@@ -99,7 +103,7 @@ void main() {
 
   testWidgets('a cancelled fingerprint stays on the screen', (tester) async {
     await seed(tester);
-    await pumpForgot(tester, fingerprint: () async => null);
+    await pumpForgot(tester, fingerprint: () async {});
     await tapLabel(tester, 'Use fingerprint');
     await waitIdle(tester);
     expect(find.byType(NewPasswordScreen), findsNothing);
@@ -107,15 +111,16 @@ void main() {
     expect(find.text('Open with your recovery key'), findsOneWidget);
   });
 
-  testWidgets('a wrong fingerprint key says so without counting a failure', (
-    tester,
-  ) async {
+  testWidgets('a fingerprint key that is no longer usable turns the button '
+      'into the notice, without counting a failure', (tester) async {
     await seed(tester);
-    final wrong = SecretKey(List<int>.filled(32, 7));
-    await pumpForgot(tester, fingerprint: () async => wrong);
+    h.biometric.scriptedUnlocks.add(const FingerprintKeyGone());
+    await pumpForgot(tester, fingerprint: h.session.unlockWithFingerprint);
     await tapLabel(tester, 'Use fingerprint');
     await waitIdle(tester);
-    expect(find.text("That recovery key isn't right."), findsOneWidget);
+    expect(find.text('Use fingerprint'), findsNothing);
+    expect(find.textContaining('fingerprints on this phone changed'), findsOneWidget);
+    expect(h.session.fingerprintWasTurnedOff, isTrue);
     expect(h.lock.failedAttempts, 0);
     expect(find.byType(NewPasswordScreen), findsNothing);
   });
@@ -177,13 +182,19 @@ void main() {
   testWidgets('system back during an attempt does not skip the new-password '
       'screen', (tester) async {
     await seed(tester);
-    final release = Completer<SecretKey?>();
-    await pumpForgot(tester, fingerprint: () => release.future);
+    final release = Completer<void>();
+    await pumpForgot(
+      tester,
+      fingerprint: () async {
+        await release.future;
+        await h.session.unlockWithDataKey(dataKey);
+      },
+    );
     await tapLabel(tester, 'Use fingerprint');
     await tester.binding.handlePopRoute(); // gesture while busy
     await tester.pumpAndSettle();
     expect(find.text('Open with your recovery key'), findsOneWidget);
-    release.complete(dataKey);
+    release.complete();
     await waitFor(tester, () => h.session.isUnlocked);
     await tester.pumpAndSettle();
     expect(find.byType(NewPasswordScreen), findsOneWidget);
@@ -192,7 +203,10 @@ void main() {
   group('new password screen', () {
     Future<void> openNewPassword(WidgetTester tester) async {
       await seed(tester);
-      await pumpForgot(tester, fingerprint: () async => dataKey);
+      await pumpForgot(
+        tester,
+        fingerprint: () => h.session.unlockWithDataKey(dataKey),
+      );
       await tapLabel(tester, 'Use fingerprint');
       await waitFor(tester, () => h.session.isUnlocked);
       await tester.pumpAndSettle();
@@ -267,7 +281,7 @@ void main() {
           await seed(tester);
           await pumpForgot(
             tester,
-            fingerprint: () async => null,
+            fingerprint: () async {},
             width: width,
             scale: 1.3,
             lang: lang,
@@ -284,7 +298,7 @@ void main() {
           await seed(tester);
           await pumpForgot(
             tester,
-            fingerprint: () async => dataKey,
+            fingerprint: () => h.session.unlockWithDataKey(dataKey),
             width: width,
             scale: 1.3,
             lang: lang,

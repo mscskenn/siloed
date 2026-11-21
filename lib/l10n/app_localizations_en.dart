@@ -180,4 +180,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lock => 'Lock';
+
+  @override
+  String get touchSensor => 'Touch the sensor on the phone';
+
+  @override
+  String get or => 'or';
+
+  @override
+  String get fingerprintUnlock => 'Unlock with fingerprint';
+
+  @override
+  String get fingerprintPromptTitle => 'Open Document Keeper';
+
+  @override
+  String get fingerprintPromptCancel => 'Use password';
+
+  @override
+  String get fingerprintChanged =>
+      'Fingerprint unlock was turned off because the fingerprints on this phone changed. Use your password, then turn it on again in Settings.';
+
+  @override
+  String get fingerprintConfirmTitle =>
+      'Type your master password to turn on fingerprint unlock';
+
+  @override
+  String get fingerprintNotSetUp =>
+      'Add a fingerprint in the phone\'s settings first.';
+
+  @override
+  String get turnOn => 'Turn on';
+
+  @override
+  String get cancel => 'Cancel';
 }

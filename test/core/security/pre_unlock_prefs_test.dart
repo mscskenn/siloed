@@ -15,6 +15,7 @@ void main() {
     expect(p.languageCode, isNull);
     expect(p.failedAttempts, 0);
     expect(p.lastFailureMs, isNull);
+    expect(p.fingerprintEnabled, isFalse);
   });
 
   test('save then load round-trips', () async {
@@ -22,18 +23,21 @@ void main() {
       languageCode: 'tl',
       failedAttempts: 6,
       lastFailureMs: 1234,
+      fingerprintEnabled: true,
     ).save(dir);
     final p = PreUnlockPrefs.load(dir);
+    expect(p.fingerprintEnabled, isTrue);
     expect(p.languageCode, 'tl');
     expect(p.failedAttempts, 6);
     expect(p.lastFailureMs, 1234);
   });
 
-  test('saved file holds only the three allowed fields', () async {
+  test('saved file holds only the four allowed fields', () async {
     await const PreUnlockPrefs(languageCode: 'en').save(dir);
     expect(
       prefsFile().readAsStringSync(),
-      '{"languageCode":"en","failedAttempts":0,"lastFailureMs":null}',
+      '{"languageCode":"en","failedAttempts":0,"lastFailureMs":null,'
+      '"fingerprintEnabled":false}',
     );
   });
 
@@ -44,6 +48,24 @@ void main() {
       expect(p.languageCode, isNull, reason: text);
       expect(p.failedAttempts, 0, reason: text);
     }
+  });
+
+  test('a missing or non-bool fingerprint flag means off', () {
+    for (final v in ['1', '"yes"', 'null', '0']) {
+      prefsFile().writeAsStringSync('{"languageCode":"en","fingerprintEnabled":$v}');
+      expect(PreUnlockPrefs.load(dir).fingerprintEnabled, isFalse, reason: v);
+    }
+    prefsFile().writeAsStringSync('{"fingerprintEnabled":true}');
+    expect(PreUnlockPrefs.load(dir).fingerprintEnabled, isTrue);
+  });
+
+  test('copyWith changes only the fingerprint flag when asked', () {
+    const p = PreUnlockPrefs(languageCode: 'tl', failedAttempts: 2);
+    final q = p.copyWith(fingerprintEnabled: true);
+    expect(q.fingerprintEnabled, isTrue);
+    expect(q.languageCode, 'tl');
+    expect(q.failedAttempts, 2);
+    expect(q.copyWith(languageCode: 'en').fingerprintEnabled, isTrue);
   });
 
   test('invalid single values fall back per field', () {
