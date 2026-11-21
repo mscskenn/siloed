@@ -47,12 +47,16 @@ class DocumentRepository {
     if (d.pages.isEmpty) {
       throw ArgumentError('A document needs at least one page');
     }
+    // Reject anything that load would reject, so one bad save can never make
+    // the whole library unreadable. Throws FormatException, writes nothing.
+    final body = d.toJson();
+    KeeperDocument.fromJson(body);
     await _vault.records.put(VaultRecord(
       id: d.id,
       kind: kind,
       deviceId: _vault.deviceId,
       updatedAtMs: _now(),
-      body: d.toJson(),
+      body: body,
     ));
   }
 

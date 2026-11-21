@@ -66,6 +66,27 @@ void main() {
     expect(r.deletedAtMs, isNull);
   });
 
+  test('save rejects bad corners, writes nothing, loadAll still works',
+      () async {
+    await repo.save(sampleDoc('good-1'));
+    for (final bad in [
+      [-0.002, 0, 1, 0, 1, 1, 0, 1],
+      [0, 0, 1, 0, 1, 1, 0, 1.0000001],
+      [0.1, 0.2, 0.3, 0.4],
+      [double.nan, 0, 1, 0, 1, 1, 0, 1],
+    ]) {
+      final d = sampleDoc('bad-1', pages: [
+        DocPage(
+            originalBlobId: 'o1',
+            originalMime: 'image/jpeg',
+            corners: List<double>.from(bad.map((e) => e.toDouble())))
+      ]);
+      await expectLater(repo.save(d), throwsFormatException);
+      expect(await vault.records.get('bad-1'), isNull);
+    }
+    expect((await repo.loadAll()).map((d) => d.id), ['good-1']);
+  });
+
   test('record uses kind doc, vault deviceId and repository clock', () async {
     await repo.save(sampleDoc('doc-1'));
     final rec = (await vault.records.get('doc-1'))!;
