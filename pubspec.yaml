@@ -39,6 +39,8 @@ dependencies:
   cryptography_flutter: 2.3.4
   # Keystore-bound fingerprint unlock (Task 9). Exact pin: as measured in the spike.
   biometric_storage: 5.0.1
+  # Cleanup engine (Task 11). Exact pin: as measured in the spike.
+  opencv_dart: 2.2.2
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
