@@ -134,70 +134,76 @@ class _LabeledInputState extends State<LabeledInput> {
           ),
         ),
         const SizedBox(height: 6),
-        Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: EdgeInsetsDirectional.only(
-            start: 14,
-            end: widget.obscure ? 6 : 14,
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: _focused ? AppColors.green : AppColors.borderStrong,
-              width: 1.5,
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: () => _node.requestFocus(),
+          child: Container(
+            key: const ValueKey('labeled_input_box'),
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: EdgeInsetsDirectional.only(
+              start: 14,
+              end: widget.obscure ? 6 : 14,
             ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: MergeSemantics(
-                  child: Semantics(
-                    label: widget.label,
-                    child: TextField(
-                      controller: widget.controller,
-                      focusNode: _node,
-                      obscureText: hidden,
-                      enableSuggestions: !widget.obscure,
-                      autocorrect: !widget.obscure,
-                      autofillHints: null,
-                      onChanged: widget.onChanged,
-                      textInputAction: widget.textInputAction,
-                      style: textStyle,
-                      cursorColor: AppColors.green,
-                      decoration: InputDecoration.collapsed(
-                        hintText: widget.placeholder,
-                        hintStyle: textStyle.copyWith(
-                          color: AppColors.inkMuted,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _focused ? AppColors.green : AppColors.borderStrong,
+                width: 1.5,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: MergeSemantics(
+                    child: Semantics(
+                      label: widget.label,
+                      child: TextField(
+                        controller: widget.controller,
+                        focusNode: _node,
+                        obscureText: hidden,
+                        enableSuggestions: !widget.obscure,
+                        autocorrect: !widget.obscure,
+                        autofillHints: null,
+                        onChanged: widget.onChanged,
+                        textInputAction: widget.textInputAction,
+                        style: textStyle,
+                        cursorColor: AppColors.green,
+                        decoration: InputDecoration.collapsed(
+                          hintText: widget.placeholder,
+                          hintStyle: textStyle.copyWith(
+                            color: AppColors.inkMuted,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              if (widget.showCheck)
-                const ExcludeSemantics(
-                  child: Icon(
-                    Icons.check_rounded,
-                    size: 22,
-                    color: AppColors.green,
-                  ),
-                ),
-              if (widget.obscure)
-                TextButton(
-                  onPressed: () => setState(() => _revealed = !_revealed),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.green,
-                    minimumSize: const Size(48, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                if (widget.showCheck)
+                  const ExcludeSemantics(
+                    child: Icon(
+                      Icons.check_rounded,
+                      size: 22,
+                      color: AppColors.green,
                     ),
-                    textStyle: AppText.button.copyWith(fontSize: 16),
                   ),
-                  child: Text(_revealed ? l10n.hide : l10n.show),
-                ),
-            ],
+                if (widget.obscure)
+                  TextButton(
+                    onPressed: () => setState(() => _revealed = !_revealed),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.green,
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      textStyle: AppText.button.copyWith(fontSize: 16),
+                    ),
+                    child: Text(_revealed ? l10n.hide : l10n.show),
+                  ),
+              ],
+            ),
           ),
         ),
         if (widget.helper != null) ...[
