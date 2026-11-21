@@ -1,5 +1,7 @@
 package com.mscskenn.dockeeper
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// biometric_storage shows the system fingerprint prompt through androidx.biometric,
+// which needs a FragmentActivity.
+class MainActivity : FlutterFragmentActivity()
