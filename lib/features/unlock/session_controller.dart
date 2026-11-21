@@ -1,0 +1,447 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../core/crypto/aead.dart';
+import '../../core/crypto/kdf.dart';
+import '../../core/crypto/key_hierarchy.dart';
+import '../../core/crypto/vault_header.dart';
+import '../../core/security/app_lock_controller.dart';
+import '../../core/security/pre_unlock_prefs.dart';
+import '../../core/vault/vault.dart';
+import '../../core/vault/vault_files.dart';
+import '../../domain/document_repository.dart';
+import '../../domain/models.dart';
+import '../../domain/settings_repository.dart';
+
+/// The password or recovery key was wrong.
+class WrongSecret implements Exception {
+  const WrongSecret();
+  @override
+  String toString() => 'WrongSecret';
+}
+
+/// Too many wrong attempts; try again in [msLeft] milliseconds.
+class TooManyAttempts implements Exception {
+  final int msLeft;
+  const TooManyAttempts(this.msLeft);
+  @override
+  String toString() => 'TooManyAttempts';
+}
+
+/// The typed recovery key is not in the right format (not a failed attempt).
+class MalformedRecoveryKey implements Exception {
+  const MalformedRecoveryKey();
+  @override
+  String toString() => 'MalformedRecoveryKey';
+}
+
+/// Runs slow key derivation. The default runs it in a separate isolate so the
+/// Argon2id work never blocks the UI.
+typedef KdfRunner = Future<T> Function<T>(Future<T> Function() work);
+
+Future<T> _runInIsolate<T>(Future<T> Function() work) => Isolate.run(work);
+
+/// Holds the unlocked session: the data key and the open vault. Creating the
+/// vault, the three ways of unlocking, password changes, locking and the
+/// clean-up after unlocking all live here.
+class SessionController extends ChangeNotifier {
+  SessionController({
+    required this._root,
+    required this._cacheDir,
+    required this._lock,
+    required this._nowMs,
+    this._kdf = KdfParams.standard,
+    KdfRunner? runKdf,
+  }) : _runKdf = runKdf ?? _runInIsolate {
+    _files = VaultFiles(_root);
+    _prefs = PreUnlockPrefs.load(_root);
+    _lock.addListener(_onLockChanged);
+  }
+
+  final Directory _root;
+  final Directory _cacheDir;
+  final AppLockController _lock;
+  final int Function() _nowMs;
+  final KdfParams _kdf;
+  final KdfRunner _runKdf;
+  late final VaultFiles _files;
+
+  late PreUnlockPrefs _prefs;
+  Vault? _vault;
+  SecretKey? _dataKey;
+
+  bool get hasVault => _files.exists;
+  Vault? get vault => _vault;
+  SecretKey? get dataKey => _dataKey;
+  bool get isUnlocked => _vault != null && _dataKey != null;
+  PreUnlockPrefs get prefs => _prefs;
+
+  /// The password hint, read from the plain header without unlocking.
+  String? get hint {
+    try {
+      final file = File('${_root.path}${Platform.pathSeparator}vault.json');
+      final json = jsonDecode(file.readAsStringSync());
+      if (json is! Map<String, dynamic>) return null;
+      return VaultHeader.fromJson(json).hint;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Rebuilds the lock controller after an app restart, so killing the app
+  /// does not reset the slow-down after wrong passwords.
+  static AppLockController restoreLockController(
+    PreUnlockPrefs p, {
+    required int Function() nowMs,
+    required int Function() autoLockSeconds,
+  }) {
+    final last = p.failedAttempts > 0 ? (p.lastFailureMs ?? nowMs()) : null;
+    return AppLockController(
+      nowMs: nowMs,
+      autoLockSeconds: autoLockSeconds,
+      failedAttempts: p.failedAttempts,
+      lastFailureMs: last,
+    );
+  }
+
+  Future<void> setLanguage(String? code) async {
+    _prefs = code == null
+        ? _prefs.copyWith(clearLanguage: true)
+        : _prefs.copyWith(languageCode: code);
+    await _prefs.save(_root);
+    notifyListeners();
+  }
+
+  // ---- Create ------------------------------------------------------------
+
+  /// Creates the vault. Nothing is written unless [confirmRecoveryKey]
+  /// returns true; then false is returned and a new attempt makes a new key.
+  /// Throws [StateError] if a vault exists (the recovery key is shown only
+  /// once) and [ArgumentError] for a bad password or hint.
+  Future<bool> createVault(
+    String password, {
+    String? hint,
+    required Future<bool> Function(String recoveryKeyDisplay)
+    confirmRecoveryKey,
+  }) async {
+    if (hasVault) throw StateError('A vault already exists');
+    KeyHierarchy.validateNewPassword(password, hint: hint);
+
+    final created = await _create(_runKdf, password, hint, _kdf);
+    if (!await confirmRecoveryKey(created.recoveryKey)) return false;
+    // The user may have been in the dialog for a while; re-check.
+    if (hasVault) throw StateError('A vault already exists');
+
+    final header = VaultHeader.fromJson(created.headerJson);
+    final dataKey = SecretKey(created.keyBytes);
+    try {
+      await _files.writeHeader(header);
+      final vault = Vault.open(_root, dataKey, deviceId: header.deviceId);
+      await SettingsRepository(vault, nowMs: _nowMs).save(AppSettings());
+      _vault = vault;
+      _dataKey = dataKey;
+    } catch (_) {
+      _discardPartialVault();
+      rethrow;
+    }
+    _lock.unlocked();
+    notifyListeners();
+    return true;
+  }
+
+  /// A failed first write must not leave a header that blocks a new setup.
+  /// No header means nothing here can be decrypted, so nothing is lost.
+  void _discardPartialVault() {
+    final sep = Platform.pathSeparator;
+    try {
+      final f = File('${_root.path}${sep}vault.json');
+      if (f.existsSync()) f.deleteSync();
+    } catch (_) {}
+    for (final name in ['records', 'blobs']) {
+      try {
+        final d = Directory('${_root.path}$sep$name');
+        if (d.existsSync()) d.deleteSync(recursive: true);
+      } catch (_) {}
+    }
+  }
+
+  // ---- Unlock ------------------------------------------------------------
+
+  void _checkThrottle() {
+    final left = _lock.msUntilNextAttempt();
+    if (left > 0) throw TooManyAttempts(left);
+  }
+
+  Future<void> unlock(String password) async {
+    _checkThrottle();
+    final header = await _files.readHeader();
+    final Uint8List keyBytes;
+    try {
+      keyBytes = await _unwrapWithPassword(_runKdf, header, password);
+    } on AuthFailure {
+      await _recordFailure();
+      throw const WrongSecret();
+    }
+    await _finishUnlock(header, SecretKey(keyBytes));
+  }
+
+  Future<void> unlockWithRecoveryKey(String key) async {
+    _checkThrottle();
+    final header = await _files.readHeader();
+    final Uint8List keyBytes;
+    try {
+      keyBytes = await _unwrapWithRecovery(_runKdf, header, key);
+    } on FormatException {
+      throw const MalformedRecoveryKey();
+    } on AuthFailure {
+      await _recordFailure();
+      throw const WrongSecret();
+    }
+    await _finishUnlock(header, SecretKey(keyBytes));
+  }
+
+  /// For fingerprint unlock: the key is checked by opening the vault's
+  /// settings record. A wrong key is [WrongSecret] and is not counted.
+  Future<void> unlockWithDataKey(SecretKey dataKey) async {
+    final header = await _files.readHeader();
+    try {
+      final vault = Vault.open(_root, dataKey, deviceId: header.deviceId);
+      await SettingsRepository(vault, nowMs: _nowMs).load();
+    } on AuthFailure {
+      throw const WrongSecret();
+    }
+    await _finishUnlock(header, dataKey);
+  }
+
+  Future<void> _recordFailure() async {
+    _lock.recordFailure();
+    await _persistCounters();
+  }
+
+  Future<void> _persistCounters() async {
+    _prefs = _prefs.copyWith(
+      failedAttempts: _lock.failedAttempts,
+      lastFailureMs: _lock.lastFailureMs,
+      clearLastFailure: _lock.lastFailureMs == null,
+    );
+    try {
+      await _prefs.save(_root);
+    } catch (e) {
+      debugPrint('Could not save attempt counters (${e.runtimeType})');
+    }
+  }
+
+  Future<void> _finishUnlock(VaultHeader header, SecretKey dataKey) async {
+    _lock.recordSuccess();
+    await _persistCounters();
+    final vault = Vault.open(_root, dataKey, deviceId: header.deviceId);
+    // Before reporting unlocked, so no screen can restore a document while it
+    // is being purged.
+    await _housekeeping(vault);
+    _vault = vault;
+    _dataKey = dataKey;
+    _lock.unlocked();
+    notifyListeners();
+  }
+
+  // ---- Housekeeping ------------------------------------------------------
+
+  static const Set<String> _cacheExtensions = {
+    'jpg', 'jpeg', 'png', 'heic', 'heif', 'webp', 'gif', 'bmp', 'pdf', //
+  };
+
+  Future<void> _housekeeping(Vault vault) async {
+    final repo = DocumentRepository(vault, nowMs: _nowMs);
+    await _step('purge trash', () => repo.purgeTrash(nowMs: _nowMs()));
+    await _step(
+      'purge tombstones',
+      () => repo.purgeOldTombstones(nowMs: _nowMs()),
+    );
+    await _step('orphan blobs', () async {
+      final referenced = <String>{
+        for (final d in await repo.loadAll()) ...referencedBlobIds(d),
+      };
+      return vault.deleteOrphanBlobs(
+        referenced,
+        minAge: const Duration(hours: 1),
+      );
+    });
+    await _step('cache files', () async => _clearCache());
+  }
+
+  /// A failing step never blocks the unlock. Only the error type is logged.
+  Future<void> _step(String name, Future<Object?> Function() run) async {
+    try {
+      await run();
+    } catch (e) {
+      debugPrint('Housekeeping step "$name" failed (${e.runtimeType})');
+    }
+  }
+
+  void _clearCache() {
+    if (!_cacheDir.existsSync()) return;
+    for (final e in _cacheDir.listSync(recursive: true, followLinks: false)) {
+      if (e is! File) continue;
+      final name = e.uri.pathSegments.last;
+      final dot = name.lastIndexOf('.');
+      if (dot < 0) continue;
+      if (!_cacheExtensions.contains(name.substring(dot + 1).toLowerCase())) {
+        continue;
+      }
+      try {
+        e.deleteSync();
+      } catch (err) {
+        debugPrint('Could not delete a cache file (${err.runtimeType})');
+      }
+    }
+  }
+
+  // ---- Password and recovery key ----------------------------------------
+
+  void _requireUnlocked() {
+    if (!isUnlocked) throw StateError('The vault is locked');
+  }
+
+  /// A wrong current password is [WrongSecret] and is not counted.
+  Future<VaultHeader> _verifiedHeader(String currentPassword) async {
+    final header = await _files.readHeader();
+    try {
+      await _unwrapWithPassword(_runKdf, header, currentPassword);
+    } on AuthFailure {
+      throw const WrongSecret();
+    }
+    return header;
+  }
+
+  Future<void> changePassword(
+    String currentPassword,
+    String newPassword,
+  ) async {
+    _requireUnlocked();
+    final header = await _verifiedHeader(currentPassword);
+    await _rewrap(header, newPassword);
+  }
+
+  Future<void> resetPasswordUnlocked(String newPassword) async {
+    _requireUnlocked();
+    await _rewrap(await _files.readHeader(), newPassword);
+  }
+
+  Future<void> _rewrap(VaultHeader header, String newPassword) async {
+    KeyHierarchy.validateNewPassword(newPassword, hint: header.hint);
+    final keyBytes = await _dataKey!.extractBytes();
+    final updated = await _rewrapIn(_runKdf, header, keyBytes, newPassword);
+    await _files.writeHeader(updated);
+  }
+
+  /// Replaces the recovery key and returns the new one (shown once).
+  Future<String> newRecoveryKey(String currentPassword) async {
+    _requireUnlocked();
+    final header = await _verifiedHeader(currentPassword);
+    final keyBytes = await _dataKey!.extractBytes();
+    final rotated = await _rotateIn(_runKdf, header, keyBytes);
+    await _files.writeHeader(rotated.header);
+    return rotated.recoveryKey;
+  }
+
+  // ---- Lock --------------------------------------------------------------
+
+  void lock() {
+    final was = isUnlocked;
+    _drop();
+    _lock.lock();
+    if (was) notifyListeners();
+  }
+
+  void _drop() {
+    _vault = null;
+    _dataKey = null;
+  }
+
+  void _onLockChanged() {
+    if (_lock.state != LockState.locked || !isUnlocked) return;
+    _drop();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _lock.removeListener(_onLockChanged);
+    super.dispose();
+  }
+}
+
+// The functions below build their closures outside the class, so the work
+// sent to another isolate captures only plain data (headers, strings, key
+// bytes), never the controller or its listeners. Keys cross the boundary as
+// bytes and are rebuilt on the other side.
+
+typedef _Created = ({
+  Map<String, dynamic> headerJson,
+  String recoveryKey,
+  Uint8List keyBytes,
+});
+
+Future<_Created> _create(
+  KdfRunner run,
+  String password,
+  String? hint,
+  KdfParams kdf,
+) {
+  return run(() async {
+    final v = await KeyHierarchy.create(password, hint: hint, kdf: kdf);
+    final bytes = Uint8List.fromList(await v.dataKey.extractBytes());
+    return (
+      headerJson: v.header.toJson(),
+      recoveryKey: v.recoveryKey,
+      keyBytes: bytes,
+    );
+  });
+}
+
+Future<Uint8List> _unwrapWithPassword(
+  KdfRunner run,
+  VaultHeader header,
+  String password,
+) {
+  return run(() async {
+    final k = await KeyHierarchy.unlockWithPassword(header, password);
+    return Uint8List.fromList(await k.extractBytes());
+  });
+}
+
+Future<Uint8List> _unwrapWithRecovery(
+  KdfRunner run,
+  VaultHeader header,
+  String key,
+) {
+  return run(() async {
+    final k = await KeyHierarchy.unlockWithRecoveryKey(header, key);
+    return Uint8List.fromList(await k.extractBytes());
+  });
+}
+
+Future<VaultHeader> _rewrapIn(
+  KdfRunner run,
+  VaultHeader header,
+  List<int> keyBytes,
+  String newPassword,
+) {
+  final bytes = Uint8List.fromList(keyBytes);
+  return run(
+    () => KeyHierarchy.rewrapPassword(header, SecretKey(bytes), newPassword),
+  );
+}
+
+Future<({VaultHeader header, String recoveryKey})> _rotateIn(
+  KdfRunner run,
+  VaultHeader header,
+  List<int> keyBytes,
+) {
+  final bytes = Uint8List.fromList(keyBytes);
+  return run(() => KeyHierarchy.rotateRecoveryKey(header, SecretKey(bytes)));
+}
