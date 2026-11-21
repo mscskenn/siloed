@@ -224,6 +224,7 @@ Rule (ruling R4): tests of native packages (opencv_dart, pdfrx, onnxruntime) run
 | 12 | Image decode orientation | opencv default decode applies EXIF; stored-frame corners need `IMREAD_IGNORE_ORIENTATION` | 11, 12 |
 | 13 | OCR input | In-memory NV21 or RGBA works; no cache file, no D1 for OCR. R8 `-dontwarn` rules needed for release. | 13, 22 |
 | 14 | Build setup for biometric_storage | JDK 17 toolchain resolver, `compileSdk = 36` on library subprojects, `FlutterFragmentActivity`, AppCompat NoActionBar styles | 9, all builds |
+| 15 | Cleanup brightness/contrast stretch uses luminance percentiles (ruling 6) | The stretch ends come from the darkest and brightest colour channel of each pixel instead of luminance, because luminance made the red channel clip on pink paper (hue shifted 13.8 degrees). The map is skipped when the page's luminance spread is under 16 (a flat coloured page is not contrast), and its slope is capped at 2x so a tinted page with faint marks is not turned hot pink. Still one map, identical on all three channels. John's choice, 2026-11-22. | 11 |
 
 Not needed by the app: `tflite_flutter` (and the Gradle JVM-target workaround it needed), `androidx.heifwriter`.
 

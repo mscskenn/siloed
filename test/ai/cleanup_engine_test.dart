@@ -411,6 +411,65 @@ void main() {
       expect(meanAbsErr(out, flat), lessThanOrEqualTo(1.5));
     });
 
+    // Fix round 1 (John's 2x gain cap + luminance-spread skip). PNG input, so
+    // only the q95 JPEG output adds error; paper tolerances are +-4 per channel.
+    test('(fix-a) flat tinted page with no ink is left alone (MAE <= 1.5)',
+        () async {
+      final flat = make(100, 80, (x, y) => [205, 190, 240]);
+      final out = decode(await engine.clean(
+          encodeMat(flat, '.png'), Corners.fullFrame(100, 80)));
+      expect(meanAbsErr(out, flat), lessThanOrEqualTo(1.5));
+    });
+
+    test('(fix-b) faint pencil on pink paper: gain capped at 2, not 2.83',
+        () async {
+      // Pencil rows (gray 150) are 4% of the pixels: the min-channel low
+      // percentile lands on 150, the luminance spread is ~57 (>= 16).
+      final page = make(200, 100,
+          (x, y) => y % 25 == 12 ? [150, 150, 150] : [205, 190, 240]);
+      final out = decode(await engine.clean(
+          encodeMat(page, '.png'), Corners.fullFrame(200, 100)));
+      // Paper rows far from the pencil: capped map gives about [185,155,255];
+      // the uncapped map would give [156,113,255].
+      final c = px(out, 100, 3);
+      expect(c[0], closeTo(185, 4));
+      expect(c[1], closeTo(155, 4));
+      expect(c[2], closeTo(255, 4));
+    });
+
+    test('(fix-c) pink receipt with dark ink: gain < 2, map unchanged',
+        () async {
+      final page = make(320, 240, (x, y) {
+        final text = (y % 20 >= 6 && y % 20 < 10) && x > 20 && x < 280;
+        return text ? [30, 30, 30] : [205, 190, 240];
+      });
+      final out = decode(await engine.clean(
+          encodeMat(page, '.png'), Corners.fullFrame(320, 240)));
+      // lo 30, hi 240, gain 1.21: paper about [212,194,255].
+      final c = px(out, 160, 17);
+      expect(c[0], closeTo(212, 4));
+      expect(c[1], closeTo(194, 4));
+      expect(c[2], closeTo(255, 4));
+    });
+
+    test('(fix-d) dim gray photo still brightens: paper ~255, ink dark',
+        () async {
+      final page = make(320, 240, (x, y) {
+        final text = (y % 20 >= 6 && y % 20 < 10) && x > 20 && x < 280;
+        return text ? [20, 20, 20] : [140, 140, 140];
+      });
+      final out = decode(await engine.clean(
+          encodeMat(page, '.png'), Corners.fullFrame(320, 240)));
+      final paper = px(out, 160, 17);
+      for (final v in paper) {
+        expect(v, greaterThanOrEqualTo(251));
+      }
+      final ink = px(out, 160, 8);
+      for (final v in ink) {
+        expect(v, lessThanOrEqualTo(25));
+      }
+    });
+
     test('JPEG EXIF orientation is baked in, no EXIF tag in the output',
         () async {
       final base = encodeMat(leftRedRightBlue(120, 80), '.jpg');

@@ -72,8 +72,11 @@ class Corners {
   }
 }
 
-/// The one global brightness/contrast change: a levels stretch from luminance
-/// percentiles, applied as the same linear map to all three channels.
+/// The one global brightness/contrast change: a levels stretch from the low
+/// percentile of the per-pixel minimum channel and the high percentile of the
+/// per-pixel maximum channel, with the gain capped at 2x, applied as the same
+/// linear map to all three channels. Skipped when the page's luminance spread
+/// is under 16 (see `_applyGlobalAdjust`).
 class GlobalAdjust {
   const GlobalAdjust(this.lowPercentile, this.highPercentile, this.enabled);
   final double lowPercentile;
@@ -162,9 +165,7 @@ _Result _run(_Job job) {
       return const _Result.fail(
           _ErrorKind.argument, 'The four corners do not form a valid quad');
     }
-    if (job.adjustEnabled) {
-      _applyGlobalAdjust(warped, job.low, job.high);
-    }
+    _applyGlobalAdjust(warped, job.low, job.high, enabled: job.adjustEnabled);
     oriented = _applyOrientation(warped, _readExifOrientation(job.bytes));
 
     final params = cv.VecI32.fromList([
@@ -248,51 +249,71 @@ cv.Mat? _warp(cv.Mat src, List<double> p) {
   }
 }
 
+/// The largest slope the global map may have (John's choice, 2026-11-22).
+/// Stops a tinted page with almost no ink from being stretched into hot colour.
+const double maxGlobalGain = 2.0;
+
+/// Low and high percentile (same rule as the adjust) of a 256-bin histogram
+/// over [n] pixels. The high end only lands on an occupied bin.
+(int, int) _percentiles(List<int> hist, int n, double lowP, double highP) {
+  final lowTarget = n * lowP / 100.0;
+  final highTarget = n * highP / 100.0;
+  var cum = 0;
+  var lo = -1;
+  var hi = 255;
+  var hiFound = false;
+  for (var v = 0; v < 256; v++) {
+    cum += hist[v];
+    if (lo < 0 && cum > lowTarget) lo = v;
+    if (!hiFound && cum >= highTarget && hist[v] > 0) {
+      hi = v;
+      hiFound = true;
+    }
+  }
+  return (lo < 0 ? 0 : lo, hi);
+}
+
 /// ONE linear map, identical for B, G and R:
-/// out = clamp((in - lo) * 255 / (hi - lo)).
+/// out = clamp(255 - (hi - in) * gain), gain = min(255 / (hi - lo), 2.0).
+/// hi always maps to 255; with an uncapped gain this is
+/// (in - lo) * 255 / (hi - lo).
 ///
-/// DEVIATION from ruling 6 (flagged to the controller): lo is the low
-/// percentile of the per-pixel MIN channel and hi the high percentile of the
-/// per-pixel MAX channel, not of Rec.601 luminance. With luminance percentiles
-/// a tinted page (pink receipt) has a channel above the luminance "white"
-/// point, that channel clips, and the paper tint shifts (measured 14 degrees
-/// of hue on a test page). Min/max percentiles guarantee that no channel
-/// clips by more than the percentile fraction, so hue is preserved. Skipped
-/// (identity) when the page is nearly blank (hi - lo < 16). Edits [m] in
-/// place.
-void _applyGlobalAdjust(cv.Mat m, double lowP, double highP) {
+/// lo is the low percentile of the per-pixel MIN channel and hi the high
+/// percentile of the per-pixel MAX channel, not of luminance. With luminance
+/// percentiles a tinted page (pink receipt) has a channel above the luminance
+/// "white" point, that channel clips, and the paper tint shifts (measured 14
+/// degrees of hue on a test page). Min/max percentiles keep every channel
+/// from clipping by more than the percentile fraction, so hue is preserved.
+///
+/// Skipped (identity) when [enabled] is false, or when the page has no real
+/// contrast: the spread between the low and high percentiles of Rec.601
+/// luminance (Y = 0.299 R + 0.587 G + 0.114 B) is under 16 (a flat tinted
+/// page has a wide min/max gap that is only its paper colour), or hi - lo is
+/// under 16. The gain is capped at [maxGlobalGain] so a tinted page with
+/// faint marks is not blown out. Edits [m] in place.
+void _applyGlobalAdjust(cv.Mat m, double lowP, double highP,
+    {bool enabled = true}) {
+  if (!enabled) return;
   final data = m.data; // BGR, continuous (fresh warp output)
   final histMin = List<int>.filled(256, 0);
   final histMax = List<int>.filled(256, 0);
+  final histY = List<int>.filled(256, 0);
   final n = m.rows * m.cols;
   for (var i = 0; i < n; i++) {
     final b = data[i * 3], g = data[i * 3 + 1], r = data[i * 3 + 2];
     histMin[math.min(b, math.min(g, r))]++;
     histMax[math.max(b, math.max(g, r))]++;
+    histY[(0.299 * r + 0.587 * g + 0.114 * b).round()]++;
   }
-  final lowTarget = n * lowP / 100.0;
-  final highTarget = n * highP / 100.0;
-  var cumLo = 0;
-  var cumHi = 0;
-  var lo = -1;
-  var hi = 255;
-  var hiFound = false;
-  for (var v = 0; v < 256; v++) {
-    cumLo += histMin[v];
-    cumHi += histMax[v];
-    if (lo < 0 && cumLo > lowTarget) lo = v;
-    if (!hiFound && cumHi >= highTarget && histMax[v] > 0) {
-      hi = v;
-      hiFound = true;
-    }
-  }
-  if (lo < 0) lo = 0;
-  if (hi - lo < 16) return;
+  final lo = _percentiles(histMin, n, lowP, highP).$1;
+  final hi = _percentiles(histMax, n, lowP, highP).$2;
+  final (yLo, yHi) = _percentiles(histY, n, lowP, highP);
+  if (yHi - yLo < 16 || hi - lo < 16) return;
 
-  final span = (hi - lo).toDouble();
+  final gain = math.min(255.0 / (hi - lo), maxGlobalGain);
   final lut = Uint8List(256);
   for (var v = 0; v < 256; v++) {
-    lut[v] = ((v - lo) * 255.0 / span).round().clamp(0, 255);
+    lut[v] = (255 - (hi - v) * gain).round().clamp(0, 255);
   }
   final lutMat = cv.Mat.fromList(1, 256, cv.MatType.CV_8UC1, lut);
   try {
