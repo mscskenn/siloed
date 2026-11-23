@@ -484,4 +484,22 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get placeholderNoPreview => 'Walang preview';
+
+  @override
+  String get categoryReceipt => 'Resibo';
+
+  @override
+  String get categoryBill => 'Bayarin';
+
+  @override
+  String get categoryId => 'ID';
+
+  @override
+  String get categoryWarranty => 'Warranty';
+
+  @override
+  String get categorySchool => 'Paaralan';
+
+  @override
+  String get categoryOther => 'Iba pa';
 }

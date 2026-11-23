@@ -131,5 +131,11 @@
   "placeholderPdf": "PDF file",
   "placeholderFile": "File",
   "placeholderPreparing": "Inihahanda…",
-  "placeholderNoPreview": "Walang preview"
+  "placeholderNoPreview": "Walang preview",
+  "categoryReceipt": "Resibo",
+  "categoryBill": "Bayarin",
+  "categoryId": "ID",
+  "categoryWarranty": "Warranty",
+  "categorySchool": "Paaralan",
+  "categoryOther": "Iba pa"
 }

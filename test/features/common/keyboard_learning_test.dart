@@ -30,4 +30,29 @@ void main() {
     expect(learning(tester, 1), isFalse);
     expect(learning(tester, 2), isTrue);
   });
+
+  testWidgets('18a: incognito stops learning but keeps suggestions and autocorrect', (
+    tester,
+  ) async {
+    final c = TextEditingController();
+    addTearDown(c.dispose);
+    await pumpScreen(
+      tester,
+      Scaffold(
+        body: Column(
+          children: [
+            LabeledInput(label: 'Source', controller: c, incognito: true),
+            LabeledInput(label: 'Plain', controller: c),
+            LabeledInput(label: 'Code', controller: c, plainText: true),
+          ],
+        ),
+      ),
+    );
+    final incognito = tester.widget<TextField>(find.byType(TextField).at(0));
+    expect(incognito.enableIMEPersonalizedLearning, isFalse);
+    expect(incognito.enableSuggestions, isTrue);
+    expect(incognito.autocorrect, isTrue);
+    expect(learning(tester, 1), isTrue);
+    expect(learning(tester, 2), isFalse);
+  });
 }

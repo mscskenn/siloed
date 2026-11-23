@@ -493,4 +493,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get placeholderNoPreview => 'No preview';
+
+  @override
+  String get categoryReceipt => 'Receipt';
+
+  @override
+  String get categoryBill => 'Bill';
+
+  @override
+  String get categoryId => 'ID';
+
+  @override
+  String get categoryWarranty => 'Warranty';
+
+  @override
+  String get categorySchool => 'School';
+
+  @override
+  String get categoryOther => 'Other';
 }

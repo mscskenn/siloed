@@ -168,9 +168,74 @@ void main() {
       expect(r.date.minute, 0);
     });
 
-    test('i: Tagalog month names are not read in this task', () {
-      expect(s('Agosto 15, 2024'), isNull);
-      expect(s('15 Enero 2024'), isNull);
+    test('i: Tagalog month names, full and short, both orders (John 2026-11-23)', () {
+      const full = ['Enero', 'Pebrero', 'Marso', 'Abril', 'Mayo', 'Hunyo', 'Hulyo', 'Agosto', 'Setyembre', 'Oktubre', 'Nobyembre', 'Disyembre'];
+      for (var i = 0; i < 12; i++) {
+        expectDate(s('${full[i]} 15, 2023'), 2023, i + 1, 15, ambiguous: false);
+        expectDate(s('15 ${full[i]} 2023'), 2023, i + 1, 15, ambiguous: false);
+        expectDate(s('15 ${full[i].toUpperCase()} 2023'), 2023, i + 1, 15, ambiguous: false);
+        expectDate(s('${full[i].toLowerCase()} 15 2023'), 2023, i + 1, 15, ambiguous: false);
+      }
+      const short = {'ene': 1, 'peb': 2, 'mar': 3, 'abr': 4, 'may': 5, 'hun': 6, 'hul': 7, 'ago': 8, 'set': 9, 'okt': 10, 'nob': 11, 'dis': 12};
+      short.forEach((k, m) {
+        expectDate(s('$k 15, 2023'), 2023, m, 15, ambiguous: false);
+        expectDate(s('15 $k. 2023'), 2023, m, 15, ambiguous: false);
+      });
+      expectDate(s('Agosto 15, 2024'), 2024, 8, 15, ambiguous: false);
+      expectDate(s('15 Enero 2024'), 2024, 1, 15, ambiguous: false);
+    });
+
+    test('i: Tagalog names need word boundaries', () {
+      expect(s('Settle 4, 2024'), isNull);
+      expect(s('Disco 4, 2024'), isNull);
+      expect(s('Agosto2024'), isNull);
+      expect(s('Agostos 15, 2024'), isNull);
+    });
+  });
+
+  group('year slot (C8)', () {
+    test('a colon after a 4-digit year does not stop the date', () {
+      expectDate(s('8/15/2024:'), 2024, 8, 15, ambiguous: false);
+      expectDate(s('Date 8/15/2024: total'), 2024, 8, 15, ambiguous: false);
+    });
+
+    test('a colon after a 2-digit year still means a time', () {
+      expect(s('Aug 15 12:30'), isNull);
+      expect(s('8-15-24:'), isNull);
+    });
+
+    test('5 digits stay rejected', () {
+      expect(s('8-15-20245'), isNull);
+    });
+  });
+
+  group('text as read (ruling 1)', () {
+    test('the matched words, whitespace collapsed', () {
+      expect(s('8-1-25')!.text, '8-1-25');
+      expect(s('Date: 8/15/2024')!.text, '8/15/2024');
+      expect(s('Aug.  15,\n2024')!.text, 'Aug. 15, 2024');
+      expect(s('15\tAugust   2024')!.text, '15 August 2024');
+      expect(s('15 Agosto 2024')!.text, '15 Agosto 2024');
+      expect(s('Agosto 15, 2024')!.text, 'Agosto 15, 2024');
+    });
+  });
+
+  group('otherReading (ruling 5)', () {
+    final t = DateTime(2026, 11, 23);
+    test('swaps day and month', () {
+      expect(otherReading(DateTime(2025, 8, 1), today: t), DateTime(2025, 1, 8));
+    });
+    test('null when day == month', () {
+      expect(otherReading(DateTime(2025, 5, 5), today: t), isNull);
+    });
+    test('null when the swap is not a real date (day above 12)', () {
+      expect(otherReading(DateTime(2025, 8, 15), today: t), isNull);
+    });
+    test('null when after today, offered when on or before today', () {
+      expect(otherReading(DateTime(2026, 5, 12), today: t), isNull); // 2026-12-05 is future
+      expect(otherReading(DateTime(2026, 3, 4), today: t), DateTime(2026, 4, 3));
+      expect(otherReading(DateTime(2026, 11, 12), today: DateTime(2026, 12, 11)), DateTime(2026, 12, 11));
+      expect(otherReading(DateTime(2026, 11, 12), today: DateTime(2026, 12, 10, 18)), isNull);
     });
   });
 }

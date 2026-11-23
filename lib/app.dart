@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/crypto/kdf.dart';
 import 'core/security/app_lock_controller.dart';
 import 'core/security/biometric_unlock.dart';
+import 'core/security/clipboard_guard.dart';
 import 'core/security/pre_unlock_prefs.dart';
 import 'core/security/screen_guard.dart';
 import 'domain/settings_repository.dart';
@@ -192,6 +193,8 @@ class _DocKeeperAppState extends State<DocKeeperApp>
       // stay in memory after a lock.
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
+      // A text copied from a document does not outlive the lock.
+      unawaited(ClipboardGuard.instance.clearNow());
     }
     _wasUnlocked = session.isUnlocked;
     _changes.ping();

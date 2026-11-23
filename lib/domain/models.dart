@@ -82,6 +82,9 @@ class KeeperDocument {
   int addedAtMs;
   String? suggestedDateIso;
 
+  /// The date as written on the paper ("8-1-25"), for the suggestion box.
+  String? suggestedDateText;
+
   /// True when day and month of [suggestedDateIso] could be swapped; the UI warns.
   bool suggestedDateAmbiguous;
   int? deletedAtMs;
@@ -96,6 +99,7 @@ class KeeperDocument {
     this.documentDateMs,
     required this.addedAtMs,
     this.suggestedDateIso,
+    this.suggestedDateText,
     this.suggestedDateAmbiguous = false,
     this.deletedAtMs,
   });
@@ -113,6 +117,7 @@ class KeeperDocument {
         'documentDateMs': documentDateMs,
         'addedAtMs': addedAtMs,
         'suggestedDateIso': suggestedDateIso,
+        'suggestedDateText': suggestedDateText,
         'suggestedDateAmbiguous': suggestedDateAmbiguous,
         'deletedAtMs': deletedAtMs,
       };
@@ -137,6 +142,7 @@ class KeeperDocument {
       documentDateMs: optInt(j, 'documentDateMs'),
       addedAtMs: reqInt(j, 'addedAtMs'),
       suggestedDateIso: optString(j, 'suggestedDateIso'),
+      suggestedDateText: optString(j, 'suggestedDateText'),
       suggestedDateAmbiguous: j['suggestedDateAmbiguous'] == null
           ? false
           : reqBool(j, 'suggestedDateAmbiguous'),

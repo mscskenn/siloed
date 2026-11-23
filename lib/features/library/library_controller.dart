@@ -46,6 +46,8 @@ class LibraryController extends ChangeNotifier {
   int _reloadSeq = 0;
 
   LibraryIndex? _index;
+  List<KeeperDocument>? _docs;
+  Map<String, String> _categoryLabels = const {};
   DateBasis _basis = DateBasis.documentDate;
   LibraryQuery _query = LibraryQuery();
   List<KeeperDocument> _results = const [];
@@ -172,6 +174,19 @@ class LibraryController extends ChangeNotifier {
   bool _alive(UnlockedServices services) =>
       !_disposed && session.isUnlocked && identical(session.services, services);
 
+  /// The display names of the built-in categories in the active language, so
+  /// the search finds "Resibo" as well as "receipt". Keeps the map and, when
+  /// the documents are loaded, builds the index and the results again WITHOUT
+  /// notifying (it is called from `didChangeDependencies`; the screen is
+  /// rebuilt anyway).
+  set categoryLabels(Map<String, String> labels) {
+    _categoryLabels = labels;
+    final docs = _docs;
+    if (docs == null) return;
+    _index = LibraryIndex(docs, _basis, categoryLabels: labels);
+    _results = _index!.search(_query);
+  }
+
   /// Reads the documents and the settings again and builds a new index. The
   /// query stays. Does nothing after a lock.
   Future<void> reload() async {
@@ -186,7 +201,8 @@ class LibraryController extends ChangeNotifier {
       final settings = await SettingsRepository(vault).load();
       if (!_alive(services) || seq != _reloadSeq) return;
       _basis = settings.dateBasis;
-      _index = LibraryIndex(docs, _basis);
+      _docs = docs;
+      _index = LibraryIndex(docs, _basis, categoryLabels: _categoryLabels);
       _results = _index!.search(_query);
       _loaded = true;
       _loadFailed = false;

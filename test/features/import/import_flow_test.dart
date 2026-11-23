@@ -231,6 +231,88 @@ void main() {
     expect(await docs.loadAll(), isEmpty);
   });
 
+  group('runAppend (18a ruling 11)', () {
+    Future<String> existingDoc() async {
+      final id = (await ImportService(vault, docs, queue, nowMs: () => 1000)
+              .importFiles([PickedFile(name: 'a.jpg', bytes: _jpeg(90))]))
+          .single;
+      queue.enqueued.clear();
+      return id;
+    }
+
+    test('adds the photos as pages, deletes every cache copy, clears the plugin', () async {
+      final id = await existingDoc();
+      picker.next = [for (var i = 0; i < 3; i++) ('f$i.jpg', _jpeg(i))];
+      final flow = flowFor(vault);
+      final r = (await flow.pick())!;
+      final bytes = [for (var i = 0; i < 3; i++) _jpeg(i)];
+      final out = await flow.runAppend(id, r.items);
+      expect(out.error, isNull);
+      expect(out.saved, 3);
+      expect(out.total, 3);
+      expect(out.photos, isTrue);
+      final d = await docs.get(id);
+      expect(d.pages, hasLength(4));
+      for (var i = 0; i < 3; i++) {
+        expect(await vault.blobs.get(d.pages[i + 1].originalBlobId), bytes[i]);
+      }
+      expect(countPickerCacheFiles(cache), 0);
+      expect(picker.cleared, greaterThanOrEqualTo(1));
+      expect(queue.enqueued, [id]);
+    });
+
+    test('a failure is in the outcome, nothing is added, every copy is still deleted', () async {
+      final id = await existingDoc();
+      picker.next = [('a.jpg', _jpeg(1)), ('b.pdf', _pdf()), ('c.jpg', _jpeg(3))];
+      final flow = flowFor(vault);
+      final r = (await flow.pick())!;
+      final out = await flow.runAppend(id, r.items);
+      expect(out.error, isA<ArgumentError>());
+      expect(out.saved, 0);
+      expect(out.total, 3);
+      expect(out.photos, isFalse);
+      expect((await docs.get(id)).pages, hasLength(1));
+      expect(countPickerCacheFiles(cache), 0);
+      expect(picker.cleared, greaterThanOrEqualTo(1));
+      expect(queue.enqueued, isEmpty);
+    });
+
+    test('a document that is gone: the outcome carries a StateError, copies deleted', () async {
+      picker.next = [('a.jpg', _jpeg(1))];
+      final flow = flowFor(vault);
+      final r = (await flow.pick())!;
+      final out = await flow.runAppend('nope', r.items);
+      expect(out.error, isA<StateError>());
+      expect(out.saved, 0);
+      expect(countPickerCacheFiles(cache), 0);
+    });
+
+    test('a copy that cannot be read: the outcome carries the error, the other copies are deleted', () async {
+      final id = await existingDoc();
+      picker.next = [('a.jpg', _jpeg(1)), ('b.jpg', _jpeg(2))];
+      final flow = flowFor(vault);
+      final r = (await flow.pick())!;
+      File(r.items[1].file.path).deleteSync(); // vanished after picking
+      final out = await flow.runAppend(id, r.items);
+      expect(out.error, isNotNull);
+      expect(out.saved, 0);
+      expect((await docs.get(id)).pages, hasLength(1));
+      expect(countPickerCacheFiles(cache), 0);
+    });
+
+    test('a lock while appending: the outcome carries ImportClosedException', () async {
+      final id = await existingDoc();
+      final svc = ImportService(vault, docs, queue, nowMs: () => 1000);
+      await svc.close();
+      final flow = ImportFlow(importer: svc, picker: picker, cacheDir: cache, runExternal: external);
+      picker.next = [('a.jpg', _jpeg(1))];
+      final r = (await flow.pick())!;
+      final out = await flow.runAppend(id, r.items);
+      expect(out.error, isA<ImportClosedException>());
+      expect(countPickerCacheFiles(cache), 0);
+    });
+  });
+
   test('a picker error deletes what was left and is rethrown', () async {
     picker.failWith = StateError('picker broke');
     await expectLater(flowFor(vault).pick(), throwsStateError);

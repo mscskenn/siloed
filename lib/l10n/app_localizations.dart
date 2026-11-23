@@ -889,6 +889,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No preview'**
   String get placeholderNoPreview;
+
+  /// Display name of the built-in category 'Receipt'; the stored key stays English.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt'**
+  String get categoryReceipt;
+
+  /// Display name of the built-in category 'Bill'; the stored key stays English.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill'**
+  String get categoryBill;
+
+  /// Display name of the built-in category 'ID'; the stored key stays English.
+  ///
+  /// In en, this message translates to:
+  /// **'ID'**
+  String get categoryId;
+
+  /// Display name of the built-in category 'Warranty'; the stored key stays English.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty'**
+  String get categoryWarranty;
+
+  /// Display name of the built-in category 'School'; the stored key stays English.
+  ///
+  /// In en, this message translates to:
+  /// **'School'**
+  String get categorySchool;
+
+  /// Display name of the built-in category 'Other'; the stored key stays English.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get categoryOther;
 }
 
 class _AppLocalizationsDelegate

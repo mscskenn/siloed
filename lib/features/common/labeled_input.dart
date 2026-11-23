@@ -38,6 +38,7 @@ class LabeledInput extends StatefulWidget {
     this.focusNode,
     this.uppercase = false,
     this.plainText = false,
+    this.incognito = false,
   });
 
   final String label;
@@ -67,6 +68,11 @@ class LabeledInput extends StatefulWidget {
   /// Not a password, but autocorrect and suggestions are still off (codes
   /// such as the recovery key).
   final bool plainText;
+
+  /// The text is about an encrypted document (a source, a total): the
+  /// keyboard must not learn it into its own unencrypted dictionary.
+  /// Suggestions and autocorrect stay on.
+  final bool incognito;
 
   @override
   State<LabeledInput> createState() => _LabeledInputState();
@@ -182,8 +188,9 @@ class _LabeledInputState extends State<LabeledInput> {
                             ? TextCapitalization.characters
                             : TextCapitalization.none,
                         autofillHints: null,
-                        enableIMEPersonalizedLearning:
-                            !(widget.obscure || widget.plainText),
+                        enableIMEPersonalizedLearning: !(widget.obscure ||
+                            widget.plainText ||
+                            widget.incognito),
                         onChanged: (v) {
                           ActivityScope.report(context);
                           widget.onChanged?.call(v);

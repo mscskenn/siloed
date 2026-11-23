@@ -101,6 +101,32 @@ class ImportService {
     bool asOneDocument = false,
   }) async {
     if (files.isEmpty) return const [];
+    final items = _checked(files);
+    if (asOneDocument && items.any((i) => !isImageMime(i.mime))) {
+      throw ArgumentError.value(
+        asOneDocument,
+        'asOneDocument',
+        'only images can be combined into one document',
+      );
+    }
+
+    final groups = asOneDocument ? [items] : [for (final i in items) [i]];
+    final saved = <String>[];
+    for (final group in groups) {
+      try {
+        saved.add(await _importDocument(group));
+      } catch (e) {
+        if (saved.isEmpty) rethrow;
+        throw PartialImport(List.unmodifiable(saved), e);
+      }
+    }
+    return saved;
+  }
+
+  /// Sniffs every file and refuses what can never be stored: [FileTooLarge]
+  /// over 100 MB, [ArgumentError] for corners on a non-image or bad corners.
+  /// Nothing is written.
+  List<({PickedFile file, String mime})> _checked(List<PickedFile> files) {
     final items = [
       for (final f in files) (file: f, mime: sniffMime(f.bytes)),
     ];
@@ -128,25 +154,92 @@ class ImportService {
         );
       }
     }
-    if (asOneDocument && items.any((i) => !isImageMime(i.mime))) {
+    return items;
+  }
+
+  /// Adds [files] (images only) as new pages at the end of the document
+  /// [documentId], in the given order. Same rules as `importFiles(...,
+  /// asOneDocument: true)`: an empty list does nothing; [FileTooLarge] and
+  /// [ArgumentError] (a file that is not an image, bad corners) come before
+  /// anything is written. The document must exist, not be in the trash, and
+  /// be an image document (no PDF, no other file), else [StateError] before
+  /// anything is written.
+  ///
+  /// Every file gets a NEW blob (an id is never shared); the record is
+  /// changed last, in one [DocumentRepository.update] that checks again that
+  /// the document is not trashed. If anything fails (also a document that
+  /// disappeared or was trashed meanwhile, [StateError]), every blob written
+  /// for this call is deleted and nothing changes. On success the queue is
+  /// told once; it only processes the pages without a thumbnail.
+  Future<void> appendPages(String documentId, List<PickedFile> files) async {
+    if (files.isEmpty) return;
+    final items = _checked(files);
+    if (items.any((i) => !isImageMime(i.mime))) {
       throw ArgumentError.value(
-        asOneDocument,
-        'asOneDocument',
-        'only images can be combined into one document',
+        files,
+        'files',
+        'only images can be added as pages',
       );
     }
-
-    final groups = asOneDocument ? [items] : [for (final i in items) [i]];
-    final saved = <String>[];
-    for (final group in groups) {
-      try {
-        saved.add(await _importDocument(group));
-      } catch (e) {
-        if (saved.isEmpty) rethrow;
-        throw PartialImport(List.unmodifiable(saved), e);
-      }
+    _requireOpen();
+    final done = Completer<void>();
+    _inFlight.add(done.future);
+    try {
+      await _appendChecked(documentId, items);
+    } finally {
+      _inFlight.remove(done.future);
+      done.complete();
     }
-    return saved;
+  }
+
+  static bool _isImageDocument(KeeperDocument d) =>
+      !d.isTrashed &&
+      d.sourcePdfBlobId == null &&
+      d.pages.every((p) => isImageMime(p.originalMime));
+
+  Future<void> _appendChecked(
+    String documentId,
+    List<({PickedFile file, String mime})> items,
+  ) async {
+    final current = await _docs.get(documentId); // StateError when missing
+    if (!_isImageDocument(current)) {
+      throw StateError('Pages can only be added to an image document that is not in the trash');
+    }
+    final written = <String>[];
+    try {
+      final pages = <DocPage>[];
+      for (final item in items) {
+        _requireOpen();
+        final blobId = await _vault.blobs.put(item.file.bytes);
+        written.add(blobId);
+        pages.add(
+          DocPage(
+            originalBlobId: blobId,
+            originalMime: item.mime,
+            corners: item.file.corners == null
+                ? null
+                : List<double>.of(item.file.corners!),
+          ),
+        );
+      }
+      final saved = await _docs.update(documentId, (d) {
+        if (!_isImageDocument(d)) {
+          throw StateError('The document changed while pages were being added');
+        }
+        d.pages.addAll(pages);
+      });
+      if (saved == null) throw StateError('The document is gone');
+    } catch (_) {
+      for (final id in written) {
+        try {
+          await _vault.blobs.delete(id);
+        } catch (_) {
+          // An orphan; the unlock clean-up removes it later.
+        }
+      }
+      rethrow;
+    }
+    _queue.enqueue(documentId);
   }
 
   Future<String> _importDocument(

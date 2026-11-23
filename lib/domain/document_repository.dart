@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../core/vault/vault.dart';
 import 'models.dart';
 
@@ -5,6 +7,23 @@ const int _dayMs = 86400000;
 
 /// Trashed documents stay this long before they are purged.
 const int trashRetentionMs = 30 * _dayMs;
+
+/// Whole days left before the purge takes a document trashed at
+/// [deletedAtMs], counted up (29.5 days gone is 1 day left), from 0 to 30.
+/// The purge uses the wall clock at unlock, so this uses the same clock; a
+/// clock set back never gives more than 30.
+int trashDaysLeft(int deletedAtMs, int nowMs) {
+  final left = ((deletedAtMs + trashRetentionMs - nowMs) / _dayMs).ceil();
+  return left.clamp(0, trashRetentionMs ~/ _dayMs);
+}
+
+/// [DocumentRepository.removePage] was asked to remove the only page.
+class LastPageException implements Exception {
+  const LastPageException();
+
+  @override
+  String toString() => 'LastPageException: a document keeps at least one page';
+}
 
 /// Tombstones are removed once they are this old.
 const int tombstoneRetentionMs = 90 * _dayMs;
@@ -136,6 +155,58 @@ class DocumentRepository {
     }
     return n;
   }
+
+  /// Removes the page whose ORIGINAL blob is [originalBlobId] and deletes
+  /// that page's original, cleaned and thumbnail blobs. Never overlaps
+  /// [update], [moveToTrash] or [restore]. The record is saved FIRST and the
+  /// blobs are deleted after it (each delete on its own: a failure leaves an
+  /// orphan the unlock sweep removes), so a crash can never leave a page
+  /// pointing at a missing blob. The blob ids are read inside the serialised
+  /// step, so a cleaned copy the queue swapped in a moment before is deleted
+  /// too. Unknown or deleted document: [StateError]; no such page:
+  /// [ArgumentError]; only one page left: [LastPageException] (nothing
+  /// changes). The source PDF blob is never touched (a PDF has one page).
+  Future<void> removePage(String documentId, String originalBlobId) =>
+      _serial(() async {
+        final d = await get(documentId);
+        final i = d.pages.indexWhere((p) => p.originalBlobId == originalBlobId);
+        if (i < 0) throw ArgumentError('No page with that original blob');
+        if (d.pages.length == 1) throw const LastPageException();
+        final page = d.pages.removeAt(i);
+        await save(d);
+        for (final id in {
+          page.originalBlobId,
+          if (page.cleanedBlobId != null) page.cleanedBlobId!,
+          if (page.thumbBlobId != null) page.thumbBlobId!,
+        }) {
+          try {
+            await _vault.blobs.delete(id);
+          } catch (e) {
+            debugPrint('Deleting blob $id failed: $e');
+          }
+        }
+      });
+
+  /// Permanently deletes a document that is in the trash: the record becomes a
+  /// tombstone first, then every blob of it is deleted (a failure leaves an
+  /// orphan for the unlock sweep). Blob ids are never shared between
+  /// documents. Unknown document: [StateError]; a document that is not in the
+  /// trash: [StateError], nothing changes.
+  Future<void> deleteForever(String documentId) => _serial(() async {
+        final d = await get(documentId);
+        if (!d.isTrashed) {
+          throw StateError('Only a trashed document can be deleted forever');
+        }
+        await _vault.records
+            .tombstone(d.id, nowMs: _now(), deviceId: _vault.deviceId);
+        for (final id in referencedBlobIds(d)) {
+          try {
+            await _vault.blobs.delete(id);
+          } catch (e) {
+            debugPrint('Deleting blob $id failed: $e');
+          }
+        }
+      });
 
   /// Removes tombstones that are 90 days old. Returns how many.
   Future<int> purgeOldTombstones({required int nowMs}) =>

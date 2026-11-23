@@ -55,6 +55,54 @@ void main() {
     expect(c.activeFilterCount, 0);
   });
 
+  group('category labels (18a ruling 14)', () {
+    const tl = {'receipt': 'Resibo', 'bill': 'Bayarin', 'other': 'Iba pa'};
+
+    Future<void> makeM1aBill() => rig.docs.update('m1', (d) => d.category = 'bill');
+
+    testWidgets('set after the load: searching the Tagalog label finds the key, without notifying', (tester) async {
+      final c = await loaded(tester, more: makeM1aBill);
+      c.setText('Resibo');
+      expect(ids(c), isEmpty, reason: 'the key is English, no label yet');
+      var notified = 0;
+      c.addListener(() => notified++);
+      c.categoryLabels = tl;
+      expect(notified, 0, reason: 'called from didChangeDependencies');
+      expect(ids(c), ['f1', 'f2', 'f3', 'e1'], reason: 'the receipts, not the bill');
+      c.setText('Bayarin');
+      expect(ids(c), ['m1']);
+      c.setText('receipt');
+      expect(ids(c), ['f1', 'f2', 'f3', 'e1'], reason: 'the English key still finds it');
+    });
+
+    testWidgets('set before the first load and kept by reload()', (tester) async {
+      late LibraryController c;
+      await tester.runAsync(() async {
+        await rig.unlock();
+        await rig.seedSample();
+        await makeM1aBill();
+        c = LibraryController(session: rig.h.session);
+        c.categoryLabels = tl;
+        await c.reload();
+        c.setText('Resibo');
+      });
+      addTearDown(c.dispose);
+      expect(ids(c), ['f1', 'f2', 'f3', 'e1']);
+      await tester.runAsync(() => c.reload());
+      expect(ids(c), ['f1', 'f2', 'f3', 'e1'], reason: 'reload passes the map too');
+    });
+
+    testWidgets('a new map replaces the old one', (tester) async {
+      final c = await loaded(tester, more: makeM1aBill);
+      c.categoryLabels = tl;
+      c.categoryLabels = const {'receipt': 'Receipt', 'bill': 'Bill'};
+      c.setText('Resibo');
+      expect(ids(c), isEmpty);
+      c.setText('Bill');
+      expect(ids(c), ['m1']);
+    });
+  });
+
   testWidgets('two places match as OR, with the year as AND (ruling 1)', (
     tester,
   ) async {

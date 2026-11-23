@@ -111,6 +111,15 @@ void main() {
       expect(back.pages.single.processingError, isNull);
     });
 
+    test('suggestedDateText round trips; a missing key is null (18a ruling 2)', () {
+      final d = sampleDoc('a')..suggestedDateText = '8-1-25';
+      expect(KeeperDocument.fromJson(d.toJson()).suggestedDateText, '8-1-25');
+      expect(d.toJson()['suggestedDateText'], '8-1-25');
+      final body = sampleDoc('a').toJson()..remove('suggestedDateText');
+      expect(KeeperDocument.fromJson(body).suggestedDateText, isNull);
+      expect(KeeperDocument.fromJson(sampleDoc('a').toJson()).suggestedDateText, isNull);
+    });
+
     test('a wrong-typed new key is rejected', () {
       final body = sampleDoc('a').toJson()..['suggestedDateAmbiguous'] = 'yes';
       expect(() => KeeperDocument.fromJson(body), throwsFormatException);

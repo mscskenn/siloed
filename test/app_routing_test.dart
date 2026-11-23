@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dockeeper/app.dart';
+import 'package:dockeeper/core/security/clipboard_guard.dart';
 import 'package:dockeeper/domain/models.dart';
 import 'package:dockeeper/domain/settings_repository.dart';
 import 'package:dockeeper/features/common/labeled_input.dart';
 import 'package:dockeeper/features/unlock/unlock_screen.dart';
 import 'package:dockeeper/theme/app_theme.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -493,6 +495,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(lockedLine), findsOneWidget);
       expect(find.text('PUSHED'), findsNothing);
+    });
+
+    testWidgets('18a: a lock clears a copied text from the clipboard at once (never reads it)', (tester) async {
+      final calls = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          calls.add(call);
+          return null;
+        },
+      );
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      await setupUnlocked(tester);
+      await ClipboardGuard.instance.copy('Total 12.50');
+      expect(ClipboardGuard.instance.pending, isTrue);
+      h.now += 91000;
+      await tick(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(lockedLine), findsOneWidget);
+      final writes = [
+        for (final c in calls)
+          if (c.method == 'Clipboard.setData') (c.arguments as Map)['text'],
+      ];
+      expect(writes, ['Total 12.50', '']);
+      expect(ClipboardGuard.instance.pending, isFalse);
+      expect(calls.where((c) => c.method == 'Clipboard.getData'), isEmpty);
     });
 
     testWidgets('typing without any tap counts as activity', (tester) async {

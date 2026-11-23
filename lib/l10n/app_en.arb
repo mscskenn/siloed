@@ -483,5 +483,17 @@
   "placeholderPreparing": "Getting ready…",
   "@placeholderPreparing": { "description": "Library card without a picture yet: the picture is still being made." },
   "placeholderNoPreview": "No preview",
-  "@placeholderNoPreview": { "description": "Library card without a picture because making it failed." }
+  "@placeholderNoPreview": { "description": "Library card without a picture because making it failed." },
+  "categoryReceipt": "Receipt",
+  "@categoryReceipt": { "description": "Display name of the built-in category 'Receipt'; the stored key stays English." },
+  "categoryBill": "Bill",
+  "@categoryBill": { "description": "Display name of the built-in category 'Bill'; the stored key stays English." },
+  "categoryId": "ID",
+  "@categoryId": { "description": "Display name of the built-in category 'ID'; the stored key stays English." },
+  "categoryWarranty": "Warranty",
+  "@categoryWarranty": { "description": "Display name of the built-in category 'Warranty'; the stored key stays English." },
+  "categorySchool": "School",
+  "@categorySchool": { "description": "Display name of the built-in category 'School'; the stored key stays English." },
+  "categoryOther": "Other",
+  "@categoryOther": { "description": "Display name of the built-in category 'Other'; the stored key stays English." }
 }

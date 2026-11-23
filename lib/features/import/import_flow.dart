@@ -180,6 +180,54 @@ class ImportFlow {
     );
   }
 
+  /// Adds [items] (images) as new pages at the end of the document
+  /// [documentId] with one [ImportService.appendPages] call. Never throws for
+  /// an import failure: the outcome carries it (`saved` is then 0). The cache
+  /// copy of each file is deleted right after it was read (D1), and the
+  /// plugin's own cleanup runs at the end.
+  Future<ImportOutcome> runAppend(
+    String documentId,
+    List<PickedItem> items,
+  ) async {
+    debugPrint(
+      'file_picker cache files before append: '
+      '${countPickerCacheFiles(cacheDir)}',
+    );
+    var saved = 0;
+    Object? error;
+    try {
+      final files = <PickedFile>[];
+      try {
+        for (final i in items) {
+          files.add(await _read(i));
+        }
+      } finally {
+        for (final i in items) {
+          _deleteCopy(i.file);
+        }
+      }
+      await importer.appendPages(documentId, files);
+      saved = items.length;
+    } catch (e) {
+      error = e;
+    } finally {
+      for (final i in items) {
+        _deleteCopy(i.file);
+      }
+      await _clearPlugin();
+      debugPrint(
+        'file_picker cache files after append: '
+        '${countPickerCacheFiles(cacheDir)}',
+      );
+    }
+    return ImportOutcome(
+      saved: saved,
+      total: items.length,
+      photos: saved > 0,
+      error: error,
+    );
+  }
+
   /// The user backed out after picking: deletes every cache copy.
   Future<void> discard(List<PickedItem> items) async {
     for (final i in items) {

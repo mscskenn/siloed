@@ -21,6 +21,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../domain/helpers.dart';
+import 'package:dockeeper/features/import/import_service.dart';
 
 /// Records how many fakes are inside a job step at the same time.
 class Tracker {
@@ -257,6 +258,7 @@ void main() {
       var d = await repo.get('d1');
       expect(d.documentDateMs, isNull);
       expect(d.suggestedDateIso, '2026-03-14');
+      expect(d.suggestedDateText, '14 March 2026');
       expect(d.suggestedDateAmbiguous, isFalse);
       expect(d.source, 'camera');
       expect(d.category, 'receipt');
@@ -268,6 +270,7 @@ void main() {
       await queue.idle();
       d = await repo.get('d2');
       expect(d.suggestedDateIso, '2026-03-04');
+      expect(d.suggestedDateText, '03/04/2026');
       expect(d.suggestedDateAmbiguous, isTrue);
       expect(d.documentDateMs, isNull);
     });
@@ -276,6 +279,7 @@ void main() {
       final d = await addDoc('d1');
       await repo.update(d.id, (x) {
         x.suggestedDateIso = '2026-01-02';
+        x.suggestedDateText = '1/2/26';
         x.suggestedDateAmbiguous = true;
       });
       ocr.text = (_) => 'nothing to see';
@@ -283,6 +287,7 @@ void main() {
       await queue.idle();
       final back = await repo.get('d1');
       expect(back.suggestedDateIso, '2026-01-02');
+      expect(back.suggestedDateText, '1/2/26');
       expect(back.suggestedDateAmbiguous, isTrue);
     });
 
@@ -295,6 +300,7 @@ void main() {
       final back = await repo.get('d1');
       expect(back.documentDateMs, 12345);
       expect(back.suggestedDateIso, isNull);
+      expect(back.suggestedDateText, isNull);
     });
 
     test('a fallback detection sets needsCornerCheck', () async {
@@ -419,6 +425,87 @@ void main() {
       expect(d.pages, hasLength(2));
       expect(d.pages.every((p) => p.cleanedBlobId != null && p.thumbBlobId != null), isTrue);
       expect(cleanup.calls, hasLength(2), reason: 'the follow-up skips the page that already has a thumbnail');
+      await expectNoOrphans();
+    });
+
+    test('18a: appendPages while the document job runs: new pages are processed, old ones not redone, no orphans', () async {
+      await addDoc('d1');
+      final importer = ImportService(vault, repo, queue, nowMs: () => 1700000000000);
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      cleanup.gate = (n) async {
+        if (n == 1) {
+          entered.complete();
+          await release.future;
+        }
+      };
+      queue.enqueue('d1');
+      await entered.future; // the first page is being cleaned
+      await importer.appendPages('d1', [
+        PickedFile(name: 'b.jpg', bytes: pageJpeg()),
+        PickedFile(name: 'c.jpg', bytes: pageJpeg(), corners: const [0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1, 0.9]),
+      ]);
+      release.complete();
+      await queue.idle();
+      final d = await repo.get('d1');
+      expect(d.pages, hasLength(3));
+      expect(d.pages.every((p) => p.cleanedBlobId != null && p.thumbBlobId != null && p.processingError == null), isTrue);
+      expect(cleanup.calls, hasLength(3), reason: 'one cleanup per page: the old page is not redone');
+      expect(d.pages[2].corners, const [0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1, 0.9], reason: 'corners the person set are kept');
+      expect(edges.calls, 2, reason: 'no detector run for the page that has corners');
+      await expectNoOrphans();
+    });
+
+    test('18a: a page removed while the queue is redoing it leaves no orphan and no dangling id', () async {
+      final a = await addDoc('d1');
+      final secondOriginal = await vault.blobs.put(pageJpeg());
+      await repo.update('d1', (d) => d.pages.add(DocPage(originalBlobId: secondOriginal, originalMime: 'image/jpeg')));
+      final firstOriginal = a.pages.single.originalBlobId;
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      cleanup.gate = (n) async {
+        if (n == 1) {
+          entered.complete();
+          await release.future;
+        }
+      };
+      queue.enqueue('d1');
+      await entered.future; // page 1 is being cleaned right now
+      await repo.removePage('d1', firstOriginal);
+      release.complete();
+      await queue.idle();
+      final d = await repo.get('d1');
+      expect(d.pages.map((p) => p.originalBlobId), [secondOriginal]);
+      expect(d.pages.single.cleanedBlobId, isNotNull);
+      expect(d.pages.single.thumbBlobId, isNotNull);
+      expect(d.pages.single.processingError, isNull);
+      await expectNoOrphans();
+      for (final id in referencedBlobIds(d)) {
+        await vault.blobs.get(id); // no dangling id: every blob opens
+      }
+    });
+
+    test('18a: a page removed before the queue reaches it leaves no orphan', () async {
+      final a = await addDoc('d1');
+      final secondOriginal = await vault.blobs.put(pageJpeg());
+      await repo.update('d1', (d) => d.pages.add(DocPage(originalBlobId: secondOriginal, originalMime: 'image/jpeg')));
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      cleanup.gate = (n) async {
+        if (n == 1) {
+          entered.complete();
+          await release.future;
+        }
+      };
+      queue.enqueue('d1');
+      await entered.future; // page 1 is busy; page 2 is waiting its turn
+      await repo.removePage('d1', secondOriginal);
+      release.complete();
+      await queue.idle();
+      final d = await repo.get('d1');
+      expect(d.pages.map((p) => p.originalBlobId), [a.pages.single.originalBlobId]);
+      expect(d.pages.single.thumbBlobId, isNotNull);
+      expect(d.pages.single.processingError, isNull);
       await expectNoOrphans();
     });
 

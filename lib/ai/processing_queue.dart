@@ -444,6 +444,7 @@ class ProcessingQueue {
       await _docs.update(docId, (x) {
         if (x.documentDateMs != null) return;
         x.suggestedDateIso = iso;
+        x.suggestedDateText = s.text;
         x.suggestedDateAmbiguous = s.ambiguous;
       });
     } on StateError {

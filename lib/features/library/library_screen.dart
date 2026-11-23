@@ -8,6 +8,7 @@ import '../../theme/app_theme.dart';
 import '../capture/camera_port.dart';
 import '../capture/capture_flow.dart';
 import '../capture/check_page_corners.dart';
+import '../common/category_label.dart';
 import '../common/plain_text_button.dart';
 import '../common/primary_button.dart';
 import '../import/add_document_sheet.dart';
@@ -64,6 +65,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
       thumbnails: widget.thumbnails,
     );
     unawaited(_controller.reload());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The search also finds the category's name in the active language.
+    _controller.categoryLabels = categoryLabels(AppLocalizations.of(context));
   }
 
   @override
@@ -334,6 +342,9 @@ class _SearchBox extends StatelessWidget {
       controller: controller,
       onChanged: onChanged,
       textInputAction: TextInputAction.search,
+      // The words typed here are about encrypted documents: the keyboard must
+      // not learn them (it keeps its own unencrypted dictionary).
+      enableIMEPersonalizedLearning: false,
       style: AppText.body.copyWith(fontSize: 17),
       decoration: InputDecoration(
         filled: true,
