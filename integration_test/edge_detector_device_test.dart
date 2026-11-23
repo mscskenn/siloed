@@ -37,22 +37,22 @@ void main() {
     final fixtures = (jsonDecode(cornersFile.readAsStringSync())['fixtures'] as List).cast<Map<String, dynamic>>();
     expect(fixtures, hasLength(21));
 
-    final detector = DocAlignerEdgeDetector();
+    final model = OnnxHeatmapModel();
+    final detector = DocAlignerEdgeDetector(model: model);
     try {
+      // Session creation on its own, so the per-fixture times below exclude it.
+      final swSession = Stopwatch()..start();
+      await model.warmUp();
+      // ignore: avoid_print
+      print('EDGE session-creation ms: ${swSession.elapsedMilliseconds}');
       var passes = 0, cuts = 0;
       final misses = <String>[];
-      var first = true;
       for (final f in fixtures) {
         final bytes = File('${dir.path}/${f['file']}').readAsBytesSync();
         final w = f['width'] as int, h = f['height'] as int;
         final sw = Stopwatch()..start();
         final d = await detector.detect(bytes);
         final ms = sw.elapsedMilliseconds;
-        if (first) {
-          // ignore: avoid_print
-          print('EDGE first detect (includes model session creation): $ms ms');
-          first = false;
-        }
         final norm = [for (final v in f['corners'] as List) (v as num).toDouble()];
         final gt = [for (var i = 0; i < 8; i++) norm[i] * (i.isEven ? w : h)];
         final s = scoreFixture(
@@ -76,6 +76,7 @@ void main() {
       print('EDGE RESULT: $passes/21 pass, $cuts cuts over 3%, misses $misses');
       expect(passes, greaterThanOrEqualTo(17));
       expect(cuts, 0);
+      expect(misses..sort(), ['f10', 'f17', 'f18', 'f19']);
 
       // A blank white image has no page: full frame, flagged for a corner check.
       final m = cv.Mat.fromList(600, 800, cv.MatType.CV_8UC3, Uint8List(600 * 800 * 3)..fillRange(0, 600 * 800 * 3, 255));

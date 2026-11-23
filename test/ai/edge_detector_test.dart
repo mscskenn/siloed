@@ -8,10 +8,12 @@ import 'dart:typed_data';
 
 import 'package:dockeeper/ai/cleanup_engine.dart';
 import 'package:dockeeper/ai/edge_detector.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 
 import 'edge_scorer.dart';
+import 'exif_test_helper.dart';
 
 /// Stand-in for the ONNX session: returns a fixed heatmap and keeps the input.
 class FakeModel implements HeatmapModel {
@@ -21,10 +23,13 @@ class FakeModel implements HeatmapModel {
   int runs = 0;
   bool disposed = false;
 
+  Object? failWith;
+
   @override
   Future<Float32List> run(Float32List input) async {
     lastInput = input;
     runs++;
+    if (failWith != null) throw failWith!;
     return heatmap;
   }
 
@@ -107,6 +112,75 @@ void main() {
     });
   });
 
+  group('stored frame (EXIF orientation is ignored)', () {
+    // 300x200 JPEG, left half red, right half blue, tagged EXIF orientation 6.
+    // A decoder that applied it would report 200x300 and split the colours on the y axis.
+    Uint8List jpegWith(int orientation) {
+      final data = Uint8List(300 * 200 * 3);
+      for (var y = 0; y < 200; y++) {
+        for (var x = 0; x < 300; x++) {
+          final i = (y * 300 + x) * 3;
+          final c = x < 150 ? [0, 0, 255] : [255, 0, 0]; // BGR
+          data[i] = c[0];
+          data[i + 1] = c[1];
+          data[i + 2] = c[2];
+        }
+      }
+      final m = cv.Mat.fromList(200, 300, cv.MatType.CV_8UC3, data);
+      try {
+        final (ok, out) = cv.imencode('.jpg', m, params: cv.VecI32.fromList([cv.IMWRITE_JPEG_QUALITY, 100]));
+        if (!ok) throw StateError('imencode failed');
+        return withOrientation(Uint8List.fromList(out), orientation);
+      } finally {
+        m.dispose();
+      }
+    }
+
+    test('orientation 6: still 300 wide and 200 high, colour split stays on the x axis', () {
+      final p = preprocessForModel(jpegWith(6));
+      expect(p.width, 300);
+      expect(p.height, 200);
+      double at(int c, int x, int y) => p.tensor[c * 256 * 256 + y * 256 + x];
+      // left = red (R high, B low), right = blue; the same at the top and the bottom
+      for (final y in [10, 245]) {
+        expect(at(2, 20, y), greaterThan(0.9));
+        expect(at(0, 20, y), lessThan(0.1));
+        expect(at(0, 235, y), greaterThan(0.9));
+        expect(at(2, 235, y), lessThan(0.1));
+      }
+    });
+  });
+
+  group('LazyResource (the session holder)', () {
+    test('a failed open is not cached: the next get retries and works', () async {
+      var calls = 0;
+      final r = LazyResource<String>(() async {
+        if (++calls == 1) throw StateError('no session');
+        return 'ok';
+      }, (_) async {});
+      await expectLater(r.get(), throwsStateError);
+      expect(await r.get(), 'ok');
+      expect(await r.get(), 'ok');
+      expect(calls, 2, reason: 'a good session is opened once and reused');
+    });
+    test('close after a failed open completes and does not throw', () async {
+      final r = LazyResource<String>(() async => throw StateError('no session'), (_) async {});
+      await expectLater(r.get(), throwsStateError);
+      await r.close();
+    });
+    test('close closes an open value once; a close error does not throw', () async {
+      var closed = 0;
+      final r = LazyResource<String>(() async => 'ok', (_) async {
+        closed++;
+        throw StateError('close failed');
+      });
+      await r.get();
+      await r.close();
+      await r.close();
+      expect(closed, 1);
+    });
+  });
+
   group('detectionFromHeatmap', () {
     test('a confident 4-blob heatmap gives the corners in source pixels, TL TR BR BL', () {
       final d = detectionFromHeatmap(blobs(centers, peak: 0.95), 3000, 4000);
@@ -177,9 +251,30 @@ void main() {
       expect(r.corners.xy, Corners.fullFrame(400, 300).xy);
       expect(r.confidence, closeTo(0.5, 0.01));
     });
-    test('a model that returns the wrong number of values is an error, not a silent fallback', () async {
+    test('a model that returns the wrong number of values -> full frame, fallback, confidence 0', () async {
       final det = DocAlignerEdgeDetector(model: FakeModel(Float32List(10)));
-      await expectLater(det.detect(white(40, 30)), throwsA(isA<StateError>()));
+      final r = await det.detect(white(40, 30));
+      expect(r.usedFallback, isTrue);
+      expect(r.corners.xy, Corners.fullFrame(40, 30).xy);
+      expect(r.confidence, 0);
+    });
+    test('a model that throws (any exception) -> full frame, fallback, confidence 0', () async {
+      for (final err in <Object>[StateError('boom'), PlatformException(code: 'INVALID_SESSION')]) {
+        final fake = FakeModel(Float32List(4 * hh * hw))..failWith = err;
+        final r = await DocAlignerEdgeDetector(model: fake).detect(white(40, 30));
+        expect(r.usedFallback, isTrue);
+        expect(r.corners.xy, Corners.fullFrame(40, 30).xy);
+        expect(r.confidence, 0);
+      }
+    });
+    test('a NaN or infinite heatmap value -> full frame, fallback, confidence 0', () async {
+      for (final bad in [double.nan, double.infinity, double.negativeInfinity]) {
+        final hm = blobs(centers, peak: 0.95)..[5] = bad;
+        final r = await DocAlignerEdgeDetector(model: FakeModel(hm)).detect(white(40, 30));
+        expect(r.usedFallback, isTrue, reason: "$bad");
+        expect(r.corners.xy, Corners.fullFrame(40, 30).xy);
+        expect(r.confidence, 0);
+      }
     });
     test('undecodable bytes throw UnsupportedImageException', () async {
       final det = DocAlignerEdgeDetector(model: FakeModel(Float32List(4 * hh * hw)));
