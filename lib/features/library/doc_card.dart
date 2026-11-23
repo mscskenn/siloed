@@ -93,21 +93,27 @@ class _DocCardState extends State<DocCard> {
                       Positioned(
                         left: 6,
                         top: 6,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: AppColors.warnBg,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
+                        right: 6,
+                        // Shrinks to short text, wraps when wider than the
+                        // picture, so the words are never cut off.
+                        child: Align(
+                          alignment: AlignmentDirectional.topStart,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppColors.warnBg,
+                              borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Text(
-                              l10n.needsChecking,
-                              style: AppText.small.copyWith(
-                                color: AppColors.warnInk,
-                                fontWeight: FontWeight.w700,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              child: Text(
+                                l10n.needsChecking,
+                                style: AppText.small.copyWith(
+                                  color: AppColors.warnInk,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
