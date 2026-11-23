@@ -56,3 +56,5 @@ app.*.map.json
 key.properties
 *.jks
 *.keystore
+# DocAligner edge model (83 MB, public, Apache-2.0): copied in from private/, see assets/models/README.md
+/assets/models/*.onnx

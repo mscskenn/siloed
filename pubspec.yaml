@@ -41,6 +41,8 @@ dependencies:
   biometric_storage: 5.0.1
   # Cleanup engine (Task 11). Exact pin: as measured in the spike.
   opencv_dart: 2.2.2
+  # Edge detector runtime (Task 12). Exact pin: as measured in the spike. Android only.
+  flutter_onnxruntime: 1.9.0
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -108,6 +110,8 @@ flutter:
     - assets/fonts/SourceSerif4-LICENSE.md
     - assets/fonts/AtkinsonHyperlegible-OFL.txt
     - assets/fonts/JetBrainsMono-OFL.txt
+    # DocAligner edge model (Task 12). The exact file is listed so a build without it fails.
+    - assets/models/fastvit_sa24_h_e_bifpn_256_fp32.onnx
 
   fonts:
     - family: SourceSerif4
