@@ -1,7 +1,7 @@
 # Document Keeper — Design
 
 Date: 2026-11-20
-Owner: John Kenneth Moscosa
+Owner: John
 Status: draft for John's approval. Updated 2026-11-20 with the reviewer answers (background sync, multi-page documents, deadline, main user, language, visual style).
 
 ## 0. Who and when (changes the build order in section 14)

@@ -3,7 +3,7 @@ library;
 
 // Task 9 device test: the REAL Keystore-bound fingerprint store on the phone.
 // A person must touch the sensor twice (once to store, once to read).
-//   flutter test integration_test/biometric_unlock_test.dart -d AB3S6R5425000511
+//   flutter test integration_test/biometric_unlock_test.dart -d <device-id>
 //
 // Manual checks done by hand with John and recorded in docs/spike-results.md
 // (not part of this test): background and relaunch, and adding a new

@@ -4,7 +4,7 @@ library;
 // Task 3 device timing (ruling R4). Times OUR classes on the phone, profile
 // mode only (debug JIT timings are not comparable):
 //   flutter drive --profile --driver=test_driver/integration_test.dart \
-//     --target=integration_test/crypto_timing_test.dart -d AB3S6R5425000511
+//     --target=integration_test/crypto_timing_test.dart -d <device-id>
 import 'dart:convert';
 import 'dart:typed_data';
 
