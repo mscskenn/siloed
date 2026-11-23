@@ -247,6 +247,7 @@ void main() {
       // The person allows the camera in the settings and comes back.
       camera.openError = null;
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(); // the hold is given back now, before time moves
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await waitFor(
         tester,
@@ -525,5 +526,168 @@ void main() {
       expect(tester.getSize(find.widgetWithText(FilledButton, l10n('tl').takePhoto)).height, greaterThanOrEqualTo(58));
       expectLabelledAndBigEnough(tester);
     });
+  });
+
+  group('permission denied: no retry loop (fix round 1, F1)', () {
+    const denied = CameraProblem(CameraProblemKind.permissionDenied, 'CameraAccessDenied');
+
+    Future<void> openDenied(WidgetTester tester) async {
+      camera.openError = denied;
+      await pumpApp(tester);
+      await tapLabel(tester, 'Add document');
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Take a photo');
+      await waitFor(tester, () => find.text('Open settings').evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+    }
+
+    void state(WidgetTester tester, AppLifecycleState s) =>
+        tester.binding.handleAppLifecycleStateChanged(s);
+
+    testWidgets('the permission dialog closing (inactive, resumed) does not reopen the camera', (tester) async {
+      await openDenied(tester);
+      expect(camera.opened, 1);
+      for (var i = 0; i < 5; i++) {
+        state(tester, AppLifecycleState.inactive);
+        state(tester, AppLifecycleState.resumed);
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(camera.opened, 1, reason: 'no retry on a bare resume');
+      expect(find.text(l10n('en').cameraNotAllowedBody), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
+    testWidgets('after Open settings, going away and coming back reopens exactly once', (tester) async {
+      await openDenied(tester);
+      await tester.tap(find.text('Open settings'));
+      await tester.pump();
+      camera.openError = null;
+      state(tester, AppLifecycleState.paused);
+      state(tester, AppLifecycleState.resumed);
+      await waitFor(tester, () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty);
+      expect(camera.opened, 2);
+    });
+
+    testWidgets('still denied after the trip: the explanation again and no loop', (tester) async {
+      await openDenied(tester);
+      await tester.tap(find.text('Open settings'));
+      await tester.pump();
+      state(tester, AppLifecycleState.paused);
+      state(tester, AppLifecycleState.resumed);
+      await waitFor(tester, () => camera.opened == 2);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n('en').cameraNotAllowedBody), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        state(tester, AppLifecycleState.inactive);
+        state(tester, AppLifecycleState.resumed);
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(camera.opened, 2);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+  });
+
+  group('the no-lock hold covers only the live viewfinder (fix round 1, F2)', () {
+    Future<void> idle(WidgetTester tester, Duration d) async {
+      h.now += d.inMilliseconds;
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+    }
+
+    final locked = find.text('Locked. Your documents are safe.');
+
+    testWidgets('a camera error screen locks after 91 s', (tester) async {
+      camera.openError = const CameraProblem(CameraProblemKind.failed, 'cameraNotFound');
+      await pumpApp(tester);
+      await tapLabel(tester, 'Add document');
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Take a photo');
+      await waitFor(tester, () => find.text(l10n('en').cameraError).evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      await idle(tester, const Duration(seconds: 91));
+      expect(locked, findsOneWidget);
+    });
+
+    testWidgets('the denied screen locks after 91 s', (tester) async {
+      camera.openError = const CameraProblem(CameraProblemKind.permissionDenied);
+      await pumpApp(tester);
+      await tapLabel(tester, 'Add document');
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Take a photo');
+      await waitFor(tester, () => find.text('Open settings').evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      await idle(tester, const Duration(seconds: 91));
+      expect(locked, findsOneWidget);
+    });
+
+    testWidgets('a live viewfinder for 10 minutes does not lock; 90 s after the shot does', (tester) async {
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await idle(tester, const Duration(minutes: 10));
+      expect(find.byKey(const ValueKey('fake-preview')), findsOneWidget);
+      await shoot(tester, 'en');
+      await idle(tester, const Duration(seconds: 91));
+      expect(locked, findsOneWidget);
+    });
+
+    testWidgets('viewfinder in the background for 120 s locks', (tester) async {
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(); // the hold is given back now, before time moves
+      await idle(tester, const Duration(seconds: 120));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(locked, findsOneWidget);
+    });
+
+    testWidgets('a short pause with the viewfinder open does not lock, and the hold returns', (tester) async {
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(); // the hold is given back now, before time moves
+      await idle(tester, const Duration(seconds: 10));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fake-preview')), findsOneWidget);
+      await idle(tester, const Duration(minutes: 10));
+      expect(find.byKey(const ValueKey('fake-preview')), findsOneWidget, reason: 'held again after the resume');
+    });
+
+    testWidgets('the Open settings trip of 10 minutes does not lock', (tester) async {
+      camera.openError = const CameraProblem(CameraProblemKind.permissionDenied);
+      await pumpApp(tester);
+      await tapLabel(tester, 'Add document');
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Take a photo');
+      await waitFor(tester, () => find.text('Open settings').evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open settings'));
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(); // the hold is given back now, before time moves
+      await idle(tester, const Duration(minutes: 10));
+      expect(locked, findsNothing);
+      camera.openError = null;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await waitFor(tester, () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty);
+    });
+  });
+
+  testWidgets('a lock empties the image cache, so decoded photos do not stay in memory (M5)', (tester) async {
+    camera.shots.add(jpegOf(120, 160));
+    await pumpApp(tester);
+    await openCamera(tester, 'en');
+    await shoot(tester, 'en');
+    final ctx = tester.element(find.byType(Scaffold).first);
+    await tester.runAsync(() => precacheImage(MemoryImage(jpegOf(60, 80)), ctx));
+    expect(PaintingBinding.instance.imageCache.currentSize, greaterThan(0));
+    h.now += 91 * 1000;
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
+    expect(PaintingBinding.instance.imageCache.currentSize, 0);
+    expect(PaintingBinding.instance.imageCache.liveImageCount, 0);
   });
 }

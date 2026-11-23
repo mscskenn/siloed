@@ -75,6 +75,9 @@ void main() {
         manifest,
         isNot(contains('android.permission.ACCESS_NETWORK_STATE')),
       );
+      expect(manifest, isNot(contains('android.permission.RECORD_AUDIO')));
+      expect(manifest, isNot(contains('android.permission.READ_EXTERNAL_STORAGE')));
+      expect(manifest, isNot(contains('android.permission.WRITE_EXTERNAL_STORAGE')));
       expect(manifest, contains('android:allowBackup="false"'));
       expect(manifest, isNot(contains('android:debuggable="true"')));
     },

@@ -188,6 +188,10 @@ class _DocKeeperAppState extends State<DocKeeperApp>
     if (!session.isUnlocked && _wasUnlocked) {
       // Locked: nothing but the lock screen may stay on top of the home.
       _navigatorKey.currentState?.popUntil((r) => r.isFirst);
+      // Decoded photos (the Check corners preview and thumbnails) must not
+      // stay in memory after a lock.
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
     }
     _wasUnlocked = session.isUnlocked;
     _changes.ping();

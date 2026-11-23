@@ -103,6 +103,24 @@ void main() {
     }
   });
 
+  testWidgets('a refused move changes nothing: no change is reported, the handle stays put', (tester) async {
+    await pump(tester);
+    final before = tester.getCenter(handle(0));
+    // One big jump of the top-left circle past the top-right corner.
+    final g = await tester.startGesture(before);
+    await g.moveTo(before + const Offset(400, 0));
+    await tester.pump();
+    expect(log, isEmpty, reason: 'the change log did not grow');
+    expect(tester.getCenter(handle(0)), before);
+    // Back to a valid place: applied again, the last valid position wins.
+    await g.moveTo(before + const Offset(18, 9));
+    await tester.pump();
+    await g.up();
+    expect(log, hasLength(1));
+    expect(log.single[0], closeTo(60 + 18 / _scale, 1e-9));
+    expect(log.single[1], closeTo(40 + 9 / _scale, 1e-9));
+    expect(log.single.sublist(2), _start.sublist(2));
+  });
   testWidgets('every handle has a label and a 48 dp touch area', (tester) async {
     await pump(tester);
     final handle0 = tester.ensureSemantics();

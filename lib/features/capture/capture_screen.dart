@@ -19,9 +19,12 @@ enum _State { opening, ready, shooting, denied, failed }
 /// big labelled shutter button. Not in the handoff; built from its patterns
 /// (dark camera colours, 58 dp green button).
 ///
-/// While it is open the auto-lock does not count the time (John, 2026-11-23):
-/// the screen holds [SessionController.duringExternalActivity] from opening
-/// until a photo was taken or the screen was left.
+/// While the LIVE viewfinder is open in the foreground the auto-lock does not
+/// count the time (John, 2026-11-23): the screen holds
+/// [SessionController.duringExternalActivity], and gives it back on the error
+/// and permission screens and when the app goes to the background (then the
+/// normal lock rule applies). The one exception is the trip to the phone's
+/// settings after "Open settings".
 class CaptureScreen extends StatefulWidget {
   const CaptureScreen({
     super.key,
@@ -57,32 +60,53 @@ class CaptureScreen extends StatefulWidget {
 class _CaptureScreenState extends State<CaptureScreen>
     with WidgetsBindingObserver {
   late final CameraPort _camera;
-  final Completer<void> _viewfinderOpen = Completer<void>();
   _State _state = _State.opening;
 
+  // The no-lock hold (see the class comment) is taken and given back as the
+  // screen changes; it is never held on the error or permission screens.
+  Completer<void>? _hold;
+
+  /// The person tapped "Open settings": that trip leaves the app on purpose,
+  /// so the hold stays until the app is back.
+  bool _settingsTrip = false;
+  bool _leftForSettings = false;
+
+  bool get _live =>
+      _state == _State.opening ||
+      _state == _State.ready ||
+      _state == _State.shooting;
+
+  void _acquireHold() {
+    if (_hold != null) return;
+    final c = Completer<void>();
+    _hold = c;
+    unawaited(widget.session.duringExternalActivity(() => c.future));
+  }
+
+  void _releaseHold() {
+    final c = _hold;
+    _hold = null;
+    if (c != null && !c.isCompleted) c.complete();
+  }
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _camera = widget.cameraFactory(widget.session.cacheDir);
-    // The lock does not count this time as idle (see the class comment).
-    unawaited(
-      widget.session.duringExternalActivity(() => _viewfinderOpen.future),
-    );
     unawaited(_open());
   }
 
-  void _endExternalActivity() {
-    if (!_viewfinderOpen.isCompleted) _viewfinderOpen.complete();
-  }
-
   Future<void> _open() async {
+    // The live viewfinder (opening included) is the only time the lock does
+    // not count as idle.
+    _acquireHold();
     if (mounted) setState(() => _state = _State.opening);
     try {
       await _camera.open();
       if (mounted) setState(() => _state = _State.ready);
     } on CameraProblem catch (e) {
       debugPrint('The camera did not open (${e.kind.name}, ${e.detail})');
+      _releaseHold();
       if (!mounted) return;
       setState(
         () => _state = e.kind == CameraProblemKind.permissionDenied
@@ -91,15 +115,44 @@ class _CaptureScreenState extends State<CaptureScreen>
       );
     } catch (e) {
       debugPrint('The camera did not open (${e.runtimeType})');
+      _releaseHold();
       if (mounted) setState(() => _state = _State.failed);
     }
   }
 
-  /// Back from the settings page: try again if the camera was refused.
+  void _openSettings() {
+    _settingsTrip = true;
+    _leftForSettings = false;
+    _acquireHold(); // the trip leaves the app on purpose
+    unawaited((widget.openSettings ?? openAppSettings)());
+  }
+
+  // Never retry on a bare resume: the permission dialog itself pauses and
+  // resumes the app, and a permanent "Don't allow" would loop forever. Retry
+  // only when the person came back from the settings page they opened.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _state == _State.denied) {
-      unawaited(_open());
+    switch (state) {
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+        if (_settingsTrip) {
+          _leftForSettings = true;
+        } else if (_live) {
+          // In the background the normal lock rule applies.
+          _releaseHold();
+        }
+      case AppLifecycleState.resumed:
+        if (_settingsTrip && _leftForSettings) {
+          _settingsTrip = false;
+          _leftForSettings = false;
+          _releaseHold();
+          unawaited(_open());
+        } else if (_live) {
+          _acquireHold();
+        }
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.detached:
+        break;
     }
   }
 
@@ -108,11 +161,12 @@ class _CaptureScreenState extends State<CaptureScreen>
     setState(() => _state = _State.shooting);
     try {
       final bytes = await _camera.takePicture();
-      _endExternalActivity();
+      _releaseHold();
       if (!mounted) return;
       widget.onPhoto(bytes);
     } catch (e) {
       debugPrint('Taking the photo failed (${e.runtimeType})');
+      _releaseHold();
       if (mounted) setState(() => _state = _State.failed);
     }
   }
@@ -120,7 +174,7 @@ class _CaptureScreenState extends State<CaptureScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _endExternalActivity();
+    _releaseHold();
     unawaited(_camera.dispose());
     super.dispose();
   }
@@ -237,9 +291,8 @@ class _CaptureScreenState extends State<CaptureScreen>
               SecondaryButton(
                 label: l10n.openSettings,
                 icon: Icons.settings_outlined,
-                onPressed: () => unawaited(
-                  (widget.openSettings ?? openAppSettings)(),
-                ),
+                onPressed: _openSettings,
+
               ),
             ],
           ),

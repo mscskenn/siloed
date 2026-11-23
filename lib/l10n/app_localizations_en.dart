@@ -382,4 +382,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get couldNotProcessPage =>
       'The clean copy of this page could not be made. Your original photo is safe.';
+
+  @override
+  String get documentGone => 'This document is no longer there.';
 }

@@ -385,4 +385,7 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get couldNotProcessPage =>
       'Hindi nagawa ang nilinis na kopya ng pahinang ito. Ligtas ang orihinal na litrato mo.';
+
+  @override
+  String get documentGone => 'Wala na ang dokumentong ito.';
 }

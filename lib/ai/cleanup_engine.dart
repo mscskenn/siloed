@@ -168,7 +168,7 @@ _Result _run(_Job job) {
           _ErrorKind.argument, 'The four corners do not form a valid quad');
     }
     _applyGlobalAdjust(warped, job.low, job.high, enabled: job.adjustEnabled);
-    oriented = _applyOrientation(warped, readExifOrientation(job.bytes));
+    oriented = applyExifOrientation(warped, readExifOrientation(job.bytes));
 
     final params = cv.VecI32.fromList([
       cv.IMWRITE_JPEG_QUALITY,
@@ -326,29 +326,3 @@ void _applyGlobalAdjust(cv.Mat m, double lowP, double highP,
   }
 }
 
-/// Bakes the EXIF orientation (1..8) into the warped pixels.
-cv.Mat _applyOrientation(cv.Mat m, int orientation) {
-  switch (orientation) {
-    case 2:
-      return cv.flip(m, 1);
-    case 3:
-      return cv.rotate(m, cv.ROTATE_180);
-    case 4:
-      return cv.flip(m, 0);
-    case 5:
-      return cv.transpose(m);
-    case 6:
-      return cv.rotate(m, cv.ROTATE_90_CLOCKWISE);
-    case 7:
-      final t = cv.transpose(m);
-      try {
-        return cv.rotate(t, cv.ROTATE_180);
-      } finally {
-        t.dispose();
-      }
-    case 8:
-      return cv.rotate(m, cv.ROTATE_90_COUNTERCLOCKWISE);
-    default:
-      return m;
-  }
-}

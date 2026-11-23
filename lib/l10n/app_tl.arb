@@ -103,5 +103,6 @@
   "throwAway": "Itapon",
   "saveCorners": "I-save ang mga sulok",
   "notSavedLocked": "Nag-lock ang app kaya walang na-save. Pakibuksan at subukan ulit.",
-  "couldNotProcessPage": "Hindi nagawa ang nilinis na kopya ng pahinang ito. Ligtas ang orihinal na litrato mo."
+  "couldNotProcessPage": "Hindi nagawa ang nilinis na kopya ng pahinang ito. Ligtas ang orihinal na litrato mo.",
+  "documentGone": "Wala na ang dokumentong ito."
 }

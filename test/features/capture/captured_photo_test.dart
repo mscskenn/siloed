@@ -2,7 +2,7 @@
 import 'dart:typed_data';
 import 'dart:ui' show Size;
 
-import 'package:dockeeper/ai/cleanup_engine.dart' show UnsupportedImageException;
+import 'package:dockeeper/ai/cleanup_engine.dart' show CleanupEngine, Corners, GlobalAdjust, UnsupportedImageException;
 import 'package:dockeeper/ai/processing_queue.dart' show isConvexQuadInOrder;
 import 'package:dockeeper/features/capture/captured_photo.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,5 +92,28 @@ void main() {
       CapturedPhoto.open(truncated),
       throwsA(isA<UnsupportedImageException>()),
     );
+  });
+
+  test('the preview is turned upright by the same step as the cleanup engine', () async {
+    for (final o in [3, 6, 8]) {
+      final bytes = withOrientation(halvesJpeg(80, 60), o);
+      final p = await CapturedPhoto.open(bytes);
+      final (pw, ph, _, _) = probe(p.preview);
+      expect(Size(pw.toDouble(), ph.toDouble()), p.displaySize, reason: 'size, orientation $o');
+      final cleaned = await CleanupEngine().clean(
+        bytes,
+        Corners.fullFrame(80, 60),
+        adjust: GlobalAdjust.off,
+      );
+      final a = cv.imdecode(p.preview, cv.IMREAD_COLOR | cv.IMREAD_IGNORE_ORIENTATION);
+      final b = cv.imdecode(cleaned, cv.IMREAD_COLOR | cv.IMREAD_IGNORE_ORIENTATION);
+      expect((a.cols, a.rows), (b.cols, b.rows));
+      final diff = cv.absDiff(a, b);
+      final mean = cv.mean(diff).val1 + cv.mean(diff).val2 + cv.mean(diff).val3;
+      a.dispose();
+      b.dispose();
+      diff.dispose();
+      expect(mean / 3, lessThan(6), reason: 'pixels match the cleanup rotation, orientation $o');
+    }
   });
 }

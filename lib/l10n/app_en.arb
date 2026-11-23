@@ -406,5 +406,7 @@
   "notSavedLocked": "The app locked, so nothing was saved. Please unlock and try again.",
   "@notSavedLocked": { "description": "Shown when the app locked while saving or changing a page." },
   "couldNotProcessPage": "The clean copy of this page could not be made. Your original photo is safe.",
-  "@couldNotProcessPage": { "description": "Shown when redoing a page after a corner change failed." }
+  "@couldNotProcessPage": { "description": "Shown when redoing a page after a corner change failed." },
+  "documentGone": "This document is no longer there.",
+  "@documentGone": { "description": "Shown when a document or page was removed while the person was working on it." }
 }

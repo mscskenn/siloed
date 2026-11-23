@@ -51,7 +51,7 @@ class CapturedPhoto {
       throw const UnsupportedImageException('Not a JPEG or PNG image');
     }
     final orientation = exif.readExifOrientation(bytes);
-    final preview = await Isolate.run(() => _makePreview(bytes));
+    final preview = await Isolate.run(() => _makePreview(bytes, orientation));
     if (preview == null) {
       throw const UnsupportedImageException('The photo could not be decoded');
     }
@@ -108,22 +108,25 @@ class CapturedPhoto {
 
 /// Decodes (OpenCV applies the EXIF orientation), shrinks and re-encodes.
 /// Runs in a short-lived isolate. Null when the bytes cannot be decoded.
-Uint8List? _makePreview(Uint8List bytes) {
-  final src = cv.imdecode(bytes, cv.IMREAD_COLOR);
+Uint8List? _makePreview(Uint8List bytes, int orientation) {
+  // Stored frame first, then the SAME orientation step the cleanup engine uses.
+  final src = cv.imdecode(bytes, cv.IMREAD_COLOR | cv.IMREAD_IGNORE_ORIENTATION);
   if (src.isEmpty) {
     src.dispose();
     return null;
   }
+  cv.Mat? upright;
   cv.Mat? small;
   final params = cv.VecI32.fromList([cv.IMWRITE_JPEG_QUALITY, 85]);
   try {
-    var m = src;
-    final long = math.max(src.cols, src.rows);
+    upright = exif.applyExifOrientation(src, orientation);
+    var m = upright;
+    final long = math.max(upright.cols, upright.rows);
     if (long > photoPreviewLongEdge) {
       final s = photoPreviewLongEdge / long;
       small = cv.resize(
-        src,
-        (math.max(1, (src.cols * s).round()), math.max(1, (src.rows * s).round())),
+        upright,
+        (math.max(1, (upright.cols * s).round()), math.max(1, (upright.rows * s).round())),
         interpolation: cv.INTER_AREA,
       );
       m = small;
@@ -133,6 +136,7 @@ Uint8List? _makePreview(Uint8List bytes) {
   } finally {
     params.dispose();
     small?.dispose();
+    if (upright != null && !identical(upright, src)) upright.dispose();
     src.dispose();
   }
 }

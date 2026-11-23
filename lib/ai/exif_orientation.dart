@@ -8,6 +8,8 @@
 //   6 rotate 90 clockwise, 7 transverse, 8 rotate 90 counter-clockwise.
 import 'dart:typed_data';
 
+import 'package:opencv_dart/opencv_dart.dart' as cv;
+
 /// Size of the frame the photo is SHOWN in: width and height swap for
 /// orientations 5 to 8.
 (double, double) displaySize(double w, double h, int o) =>
@@ -221,4 +223,34 @@ int? _tiffOrientation(Uint8List b, int t, int end) {
     }
   }
   return null;
+}
+
+/// Bakes the EXIF orientation (1..8) into the pixels of [m]. Returns [m] itself
+/// for 1 (the caller disposes only a result that is not [m]). The one place
+/// that turns a stored-frame image upright: the cleanup engine and the
+/// corner-editor preview both use it.
+cv.Mat applyExifOrientation(cv.Mat m, int orientation) {
+  switch (orientation) {
+    case 2:
+      return cv.flip(m, 1);
+    case 3:
+      return cv.rotate(m, cv.ROTATE_180);
+    case 4:
+      return cv.flip(m, 0);
+    case 5:
+      return cv.transpose(m);
+    case 6:
+      return cv.rotate(m, cv.ROTATE_90_CLOCKWISE);
+    case 7:
+      final t = cv.transpose(m);
+      try {
+        return cv.rotate(t, cv.ROTATE_180);
+      } finally {
+        t.dispose();
+      }
+    case 8:
+      return cv.rotate(m, cv.ROTATE_90_COUNTERCLOCKWISE);
+    default:
+      return m;
+  }
 }

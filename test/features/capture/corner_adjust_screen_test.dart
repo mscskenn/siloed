@@ -180,6 +180,7 @@ void main() {
     late String docId;
     final shown = <CheckCornersResult>[];
     _FakeHeic? heicValue;
+    var pageIdx = 0;
 
     Future<void> setUpDoc(WidgetTester tester, {String mime = 'image/jpeg', Uint8List? bytes, List<double>? corners, bool check = false}) async {
       h = Harness(queueFactory: (v, d) => queue = _RedoQueue(v, d)..docs_ = d);
@@ -210,7 +211,7 @@ void main() {
                     context,
                     session: h.session,
                     documentId: docId,
-                    pageIndex: 0,
+                    pageIndex: pageIdx,
                     heic: heicValue,
                   ),
                 ),
@@ -234,7 +235,10 @@ void main() {
     }
 
 
-    setUp(() => heicValue = null);
+    setUp(() {
+      heicValue = null;
+      pageIdx = 0;
+    });
     tearDown(() => h.dispose());
 
     testWidgets('saved corners go to reprocessPage in stored pixels, and it is awaited', (tester) async {
@@ -291,6 +295,29 @@ void main() {
       expect(heicValue!.calls, 1);
       expect(shown, [CheckCornersResult.saved]);
       expect(queue.calls.single.$3!.xy, [0, 0, 120, 0, 120, 160, 0, 160]);
+    });
+
+    testWidgets('a lock right after the page is requested: no screen, the locked message (F4)', (tester) async {
+      await setUpDoc(tester);
+      await tester.tap(find.text('check'));
+      h.session.lock(); // before the first await of the helper finishes
+      await tester.pump();
+      await waitFor(tester, () => shown.isNotEmpty);
+      expect(shown, [CheckCornersResult.failed]);
+      expect(find.text(l10n('en').notSavedLocked), findsOneWidget);
+      expect(find.text('Save corners'), findsNothing);
+      expect(queue.calls, isEmpty);
+    });
+
+    testWidgets('a page index that is not there says the document is gone, no RangeError', (tester) async {
+      pageIdx = 5;
+      await setUpDoc(tester);
+      await tester.tap(find.text('check'));
+      await tester.pump();
+      await waitFor(tester, () => shown.isNotEmpty);
+      expect(shown, [CheckCornersResult.failed]);
+      expect(find.text(l10n('en').documentGone), findsOneWidget);
+      expect(find.text(l10n('en').notSavedLocked), findsNothing);
     });
   });
 }

@@ -721,6 +721,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The clean copy of this page could not be made. Your original photo is safe.'**
   String get couldNotProcessPage;
+
+  /// Shown when a document or page was removed while the person was working on it.
+  ///
+  /// In en, this message translates to:
+  /// **'This document is no longer there.'**
+  String get documentGone;
 }
 
 class _AppLocalizationsDelegate

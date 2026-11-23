@@ -50,22 +50,45 @@ Future<CheckCornersResult> checkPageCorners(
       messenger?.showSnackBar(SnackBar(content: Text(message)));
 
   final services = session.services;
-  final vault = session.vault;
-  if (services == null || vault == null) {
+  if (services == null) {
     say(l10n.notSavedLocked);
     return CheckCornersResult.failed;
   }
+  // After every await the session must still be the same unlocked one; after
+  // a lock nothing is read from the vault (the key is gone or going).
+  bool alive() => session.isUnlocked && identical(session.services, services);
 
   final Uint8List working;
   final Corners start;
   final bool low;
   try {
     final doc = await services.docs.get(documentId);
+    if (!alive()) {
+      say(l10n.notSavedLocked);
+      return CheckCornersResult.failed;
+    }
+    if (pageIndex < 0 || pageIndex >= doc.pages.length) {
+      say(l10n.documentGone);
+      return CheckCornersResult.failed;
+    }
     final page = doc.pages[pageIndex];
+    final vault = session.vault;
+    if (vault == null) {
+      say(l10n.notSavedLocked);
+      return CheckCornersResult.failed;
+    }
     final original = await vault.blobs.get(page.originalBlobId);
+    if (!alive()) {
+      say(l10n.notSavedLocked);
+      return CheckCornersResult.failed;
+    }
     final mime = page.originalMime.toLowerCase();
     if (mime == 'image/heic' || mime == 'image/heif') {
       working = await (heic ?? AndroidHeicDecoder()).toJpeg(original);
+      if (!alive()) {
+        say(l10n.notSavedLocked);
+        return CheckCornersResult.failed;
+      }
     } else if (mime == 'image/jpeg' || mime == 'image/png') {
       working = original;
     } else {
@@ -83,9 +106,9 @@ Future<CheckCornersResult> checkPageCorners(
     say(l10n.photoUnreadable);
     return CheckCornersResult.failed;
   } on StateError catch (e) {
-    // The vault locked meanwhile, or the document is gone.
+    // Locked meanwhile, or the document is not there any more.
     debugPrint('Opening the page for its corners failed (${e.runtimeType})');
-    say(l10n.notSavedLocked);
+    say(alive() ? l10n.documentGone : l10n.notSavedLocked);
     return CheckCornersResult.failed;
   }
 
@@ -100,9 +123,17 @@ Future<CheckCornersResult> checkPageCorners(
     ),
   );
   if (chosen == null) return CheckCornersResult.cancelled;
+  if (!alive()) {
+    say(l10n.notSavedLocked);
+    return CheckCornersResult.failed;
+  }
 
   try {
     await services.queue.reprocessPage(documentId, pageIndex, corners: chosen);
+    if (!alive()) {
+      say(l10n.notSavedLocked);
+      return CheckCornersResult.failed;
+    }
     final after = (await services.docs.get(documentId)).pages[pageIndex];
     if (after.processingError != null) {
       say(l10n.couldNotProcessPage);
@@ -111,6 +142,9 @@ Future<CheckCornersResult> checkPageCorners(
     return CheckCornersResult.saved;
   } on QueueClosedException {
     say(l10n.notSavedLocked);
+    return CheckCornersResult.failed;
+  } on StateError {
+    say(alive() ? l10n.documentGone : l10n.notSavedLocked);
     return CheckCornersResult.failed;
   } catch (e) {
     debugPrint('Redoing the page failed (${e.runtimeType})');

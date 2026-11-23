@@ -65,7 +65,8 @@ class _CornerAdjustScreenState extends State<CornerAdjustScreen> {
         _corners = start;
         if (!isConvexQuadInOrder(widget.initial.xy)) _low = true;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('The page image could not be opened (${e.runtimeType})');
       if (mounted) setState(() => _failed = true);
     }
   }
