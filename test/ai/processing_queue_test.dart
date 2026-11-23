@@ -397,6 +397,60 @@ void main() {
       expect(statuses.last.currentDocumentId, isNull);
     });
 
+    test('a page added while the document runs is processed by a follow-up enqueue', () async {
+      await addDoc('d1');
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      cleanup.gate = (n) async {
+        if (n == 1) {
+          entered.complete();
+          await release.future;
+        }
+      };
+      queue.enqueue('d1');
+      await entered.future;
+      final extra = await vault.blobs.put(pageJpeg());
+      await repo.update('d1', (d) => d.pages.add(DocPage(originalBlobId: extra, originalMime: 'image/jpeg')));
+      queue.enqueue('d1'); // the first job is running: one follow-up job is queued
+      queue.enqueue('d1'); // a full job is now pending: ignored
+      release.complete();
+      await queue.idle();
+      final d = await repo.get('d1');
+      expect(d.pages, hasLength(2));
+      expect(d.pages.every((p) => p.cleanedBlobId != null && p.thumbBlobId != null), isTrue);
+      expect(cleanup.calls, hasLength(2), reason: 'the follow-up skips the page that already has a thumbnail');
+      await expectNoOrphans();
+    });
+
+    test('a pending reprocess job does not swallow a full-document enqueue', () async {
+      await addDoc('d1');
+      await addDoc('d2');
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      cleanup.gate = (n) async {
+        if (n == 1) {
+          entered.complete();
+          await release.future;
+        }
+      };
+      final seen = <QueueStatus>[];
+      final sub = queue.status.listen(seen.add);
+      queue.enqueue('d2');
+      await entered.future;
+      final redo = queue.reprocessPage('d1', 0);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      queue.enqueue('d1');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      release.complete();
+      await redo;
+      await queue.idle();
+      await Future<void>.delayed(Duration.zero);
+      await sub.cancel();
+      expect(seen.any((s) => s.pending == 2), isTrue, reason: 'reprocess job and full job both queued');
+      expect(seen.last.pending, 0);
+      expect((await repo.get('d1')).pages.single.thumbBlobId, isNotNull);
+    });
+
     test('enqueueing a document that is already pending or running is ignored', () async {
       await addDoc('d1');
       await addDoc('d2');
@@ -670,11 +724,41 @@ void main() {
       expect(cleanup.calls, isEmpty);
     });
 
-    test('after close it does nothing and completes', () async {
+    test('after close it throws QueueClosedException and never reads the repository', () async {
       await addDoc('d1');
+      final gone = _GoneRepo(vault);
+      queue = ProcessingQueue(
+          vault: vault, docs: gone, edges: edges, cleanup: cleanup, ocr: ocr, heic: heic);
       await queue.close();
-      await queue.reprocessPage('d1', 0);
+      await expectLater(queue.reprocessPage('d1', 0), throwsA(isA<QueueClosedException>()));
+      await expectLater(
+          queue.reprocessPage('d1', 0, corners: Corners([100, 50, 500, 50, 500, 350, 100, 350])),
+          throwsA(isA<QueueClosedException>()));
+      expect(gone.reads, 0);
       expect(cleanup.calls, isEmpty);
+    });
+
+    test('a reprocess job dropped by close() completes with QueueClosedException', () async {
+      await addDoc('d1');
+      await addDoc('d2');
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      cleanup.gate = (n) async {
+        if (n == 1) {
+          entered.complete();
+          await release.future;
+        }
+      };
+      queue.enqueue('d2');
+      await entered.future;
+      final redo = queue.reprocessPage('d1', 0);
+      final outcome = redo.then<Object?>((_) => 'completed', onError: (Object e) => e);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final closing = queue.close();
+      release.complete();
+      await closing;
+      expect(await outcome, isA<QueueClosedException>());
+      expect((await repo.get('d1')).pages.single.thumbBlobId, isNull);
     });
   });
 
@@ -797,4 +881,15 @@ class _FailingHeic implements HeicDecoder {
   @override
   Future<Uint8List> toJpeg(Uint8List heic) async =>
       throw const UnsupportedImageException('no HEIC here');
+}
+
+/// A repository that counts reads and fails them, like a vault that is gone.
+class _GoneRepo extends DocumentRepository {
+  _GoneRepo(super.vault);
+  int reads = 0;
+  @override
+  Future<KeeperDocument> get(String id) async {
+    reads++;
+    throw StateError('vault is gone');
+  }
 }

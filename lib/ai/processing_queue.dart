@@ -26,6 +26,14 @@ import 'heic_decoder.dart';
 import 'ocr_service.dart';
 import 'thumbnailer.dart';
 
+/// Thrown by [ProcessingQueue.reprocessPage] when the queue is closed, or when
+/// [ProcessingQueue.close] dropped the job before it ran: the work did not happen.
+class QueueClosedException implements Exception {
+  const QueueClosedException();
+  @override
+  String toString() => 'QueueClosedException: the processing queue is closed';
+}
+
 class QueueStatus {
   const QueueStatus(this.pending, this.currentDocumentId);
 
@@ -128,11 +136,13 @@ class ProcessingQueue {
   /// Emits on every change of [QueueStatus].
   Stream<QueueStatus> get status => _status.stream;
 
-  /// Adds a "process this document" job. Ignored when the document already has
-  /// a job pending or running, or after [close].
+  /// Adds a "process this document" job. Ignored after [close], and when a
+  /// full-document job for it is already pending. While its job is running (or
+  /// only a single-page redo is queued) one new job is queued: it picks up pages
+  /// added in the meantime and skips pages that already have a thumbnail.
   void enqueue(String documentId) {
     if (_closed) return;
-    if (_running?.documentId == documentId || _jobs.any((j) => j.documentId == documentId)) return;
+    if (_jobs.any((j) => j.documentId == documentId && j.pageOriginalBlobId == null)) return;
     _add(_Job(documentId));
   }
 
@@ -148,9 +158,11 @@ class ProcessingQueue {
   /// job is done. With [corners] (working-image pixels, TL,TR,BR,BL, convex) no
   /// detection runs. Throws [ArgumentError] before anything is queued for bad
   /// corners, an out-of-range index or a page that is not an image. A failure
-  /// while processing is recorded on the page (it does not throw). After
-  /// [close] it does nothing.
+  /// while processing is NOT thrown: it completes normally and is recorded in
+  /// [DocPage.processingError], so the caller must re-read the page. After
+  /// [close], and when [close] drops the job, it throws [QueueClosedException].
   Future<void> reprocessPage(String documentId, int pageIndex, {Corners? corners}) async {
+    if (_closed) throw const QueueClosedException();
     if (corners != null && !isConvexQuadInOrder(corners.xy)) {
       throw ArgumentError.value(corners.xy, 'corners', 'must be a convex quad in order TL, TR, BR, BL');
     }
@@ -163,21 +175,27 @@ class ProcessingQueue {
     if (kind != _Kind.image && kind != _Kind.heic) {
       throw ArgumentError.value(page.originalMime, 'pageIndex', 'only image pages can be redone');
     }
-    if (_closed) return;
+    if (_closed) throw const QueueClosedException();
     final job = _Job(documentId, pageOriginalBlobId: page.originalBlobId, corners: corners);
     _add(job);
     await job.done.future;
   }
 
-  /// Stops taking jobs, drops the pending ones (their futures complete without
-  /// doing anything), and waits for the running one to finish. Call before the
+  /// Stops taking jobs, drops the pending ones (a dropped reprocessPage fails with QueueClosedException; a
+  /// dropped document job just completes), and waits for the running one. Call before the
   /// vault key is dropped. A second call is fine.
   Future<void> close() async {
     _closed = true;
     final dropped = _jobs.toList();
     _jobs.clear();
     for (final j in dropped) {
-      if (!j.done.isCompleted) j.done.complete();
+      if (j.done.isCompleted) continue;
+      // Only a caller of reprocessPage listens; a document job has no listener.
+      if (j.pageOriginalBlobId != null) {
+        j.done.completeError(const QueueClosedException());
+      } else {
+        j.done.complete();
+      }
     }
     _emit();
     await _loop;
@@ -405,3 +423,4 @@ class ProcessingQueue {
     return text.length > 300 ? text.substring(0, 300) : text;
   }
 }
+
