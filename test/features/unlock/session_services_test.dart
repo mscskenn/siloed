@@ -3,9 +3,11 @@
 // fakes (see import_fakes.dart).
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dockeeper/core/security/app_lock_controller.dart';
 import 'package:dockeeper/domain/models.dart';
+import 'package:dockeeper/features/import/import_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../ui_helpers.dart';
@@ -115,6 +117,39 @@ void main() {
     gate.complete();
     await pumpEventQueue();
     expect(events, ['close start', 'close end']);
+    expect(h.session.holdsKeyForTest, isFalse);
+  });
+
+  test('lock: the importer is closed before the queue and before the key is '
+      'released; a late import writes nothing', () async {
+    await h.seed();
+    final gate = Completer<void>();
+    gateForNext = gate.future;
+    await h.session.unlock(testPassword);
+    final services = h.session.services!;
+    final blobs = Directory('${h.root.path}${Platform.pathSeparator}blobs');
+    int blobCount() =>
+        blobs.existsSync() ? blobs.listSync(recursive: true).whereType<File>().length : 0;
+    final before = blobCount();
+
+    h.session.lock();
+    await pumpEventQueue();
+    expect(h.session.holdsKeyForTest, isTrue, reason: 'queue still closing');
+
+    await expectLater(
+      services.importer.importFiles([
+        PickedFile(
+          name: 'a.jpg',
+          bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF, 1, 2, 3]),
+        ),
+      ]),
+      throwsA(isA<ImportClosedException>()),
+    );
+    expect(blobCount(), before);
+    expect(await services.docs.loadAll(), isEmpty);
+
+    gate.complete();
+    await pumpEventQueue();
     expect(h.session.holdsKeyForTest, isFalse);
   });
 

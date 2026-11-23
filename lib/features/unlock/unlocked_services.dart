@@ -46,6 +46,17 @@ class UnlockedServices {
   final ProcessingQueue queue;
   final ImportService importer;
 
+  /// Ends the services before the key is released: the importer first (no new
+  /// document or blob; waits for the one in flight, which may still enqueue),
+  /// then the queue. The importer's end is awaited even if it fails.
+  Future<void> close() async {
+    try {
+      await importer.close();
+    } finally {
+      await queue.close();
+    }
+  }
+
   /// Queues every document that is not in the trash and has an image or PDF
   /// page with no thumbnail and no recorded error (work a lock or a crash cut
   /// short).

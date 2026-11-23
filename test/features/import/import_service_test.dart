@@ -277,6 +277,83 @@ void main() {
     });
   });
 
+
+  group('a lock while an import runs (fix round 1, F1)', () {
+    late GatedVault gated;
+    late ImportService svc;
+
+    setUp(() {
+      gated = GatedVault(vault, blobsDir, key);
+      svc = ImportService(gated, docs, queue, nowMs: () => now);
+    });
+
+    test('close waits for the document in flight, document 2 is never '
+        'written', () async {
+      final result = svc
+          .importFiles([pick('a.jpg', _jpeg(1)), pick('b.jpg', _jpeg(2))])
+          .then<Object?>((v) => v, onError: (Object e) => e);
+      await gated.firstPutEntered.future;
+
+      var closed = false;
+      final closing = svc.close().then((_) => closed = true);
+      await pumpEventQueue();
+      expect(closed, isFalse, reason: 'the key must be held until it ends');
+
+      gated.gate.complete();
+      await closing;
+      final r = await result;
+
+      expect(r, isA<PartialImport>());
+      final p = r as PartialImport;
+      expect(p.savedIds, hasLength(1));
+      expect(p.cause, isA<ImportClosedException>());
+      expect(gated.puts, 1, reason: 'no blob is put after the lock');
+      expect((await docs.loadAll()).map((d) => d.id), p.savedIds);
+      expect(await vault.blobs.listIds(), hasLength(1));
+      expect(queue.enqueued, p.savedIds);
+    });
+
+    test('a one-document import is rolled back, never half made', () async {
+      final result = svc
+          .importFiles(
+            [
+              pick('a.jpg', _jpeg(1)),
+              pick('b.jpg', _jpeg(2)),
+              pick('c.jpg', _jpeg(3)),
+            ],
+            asOneDocument: true,
+          )
+          .then<Object?>((v) => v, onError: (Object e) => e);
+      await gated.firstPutEntered.future;
+      final closing = svc.close();
+      gated.gate.complete();
+      await closing;
+
+      expect(await result, isA<ImportClosedException>());
+      expect(gated.puts, 1);
+      expect(await docs.loadAll(), isEmpty);
+      expect(await vault.blobs.listIds(), isEmpty, reason: 'no orphan blob');
+      expect(queue.enqueued, isEmpty);
+    });
+
+    test('after close nothing starts: no blob, no record', () async {
+      gated.gate.complete();
+      await svc.close();
+      await expectLater(
+        svc.importFiles([pick('a.jpg', _jpeg(1))]),
+        throwsA(isA<ImportClosedException>()),
+      );
+      expect(gated.puts, 0);
+      expect(await docs.loadAll(), isEmpty);
+      expect(await vault.blobs.listIds(), isEmpty);
+    });
+
+    test('close with nothing running returns at once', () async {
+      await svc.close();
+      await svc.close();
+    });
+  });
+
   group('size limit', () {
     test('101 MB is refused with FileTooLarge before anything is written',
         () async {

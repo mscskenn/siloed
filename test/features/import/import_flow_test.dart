@@ -84,6 +84,33 @@ void main() {
     expect(externalDepth, 0);
   });
 
+  test('a lock between file 1 and file 2: outcome carries the error, '
+      'document 2 is never written, every cache copy is deleted', () async {
+    final gated = GatedVault(vault, Directory('${tmp.path}${Platform.pathSeparator}vault${Platform.pathSeparator}blobs'), key);
+    final importer = ImportService(gated, docs, queue, nowMs: () => 1000);
+    final flow = ImportFlow(
+      importer: importer,
+      picker: picker,
+      cacheDir: cache,
+      runExternal: external,
+    );
+    picker.next = [('a.jpg', _jpeg(1)), ('b.jpg', _jpeg(2)), ('c.jpg', _jpeg(3))];
+    final pick = (await flow.pick())!;
+    final running = flow.run(pick.items);
+    await gated.firstPutEntered.future;
+    final closing = importer.close();
+    gated.gate.complete();
+    await closing;
+    final outcome = await running;
+
+    expect(outcome.saved, 1);
+    expect(outcome.total, 3);
+    expect(outcome.error, isA<ImportClosedException>());
+    expect(gated.puts, 1);
+    expect(await docs.loadAll(), hasLength(1));
+    expect(countPickerCacheFiles(cache), 0);
+  });
+
   test('a cancelled pick gives null and leaves nothing', () async {
     picker.next = null;
     expect(await flowFor(vault).pick(), isNull);

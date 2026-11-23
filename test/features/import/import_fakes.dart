@@ -1,6 +1,7 @@
 // Shared fakes for the import and session-wiring tests: a processing queue
 // that records instead of processing, and a vault whose blob store can be
 // told to fail.
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -144,3 +145,52 @@ class FakePicker implements FilePickerPort {
   Future<void> clearTemporaryFiles() async => cleared++;
 }
 
+
+/// A blob store whose FIRST [put] pauses at the gate (after signalling that
+/// it started), so a test can lock while a document is in flight.
+class GatedBlobStore extends BlobStore {
+  GatedBlobStore(super.dir, super.key, this.firstPutEntered, this.gate);
+
+  final Completer<void> firstPutEntered;
+  final Completer<void> gate;
+  int puts = 0;
+
+  @override
+  Future<String> put(Uint8List plaintext) async {
+    puts++;
+    if (puts == 1) {
+      firstPutEntered.complete();
+      await gate.future;
+    }
+    return super.put(plaintext);
+  }
+}
+
+/// A vault with the records of [inner] and a [GatedBlobStore].
+class GatedVault implements Vault {
+  GatedVault(this.inner, Directory blobsDir, SecretKey key)
+      : firstPutEntered = Completer<void>(),
+        gate = Completer<void>() {
+    blobs = GatedBlobStore(blobsDir, key, firstPutEntered, gate);
+  }
+
+  final Vault inner;
+  final Completer<void> firstPutEntered;
+  final Completer<void> gate;
+
+  @override
+  late final GatedBlobStore blobs;
+
+  int get puts => blobs.puts;
+
+  @override
+  String get deviceId => inner.deviceId;
+
+  @override
+  RecordStore get records => inner.records;
+
+  @override
+  Future<int> deleteOrphanBlobs(Set<String> referencedIds,
+          {required Duration minAge}) =>
+      inner.deleteOrphanBlobs(referencedIds, minAge: minAge);
+}

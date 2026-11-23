@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import '../../ai/processing_queue.dart';
@@ -37,6 +38,15 @@ class PartialImport implements Exception {
       'PartialImport(saved ${savedIds.length}, cause: ${cause.runtimeType})';
 }
 
+/// The vault was locked while an import ran: nothing more is written. Sibling
+/// of `QueueClosedException` (the processing queue's equivalent).
+class ImportClosedException implements Exception {
+  const ImportClosedException();
+
+  @override
+  String toString() => 'ImportClosedException: the vault was locked';
+}
+
 /// Turns picked files into documents. Originals are stored byte for byte and
 /// never changed; the processing queue makes the cleaned copy afterwards.
 class ImportService {
@@ -51,6 +61,24 @@ class ImportService {
   final DocumentRepository _docs;
   final ProcessingQueue _queue;
   final int Function() _nowMs;
+
+  bool _closed = false;
+  final List<Future<void>> _inFlight = [];
+
+  /// Called when the vault locks. From now on no new document starts and no
+  /// blob is put ([ImportClosedException]); the document being written is
+  /// either finished or rolled back, and this future completes when it has
+  /// ended. The session holds the data key until then.
+  Future<void> close() async {
+    _closed = true;
+    while (_inFlight.isNotEmpty) {
+      await Future.wait(List.of(_inFlight));
+    }
+  }
+
+  void _requireOpen() {
+    if (_closed) throw const ImportClosedException();
+  }
 
   /// Imports [files]: one document per file, or, with [asOneDocument] (images
   /// only), one document whose pages are the files in the picked order.
@@ -103,12 +131,27 @@ class ImportService {
   Future<String> _importDocument(
     List<({PickedFile file, String mime})> items,
   ) async {
+    _requireOpen();
+    final done = Completer<void>();
+    _inFlight.add(done.future);
+    try {
+      return await _writeDocument(items);
+    } finally {
+      _inFlight.remove(done.future);
+      done.complete();
+    }
+  }
+
+  Future<String> _writeDocument(
+    List<({PickedFile file, String mime})> items,
+  ) async {
     final written = <String>[];
     final KeeperDocument doc;
     try {
       final pages = <DocPage>[];
       String? pdfBlobId;
       for (final item in items) {
+        _requireOpen();
         final blobId = await _vault.blobs.put(item.file.bytes);
         written.add(blobId);
         pages.add(DocPage(originalBlobId: blobId, originalMime: item.mime));

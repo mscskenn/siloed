@@ -33,6 +33,11 @@ class SystemFilePicker implements FilePickerPort {
       allowMultiple: true,
       type: FileType.any,
       withData: false,
+      // Originals stay byte for byte (CLAUDE.md rule 1). 0 means the plugin
+      // must not re-compress picked images; older file_picker releases
+      // compressed by default, so this is pinned here and not left to the
+      // default of a future version.
+      compressionQuality: 0,
     );
     if (result == null) return null;
     return [

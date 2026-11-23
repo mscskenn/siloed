@@ -522,7 +522,7 @@ class SessionController extends ChangeNotifier {
     // Work a lock or a crash cut short is queued again.
     await _step('queue unprocessed', services.enqueueUnprocessed);
     if (_disposed || epoch != _epoch) {
-      await services.queue.close();
+      await services.close();
       return;
     }
     _publish(vault, dataKey, how, services);
@@ -670,8 +670,8 @@ class SessionController extends ChangeNotifier {
     _released = false;
   }
 
-  /// Starts a lock: the session counts as locked at once, the queue stops
-  /// taking jobs and is awaited, and only then the session lets go of the
+  /// Starts a lock: the session counts as locked at once, the importer and
+  /// the queue stop taking work and are awaited, and only then the session lets go of the
   /// vault and the key (a running job may still be using them). A session
   /// opened in the meantime is left alone.
   void _release() {
@@ -682,8 +682,8 @@ class SessionController extends ChangeNotifier {
     _services = null;
     final closing = services == null
         ? Future<void>.value()
-        : services.queue.close().catchError((Object e) {
-            debugPrint('Could not close the queue (${e.runtimeType})');
+        : services.close().catchError((Object e) {
+            debugPrint('Could not close the services (${e.runtimeType})');
           });
     unawaited(
       closing.whenComplete(() {
@@ -715,8 +715,8 @@ class SessionController extends ChangeNotifier {
     // The queue must not keep working after the owner is gone. The session's
     // state is left as it is (a disposed controller no longer follows locks).
     unawaited(
-      _services?.queue.close().catchError((Object e) {
-        debugPrint('Could not close the queue (${e.runtimeType})');
+      _services?.close().catchError((Object e) {
+        debugPrint('Could not close the services (${e.runtimeType})');
       }),
     );
     _lock.removeListener(_onLockChanged);
