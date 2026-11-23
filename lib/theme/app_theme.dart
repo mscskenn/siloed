@@ -61,6 +61,11 @@ class AppColors {
   static const Color cameraAccent = Color(0xFF7FD1A4);
   static const Color cameraLink = Color(0xFF9ED9B8);
   static const Color cameraTable = Color(0xFF8C7A63);
+
+  /// Card thumbnail tile (the paper look behind a picture, and the tile for a
+  /// document that has no picture yet) and its 1 dp border.
+  static const Color thumbPaper = Color(0xFFFFFDF8);
+  static const Color thumbBorder = Color(0xFFEDE4D4);
 }
 
 /// Text styles of the approved UI design (docs/UI-HANDOFF.md, section 3).

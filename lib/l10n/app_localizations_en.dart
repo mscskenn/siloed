@@ -385,4 +385,112 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get documentGone => 'This document is no longer there.';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get searchHint => 'Search words on any document';
+
+  @override
+  String get filters => 'Filters';
+
+  @override
+  String filtersCount(int count) {
+    return 'Filters · $count';
+  }
+
+  @override
+  String removeFilter(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String docCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count documents',
+      one: '1 document',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get byDateOnDoc => 'by date on document';
+
+  @override
+  String get byDateAdded => 'by date added';
+
+  @override
+  String readingDocs(int count) {
+    return 'Reading documents… ($count left)';
+  }
+
+  @override
+  String get needsChecking => 'Needs checking';
+
+  @override
+  String get emptyTitle => 'No documents yet';
+
+  @override
+  String get emptyBody =>
+      'Take a photo of a receipt or choose one from your phone.';
+
+  @override
+  String get nothingMatches => 'Nothing matches';
+
+  @override
+  String get clearFilters => 'Clear filters';
+
+  @override
+  String get clearAll => 'Clear all';
+
+  @override
+  String get year => 'Year';
+
+  @override
+  String monthIn(int year) {
+    return 'Month in $year';
+  }
+
+  @override
+  String get allMonths => 'All months';
+
+  @override
+  String get whereFrom => 'Where it came from';
+
+  @override
+  String showAllPlaces(int count) {
+    return 'Show all $count places';
+  }
+
+  @override
+  String showNDocs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show $count documents',
+      one: 'Show 1 document',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noDocsMatch => 'No documents match';
+
+  @override
+  String get unnamedSource => 'No name yet';
+
+  @override
+  String get placeholderPdf => 'PDF file';
+
+  @override
+  String get placeholderFile => 'File';
+
+  @override
+  String get placeholderPreparing => 'Getting ready…';
+
+  @override
+  String get placeholderNoPreview => 'No preview';
 }

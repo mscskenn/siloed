@@ -388,4 +388,100 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get documentGone => 'Wala na ang dokumentong ito.';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get searchHint => 'Maghanap ng salita sa kahit anong dokumento';
+
+  @override
+  String get filters => 'Salain';
+
+  @override
+  String filtersCount(int count) {
+    return 'Salain · $count';
+  }
+
+  @override
+  String removeFilter(String name) {
+    return 'Alisin ang $name';
+  }
+
+  @override
+  String docCount(int count) {
+    return '$count dokumento';
+  }
+
+  @override
+  String get byDateOnDoc => 'ayon sa petsa sa dokumento';
+
+  @override
+  String get byDateAdded => 'ayon sa petsa ng pagdagdag';
+
+  @override
+  String readingDocs(int count) {
+    return 'Binabasa ang mga dokumento… ($count pa)';
+  }
+
+  @override
+  String get needsChecking => 'Kailangang suriin';
+
+  @override
+  String get emptyTitle => 'Wala pang dokumento';
+
+  @override
+  String get emptyBody =>
+      'Kunan ng litrato ang resibo o pumili mula sa telepono mo.';
+
+  @override
+  String get nothingMatches => 'Walang tugma';
+
+  @override
+  String get clearFilters => 'Alisin ang mga salain';
+
+  @override
+  String get clearAll => 'Alisin lahat';
+
+  @override
+  String get year => 'Taon';
+
+  @override
+  String monthIn(int year) {
+    return 'Buwan sa $year';
+  }
+
+  @override
+  String get allMonths => 'Lahat ng buwan';
+
+  @override
+  String get whereFrom => 'Pinanggalingan';
+
+  @override
+  String showAllPlaces(int count) {
+    return 'Ipakita lahat ng $count pinanggalingan';
+  }
+
+  @override
+  String showNDocs(int count) {
+    return 'Ipakita ang $count dokumento';
+  }
+
+  @override
+  String get noDocsMatch => 'Walang tugmang dokumento';
+
+  @override
+  String get unnamedSource => 'Wala pang pangalan';
+
+  @override
+  String get placeholderPdf => 'PDF file';
+
+  @override
+  String get placeholderFile => 'File';
+
+  @override
+  String get placeholderPreparing => 'Inihahanda…';
+
+  @override
+  String get placeholderNoPreview => 'Walang preview';
 }

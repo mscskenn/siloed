@@ -12,7 +12,7 @@ import 'core/security/screen_guard.dart';
 import 'domain/settings_repository.dart';
 import 'features/capture/camera_port.dart';
 import 'features/common/activity_scope.dart';
-import 'features/home/placeholder_home.dart';
+import 'features/library/library_screen.dart';
 import 'features/import/file_picker_port.dart';
 import 'features/onboarding/setup_flow.dart';
 import 'features/unlock/session_controller.dart';
@@ -231,7 +231,10 @@ class _DocKeeperAppState extends State<DocKeeperApp>
       return SetupFlow(session: session, onFinished: () => setState(() {}));
     }
     if (session.isUnlocked) {
-      return PlaceholderHome(
+      return LibraryScreen(
+        // A new library for every unlocked session: nothing decrypted carries
+        // over a lock.
+        key: ObjectKey(session.services),
         session: session,
         picker: widget.filePicker ?? const SystemFilePicker(),
         cameraFactory: widget.cameraFactory ?? SystemCameraPort.new,

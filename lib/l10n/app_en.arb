@@ -408,5 +408,80 @@
   "couldNotProcessPage": "The clean copy of this page could not be made. Your original photo is safe.",
   "@couldNotProcessPage": { "description": "Shown when redoing a page after a corner change failed." },
   "documentGone": "This document is no longer there.",
-  "@documentGone": { "description": "Shown when a document or page was removed while the person was working on it." }
+  "@documentGone": { "description": "Shown when a document or page was removed while the person was working on it." },
+  "settings": "Settings",
+  "@settings": { "description": "Library header button and the title of the settings screen." },
+  "searchHint": "Search words on any document",
+  "@searchHint": { "description": "Placeholder of the library search box." },
+  "filters": "Filters",
+  "@filters": { "description": "Library button that opens the filters sheet, and the sheet title." },
+  "filtersCount": "Filters · {count}",
+  "@filtersCount": {
+    "description": "The filters button when some filters are on.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "removeFilter": "Remove {name}",
+  "@removeFilter": {
+    "description": "Accessibility label of the x on an active filter chip.",
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "docCount": "{count, plural, =1{1 document} other{{count} documents}}",
+  "@docCount": {
+    "description": "How many documents the library shows.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "byDateOnDoc": "by date on document",
+  "@byDateOnDoc": { "description": "Library result line: the list is sorted by the date written on each document." },
+  "byDateAdded": "by date added",
+  "@byDateAdded": { "description": "Library result line: the list is sorted by the day each document was added." },
+  "readingDocs": "Reading documents… ({count} left)",
+  "@readingDocs": {
+    "description": "Shown in the library while documents are being read in the background.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "needsChecking": "Needs checking",
+  "@needsChecking": { "description": "Badge on a library card whose page corners should be checked." },
+  "emptyTitle": "No documents yet",
+  "@emptyTitle": { "description": "Library title when nothing was added yet." },
+  "emptyBody": "Take a photo of a receipt or choose one from your phone.",
+  "@emptyBody": { "description": "Library hint when nothing was added yet." },
+  "nothingMatches": "Nothing matches",
+  "@nothingMatches": { "description": "Library title when the search and filters find no document." },
+  "clearFilters": "Clear filters",
+  "@clearFilters": { "description": "Library button that removes the search words and every filter." },
+  "clearAll": "Clear all",
+  "@clearAll": { "description": "Filters sheet button that removes the year, month and places." },
+  "year": "Year",
+  "@year": { "description": "Filters sheet heading for the year chips." },
+  "monthIn": "Month in {year}",
+  "@monthIn": {
+    "description": "Filters sheet heading for the month chips.",
+    "placeholders": { "year": { "type": "int" } }
+  },
+  "allMonths": "All months",
+  "@allMonths": { "description": "Filters sheet chip that shows the whole year." },
+  "whereFrom": "Where it came from",
+  "@whereFrom": { "description": "Filters sheet heading for the list of places (sources)." },
+  "showAllPlaces": "Show all {count} places",
+  "@showAllPlaces": {
+    "description": "Filters sheet button that shows every place, not only the biggest four.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "showNDocs": "{count, plural, =1{Show 1 document} other{Show {count} documents}}",
+  "@showNDocs": {
+    "description": "Filters sheet button that closes the sheet and shows the result.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "noDocsMatch": "No documents match",
+  "@noDocsMatch": { "description": "Disabled filters sheet button when the filters find nothing." },
+  "unnamedSource": "No name yet",
+  "@unnamedSource": { "description": "Shown instead of the place name for a document that has no name yet (just added)." },
+  "placeholderPdf": "PDF file",
+  "@placeholderPdf": { "description": "Library card without a picture: a PDF document." },
+  "placeholderFile": "File",
+  "@placeholderFile": { "description": "Library card without a picture: a file that is not a photo or a PDF." },
+  "placeholderPreparing": "Getting ready…",
+  "@placeholderPreparing": { "description": "Library card without a picture yet: the picture is still being made." },
+  "placeholderNoPreview": "No preview",
+  "@placeholderNoPreview": { "description": "Library card without a picture because making it failed." }
 }

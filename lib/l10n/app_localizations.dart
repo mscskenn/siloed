@@ -727,6 +727,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This document is no longer there.'**
   String get documentGone;
+
+  /// Library header button and the title of the settings screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// Placeholder of the library search box.
+  ///
+  /// In en, this message translates to:
+  /// **'Search words on any document'**
+  String get searchHint;
+
+  /// Library button that opens the filters sheet, and the sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get filters;
+
+  /// The filters button when some filters are on.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters · {count}'**
+  String filtersCount(int count);
+
+  /// Accessibility label of the x on an active filter chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String removeFilter(String name);
+
+  /// How many documents the library shows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 document} other{{count} documents}}'**
+  String docCount(int count);
+
+  /// Library result line: the list is sorted by the date written on each document.
+  ///
+  /// In en, this message translates to:
+  /// **'by date on document'**
+  String get byDateOnDoc;
+
+  /// Library result line: the list is sorted by the day each document was added.
+  ///
+  /// In en, this message translates to:
+  /// **'by date added'**
+  String get byDateAdded;
+
+  /// Shown in the library while documents are being read in the background.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading documents… ({count} left)'**
+  String readingDocs(int count);
+
+  /// Badge on a library card whose page corners should be checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs checking'**
+  String get needsChecking;
+
+  /// Library title when nothing was added yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No documents yet'**
+  String get emptyTitle;
+
+  /// Library hint when nothing was added yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of a receipt or choose one from your phone.'**
+  String get emptyBody;
+
+  /// Library title when the search and filters find no document.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing matches'**
+  String get nothingMatches;
+
+  /// Library button that removes the search words and every filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get clearFilters;
+
+  /// Filters sheet button that removes the year, month and places.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get clearAll;
+
+  /// Filters sheet heading for the year chips.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get year;
+
+  /// Filters sheet heading for the month chips.
+  ///
+  /// In en, this message translates to:
+  /// **'Month in {year}'**
+  String monthIn(int year);
+
+  /// Filters sheet chip that shows the whole year.
+  ///
+  /// In en, this message translates to:
+  /// **'All months'**
+  String get allMonths;
+
+  /// Filters sheet heading for the list of places (sources).
+  ///
+  /// In en, this message translates to:
+  /// **'Where it came from'**
+  String get whereFrom;
+
+  /// Filters sheet button that shows every place, not only the biggest four.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {count} places'**
+  String showAllPlaces(int count);
+
+  /// Filters sheet button that closes the sheet and shows the result.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show 1 document} other{Show {count} documents}}'**
+  String showNDocs(int count);
+
+  /// Disabled filters sheet button when the filters find nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No documents match'**
+  String get noDocsMatch;
+
+  /// Shown instead of the place name for a document that has no name yet (just added).
+  ///
+  /// In en, this message translates to:
+  /// **'No name yet'**
+  String get unnamedSource;
+
+  /// Library card without a picture: a PDF document.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF file'**
+  String get placeholderPdf;
+
+  /// Library card without a picture: a file that is not a photo or a PDF.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get placeholderFile;
+
+  /// Library card without a picture yet: the picture is still being made.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting ready…'**
+  String get placeholderPreparing;
+
+  /// Library card without a picture because making it failed.
+  ///
+  /// In en, this message translates to:
+  /// **'No preview'**
+  String get placeholderNoPreview;
 }
 
 class _AppLocalizationsDelegate

@@ -136,6 +136,10 @@ class ProcessingQueue {
   /// Emits on every change of [QueueStatus].
   Stream<QueueStatus> get status => _status.stream;
 
+  /// The state right now. A screen that opens while work is already queued
+  /// starts from this (the stream does not replay) and then follows [status].
+  QueueStatus get currentStatus => QueueStatus(_jobs.length, _running?.documentId);
+
   /// Adds a "process this document" job. Ignored after [close], and when a
   /// full-document job for it is already pending. While its job is running (or
   /// only a single-page redo is queued) one new job is queued: it picks up pages

@@ -1,0 +1,569 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/models.dart';
+import '../../l10n/app_localizations.dart';
+import '../../theme/app_theme.dart';
+import '../capture/camera_port.dart';
+import '../capture/capture_flow.dart';
+import '../capture/check_page_corners.dart';
+import '../common/plain_text_button.dart';
+import '../common/primary_button.dart';
+import '../import/add_document_sheet.dart';
+import '../import/file_picker_port.dart';
+import '../import/import_screen.dart';
+import '../settings/temporary_settings_screen.dart';
+import '../unlock/session_controller.dart';
+import 'active_filter_chip.dart';
+import 'doc_card.dart';
+import 'filter_sheet.dart';
+import 'filter_sidebar.dart';
+import 'library_controller.dart';
+import 'library_format.dart';
+import 'thumbnail_cache.dart';
+
+/// The home screen (layout C, handoff 6.4): header, search, filters, the
+/// result line, the card grid and the "Add document" bar. On wide screens the
+/// filters are a sidebar; on a phone they open from the "Filters" button.
+class LibraryScreen extends StatefulWidget {
+  const LibraryScreen({
+    super.key,
+    required this.session,
+    required this.picker,
+    required this.cameraFactory,
+    this.onOpenDocument,
+    this.thumbnails,
+  });
+
+  final SessionController session;
+  final FilePickerPort picker;
+  final CameraPortFactory cameraFactory;
+
+  /// Called with the id of a tapped document that does not need its corners
+  /// checked. Task 18 opens the document view here.
+  /// The library reads the documents again when it returns.
+  final FutureOr<void> Function(String documentId)? onOpenDocument;
+
+  /// For tests: the cache the screen uses (default: a new 200-entry cache).
+  final ThumbnailCache? thumbnails;
+
+  @override
+  State<LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends State<LibraryScreen> {
+  late final LibraryController _controller;
+  final TextEditingController _search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = LibraryController(
+      session: widget.session,
+      thumbnails: widget.thumbnails,
+    );
+    unawaited(_controller.reload());
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    final choice = await showAddDocumentSheet(context);
+    if (choice == null || !mounted) return;
+    final route = switch (choice) {
+      AddDocumentChoice.takePhoto => MaterialPageRoute<void>(
+        builder: (_) => CaptureFlowScreen(
+          session: widget.session,
+          cameraFactory: widget.cameraFactory,
+        ),
+      ),
+      AddDocumentChoice.fromPhone => MaterialPageRoute<void>(
+        builder: (_) =>
+            ImportScreen(session: widget.session, picker: widget.picker),
+      ),
+    };
+    await Navigator.of(context).push<void>(route);
+    if (mounted) await _controller.reload();
+  }
+
+  Future<void> _openSettings() => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => TemporarySettingsScreen(session: widget.session),
+    ),
+  );
+
+  Future<void> _open(KeeperDocument d) async {
+    final i = d.pages.indexWhere((p) => p.needsCornerCheck);
+    if (i >= 0) {
+      await checkPageCorners(
+        context,
+        session: widget.session,
+        documentId: d.id,
+        pageIndex: i,
+      );
+      if (mounted) await _controller.reload();
+      return;
+    }
+    final open = widget.onOpenDocument;
+    if (open != null) {
+      await open(d.id);
+      if (mounted) await _controller.reload();
+    } else {
+      // Task 18 adds the document view.
+      debugPrint('Open document ${d.id}: the document view comes in Task 18');
+    }
+  }
+
+  void _clearEverything() {
+    _search.clear();
+    _controller.clearEverything();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= sidebarBreakpoint;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Scaffold(
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: _controller,
+          builder: (context, _) {
+            final showFilters = _controller.loaded && !_controller.isEmpty;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Header(
+                  onSettings: _openSettings,
+                  onLock: () => widget.session.lock(),
+                ),
+                Expanded(
+                  child: wide && showFilters
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            FilterSidebar(controller: _controller),
+                            Expanded(child: _main(context, wide: true)),
+                          ],
+                        )
+                      : _main(context, wide: false),
+                ),
+                if (!keyboardOpen) _AddBar(onAdd: _add),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _main(BuildContext context, {required bool wide}) {
+    final l10n = AppLocalizations.of(context);
+    final c = _controller;
+    if (!c.loaded) {
+      if (c.loadFailed) {
+        return Padding(
+          padding: const EdgeInsets.all(20),
+          child: Text(
+            l10n.somethingWrong,
+            style: AppText.body.copyWith(color: AppColors.inkMuted),
+          ),
+        );
+      }
+      return const SizedBox.shrink();
+    }
+    if (c.isEmpty) return const _EmptyLibrary();
+
+    final locale = Localizations.localeOf(context);
+    final q = c.query;
+    final chips = <Widget>[
+      if (q.year != null)
+        ActiveFilterChip(label: '${q.year}', onRemove: () => c.setYear(null)),
+      if (q.year != null && q.month != null)
+        ActiveFilterChip(
+          label: formatMonthYear(locale, q.year!, q.month!),
+          onRemove: () => c.setMonth(null),
+        ),
+      for (final s in q.sources)
+        ActiveFilterChip(
+          label: s.trim().isEmpty ? l10n.unnamedSource : s,
+          onRemove: () => c.toggleSource(s),
+        ),
+    ];
+    final n = c.results.length;
+    final basisText = c.basis == DateBasis.documentDate
+        ? l10n.byDateOnDoc
+        : l10n.byDateAdded;
+
+    return LayoutBuilder(
+      builder: (context, box) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The search, filters and counts keep their natural height; at very large
+          // text they scroll inside 60% of the space so the cards always stay
+          // reachable.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: box.maxHeight * 0.6),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SearchBox(controller: _search, onChanged: c.setText),
+                  if (!wide || chips.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (!wide)
+                          _FiltersButton(
+                            count: c.activeFilterCount,
+                            onPressed: () => showFilterSheet(context, c),
+                          ),
+                        ...chips,
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Text(
+                    '${l10n.docCount(n)} · $basisText',
+                    style: AppText.caption,
+                  ),
+                  if (c.leftCount > 0) ...[
+                    const SizedBox(height: 12),
+                    _ProcessingBar(left: c.leftCount),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: n == 0
+                ? _NoResults(onClear: _clearEverything)
+                : _Grid(controller: c, wide: wide, onOpen: _open),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.onSettings, required this.onLock});
+
+  final VoidCallback onSettings;
+  final VoidCallback onLock;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          Text(l10n.documentsTitle, style: AppText.screenTitle),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 4,
+            children: [
+              // Tight padding so the title, Settings and Lock share one row
+              // at 390 dp as in the mockup; each is still 48 dp tall.
+              TextButton.icon(
+                onPressed: onSettings,
+                icon: const Icon(Icons.tune_rounded, size: 20),
+                label: Text(l10n.settings),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.green,
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  iconAlignment: IconAlignment.start,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  textStyle: AppText.button.copyWith(fontSize: 16),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: onLock,
+                icon: const Icon(Icons.lock_outline_rounded, size: 18),
+                label: Text(l10n.lock),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.green,
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  side: const BorderSide(color: AppColors.green, width: 1.5),
+                  textStyle: AppText.button.copyWith(fontSize: 16),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SearchBox extends StatelessWidget {
+  const _SearchBox({required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: color, width: 1.5),
+    );
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      style: AppText.body.copyWith(fontSize: 17),
+      decoration: InputDecoration(
+        filled: true,
+        fillColor: AppColors.surface,
+        hintText: l10n.searchHint,
+        hintStyle: AppText.body.copyWith(
+          fontSize: 17,
+          color: AppColors.inkMuted,
+        ),
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          size: 22,
+          color: AppColors.inkMuted,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
+        enabledBorder: border(AppColors.borderStrong),
+        focusedBorder: border(AppColors.green),
+        border: border(AppColors.borderStrong),
+      ),
+    );
+  }
+}
+
+class _FiltersButton extends StatelessWidget {
+  const _FiltersButton({required this.count, required this.onPressed});
+
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return FilledButton.icon(
+      onPressed: onPressed,
+      icon: const Icon(Icons.tune_rounded, size: 18),
+      label: Text(count == 0 ? l10n.filters : l10n.filtersCount(count)),
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.green,
+        foregroundColor: AppColors.onGreen,
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: const StadiumBorder(),
+        textStyle: AppText.button.copyWith(fontSize: 16),
+      ),
+    );
+  }
+}
+
+class _ProcessingBar extends StatelessWidget {
+  const _ProcessingBar({required this.left});
+
+  final int left;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.panel,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            const ExcludeSemantics(
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: AppColors.green,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                l10n.readingDocs(left),
+                style: AppText.caption.copyWith(color: AppColors.ink),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Grid extends StatelessWidget {
+  const _Grid({
+    required this.controller,
+    required this.wide,
+    required this.onOpen,
+  });
+
+  final LibraryController controller;
+  final bool wide;
+  final Future<void> Function(KeeperDocument) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final docs = controller.results;
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Two columns on a phone; more on wide screens (about 190 dp each).
+        final columns = wide
+            ? ((box.maxWidth - 40 + 12) / 190).floor().clamp(2, 8)
+            : 2;
+        final rows = (docs.length + columns - 1) ~/ columns;
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          itemCount: rows,
+          itemBuilder: (context, row) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var col = 0; col < columns; col++) ...[
+                      if (col > 0) const SizedBox(width: 12),
+                      Expanded(
+                        child: row * columns + col < docs.length
+                            ? _card(docs[row * columns + col])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _card(KeeperDocument d) => DocCard(
+    key: ValueKey(d.id),
+    doc: d,
+    basis: controller.basis,
+    peekThumbnail: controller.peekThumbnail,
+    loadThumbnail: controller.loadThumbnail,
+    onTap: () => unawaited(onOpen(d)),
+  );
+}
+
+class _EmptyLibrary extends StatelessWidget {
+  const _EmptyLibrary();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.emptyTitle,
+              style: AppText.section,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.emptyBody,
+              style: AppText.body.copyWith(color: AppColors.inkMuted),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NoResults extends StatelessWidget {
+  const _NoResults({required this.onClear});
+
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.nothingMatches,
+              style: AppText.section,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            PlainTextButton(label: l10n.clearFilters, onPressed: onClear),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddBar extends StatelessWidget {
+  const _AddBar({required this.onAdd});
+
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.paper,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+        child: PrimaryButton(
+          label: l10n.addDocument,
+          icon: Icons.add_rounded,
+          onPressed: onAdd,
+        ),
+      ),
+    );
+  }
+}
