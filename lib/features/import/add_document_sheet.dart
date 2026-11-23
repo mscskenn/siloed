@@ -3,13 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../common/plain_text_button.dart';
+import '../common/primary_button.dart';
 import '../common/secondary_button.dart';
 
-/// What the user chose in the add-document sheet.
+/// What the user chose in the add-document sheet: "Take a photo" (primary)
+/// or "Choose from phone".
 ///
-/// Task 16 adds `takePhoto` here and a primary "Take a photo" button above
-/// "Choose from phone" in [showAddDocumentSheet].
-enum AddDocumentChoice { fromPhone }
+enum AddDocumentChoice { takePhoto, fromPhone }
 
 /// The add-document bottom sheet (handoff 8.1). Null when dismissed or
 /// cancelled.
@@ -51,7 +51,13 @@ class _AddDocumentSheet extends StatelessWidget {
               style: AppText.pageTitle.copyWith(fontSize: 26),
             ),
             const SizedBox(height: 16),
-            // Task 16: the primary "Take a photo" button goes here.
+            PrimaryButton(
+              label: l10n.takePhoto,
+              icon: Icons.photo_camera_outlined,
+              onPressed: () =>
+                  Navigator.of(context).pop(AddDocumentChoice.takePhoto),
+            ),
+            const SizedBox(height: 12),
             SecondaryButton(
               label: l10n.chooseFromPhone,
               icon: Icons.image_outlined,

@@ -55,6 +55,8 @@ dependencies:
   # project's AGP settings (android.builtInKotlin=false); 10.3.10 does. System
   # document picker, needs no storage permission.
   file_picker: 10.3.10
+  # Camera (Task 16). Exact pin: as measured in the spike (camera_android_camerax 0.7.6+1).
+  camera: 0.12.2
 
 dev_dependencies:
   integration_test:

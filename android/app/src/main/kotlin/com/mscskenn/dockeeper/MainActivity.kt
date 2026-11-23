@@ -2,10 +2,13 @@ package com.mscskenn.dockeeper
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -68,6 +71,19 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(ready)
                     } catch (e: Exception) {
                         result.success(false)
+                    }
+                } else if (call.method == "openAppSettings") {
+                    // The system settings page of this app, where the camera
+                    // permission can be allowed again.
+                    try {
+                        val intent = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", packageName, null)
+                        )
+                        startActivity(intent)
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("settings_failed", e.message, null)
                     }
                 } else {
                     result.notImplemented()

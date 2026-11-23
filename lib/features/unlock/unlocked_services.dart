@@ -22,16 +22,29 @@ ProcessingQueue productionQueue(Vault vault, DocumentRepository docs) =>
       ocr: MlKitOcrService(),
     );
 
+/// Makes an edge detector for one capture flow. Each flow makes its own and
+/// disposes it when it ends (the model session is about 83 MB). Tests pass a
+/// factory with a fake.
+typedef EdgeDetectorFactory = EdgeDetector Function();
+
+EdgeDetector productionEdgeDetector() => DocAlignerEdgeDetector();
+
 /// What exists only while the vault is unlocked: the one shared document
 /// repository, the one processing queue and the importer. Created by the
 /// session after unlock, closed (queue first) before the key is released.
 class UnlockedServices {
-  UnlockedServices._(this.docs, this.queue, this.importer);
+  UnlockedServices._(
+    this.docs,
+    this.queue,
+    this.importer,
+    this.newEdgeDetector,
+  );
 
   factory UnlockedServices.create(
     Vault vault, {
     required QueueFactory queueFactory,
     required int Function() nowMs,
+    EdgeDetectorFactory? edgeDetectorFactory,
   }) {
     final docs = DocumentRepository(vault, nowMs: nowMs);
     final queue = queueFactory(vault, docs);
@@ -39,12 +52,16 @@ class UnlockedServices {
       docs,
       queue,
       ImportService(vault, docs, queue, nowMs: nowMs),
+      edgeDetectorFactory ?? productionEdgeDetector,
     );
   }
 
   final DocumentRepository docs;
   final ProcessingQueue queue;
   final ImportService importer;
+
+  /// Makes the detector a capture flow uses to propose corners for each shot.
+  final EdgeDetectorFactory newEdgeDetector;
 
   /// Ends the services before the key is released: the importer first (no new
   /// document or blob; waits for the one in flight, which may still enqueue),

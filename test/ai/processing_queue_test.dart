@@ -869,6 +869,86 @@ void main() {
       await expectLater(queue.reprocessPage('p1', 0), throwsArgumentError);
     });
   });
+
+  group('corners the user already set (Task 16)', () {
+    /// A document with one page that has stored corners and no thumbnail yet,
+    /// as the capture flow saves it.
+    Future<KeeperDocument> addDocWithCorners(String id, List<double> corners) async {
+      final blob = await vault.blobs.put(pageJpeg());
+      final d = sampleDoc(id, pages: [
+        DocPage(originalBlobId: blob, originalMime: 'image/jpeg', corners: corners),
+      ]);
+      await repo.save(d);
+      return d;
+    }
+
+    test('stored corners are used and the detector is never called', () async {
+      await addDocWithCorners('d1', [0.2, 0.1, 0.8, 0.15, 0.75, 0.9, 0.1, 0.85]);
+      queue.enqueue('d1');
+      await queue.idle();
+
+      expect(edges.calls, 0);
+      expect(cleanup.calls.single.$2.xy, [120, 40, 480, 60, 450, 360, 60, 340]);
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.needsCornerCheck, isFalse);
+      expect(p.corners, [0.2, 0.1, 0.8, 0.15, 0.75, 0.9, 0.1, 0.85]);
+      expect(p.cleanedBlobId, isNotNull);
+      expect(p.thumbBlobId, isNotNull);
+    });
+
+    test('stored corners that cannot be a page fall back to the detector', () async {
+      await addDocWithCorners('d1', [0.1, 0.1, 0.9, 0.9, 0.9, 0.1, 0.1, 0.9]);
+      queue.enqueue('d1');
+      await queue.idle();
+      expect(edges.calls, 1);
+      expect((await repo.get('d1')).pages.single.cleanedBlobId, isNotNull);
+    });
+
+    test('a single-page redo without corners still detects', () async {
+      await addDocWithCorners('d1', [0.2, 0.1, 0.8, 0.15, 0.75, 0.9, 0.1, 0.85]);
+      queue.enqueue('d1');
+      await queue.idle();
+      expect(edges.calls, 0);
+      await queue.reprocessPage('d1', 0);
+      expect(edges.calls, 1);
+    });
+
+    test('a page without stored corners is detected as before', () async {
+      await addDoc('d1');
+      queue.enqueue('d1');
+      await queue.idle();
+      expect(edges.calls, 1);
+    });
+  });
+
+  group('timing lines (debug builds)', () {
+    test('one line per page with the five step times and no content', () async {
+      final lines = <String>[];
+      debugPrint = (String? m, {int? wrapWidth}) => lines.add(m ?? '');
+      await addDoc('d1');
+      queue.enqueue('d1');
+      await queue.idle();
+      final timing = lines.where((l) => l.startsWith('queue timing')).toList();
+      expect(timing, hasLength(1));
+      expect(
+        timing.single,
+        matches(RegExp(r'^queue timing page [0-9a-f]{6}: sizeOf=\d+ms detect=\d+ms cleanup=\d+ms thumb=\d+ms ocr=\d+ms$')),
+      );
+      expect(timing.single, isNot(contains('text 1')));
+    });
+
+    test('a page with stored corners says the detector was skipped', () async {
+      final lines = <String>[];
+      debugPrint = (String? m, {int? wrapWidth}) => lines.add(m ?? '');
+      final blob = await vault.blobs.put(pageJpeg());
+      await repo.save(sampleDoc('d1', pages: [
+        DocPage(originalBlobId: blob, originalMime: 'image/jpeg', corners: [0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1, 0.9]),
+      ]));
+      queue.enqueue('d1');
+      await queue.idle();
+      expect(lines.where((l) => l.startsWith('queue timing')).single, contains('detect=skipped'));
+    });
+  });
 }
 
 class _ThrowingOcr extends FakeOcr {

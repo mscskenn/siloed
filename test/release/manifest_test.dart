@@ -7,6 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _apkPath = 'build/app/outputs/flutter-apk/app-release.apk';
 
+/// The merged manifest of the release variant (app plus every plugin). Made by
+/// cd android && gradlew :app:processReleaseMainManifest, which is quick and,
+/// unlike a release build, does not touch the OpenCV keep-list.
+const _mergedPath =
+    'build/app/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml';
+const _appManifestPath = 'android/app/src/main/AndroidManifest.xml';
+
 /// Finds apkanalyzer from ANDROID_HOME, ANDROID_SDK_ROOT, then the default
 /// Windows SDK location. Returns null if none of them has it.
 String? _findApkAnalyzer() {
@@ -74,5 +81,37 @@ void main() {
     skip: apk.existsSync()
         ? false
         : 'Release APK not built. Run: flutter build apk --release',
+  );
+
+  // Task 16: the camera permission is the only new one. The camera plugin also
+  // asks for audio and storage; the app manifest removes them (spike row 4).
+  final merged = File(_mergedPath);
+  final app = File(_appManifestPath);
+  final mergedFresh =
+      merged.existsSync() &&
+      !merged.lastModifiedSync().isBefore(app.lastModifiedSync());
+  test(
+    'merged release manifest: camera yes; audio, storage and network no',
+    () {
+      final manifest = merged.readAsStringSync();
+      final permissions = RegExp(
+        r'<uses-permission[^>]*android:name="([^"]+)"',
+      ).allMatches(manifest).map((m) => m.group(1)).toSet();
+      expect(permissions, contains('android.permission.CAMERA'));
+      for (final banned in [
+        'android.permission.INTERNET',
+        'android.permission.ACCESS_NETWORK_STATE',
+        'android.permission.RECORD_AUDIO',
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.WRITE_EXTERNAL_STORAGE',
+      ]) {
+        expect(permissions, isNot(contains(banned)), reason: banned);
+      }
+      expect(manifest, contains('android:allowBackup="false"'));
+    },
+    skip: mergedFresh
+        ? false
+        : 'Merged manifest missing or older than the app manifest. Run: '
+              'cd android && gradlew :app:processReleaseMainManifest',
   );
 }

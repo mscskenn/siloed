@@ -374,4 +374,63 @@ void main() {
       expect(importLimitBytes, BlobStore.maxBytes);
     });
   });
+
+  group('corners the user set (Task 16)', () {
+    const goodCorners = <double>[0.1, 0.1, 0.9, 0.12, 0.88, 0.9, 0.08, 0.85];
+
+    test('are stored in the page, flagged as checked, in the given order', () async {
+      final ids = await service.importFiles([
+        PickedFile(name: 'a.jpg', bytes: _jpeg(1), corners: goodCorners),
+        PickedFile(name: 'b.jpg', bytes: _jpeg(2)),
+      ], asOneDocument: true);
+      final d = await docs.get(ids.single);
+      expect(d.pages[0].corners, goodCorners);
+      expect(d.pages[0].needsCornerCheck, isFalse);
+      expect(d.pages[0].thumbBlobId, isNull, reason: 'the queue makes it');
+      expect(d.pages[1].corners, isNull, reason: 'no corners given: detected later');
+      expect(d.pages[1].needsCornerCheck, isFalse);
+      expect(queue.enqueued, [ids.single]);
+    });
+
+    test('the original is still stored byte for byte', () async {
+      final bytes = _jpeg(7);
+      final ids = await service.importFiles([
+        PickedFile(name: 'a.jpg', bytes: bytes, corners: goodCorners),
+      ]);
+      await expectStoredEqual((await docs.get(ids.single)).pages.single.originalBlobId, bytes);
+    });
+
+    test('bad corners throw ArgumentError before anything is written', () async {
+      final bad = <String, List<double>>{
+        'seven numbers': [0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1],
+        'above 1': [0.1, 0.1, 1.2, 0.1, 0.9, 0.9, 0.1, 0.9],
+        'below 0': [-0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1, 0.9],
+        'not a number': [0.1, 0.1, double.nan, 0.1, 0.9, 0.9, 0.1, 0.9],
+        'bow-tie': [0.1, 0.1, 0.9, 0.9, 0.9, 0.1, 0.1, 0.9],
+        'wrong order': [0.9, 0.1, 0.1, 0.1, 0.1, 0.9, 0.9, 0.9],
+        'zero area': [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+      };
+      for (final e in bad.entries) {
+        await expectLater(
+          service.importFiles([
+            PickedFile(name: 'ok.jpg', bytes: _jpeg(1)),
+            PickedFile(name: 'a.jpg', bytes: _jpeg(2), corners: e.value),
+          ], asOneDocument: true),
+          throwsArgumentError,
+          reason: e.key,
+        );
+      }
+      expect(await docs.loadAll(), isEmpty);
+      expect(await vault.blobs.listIds(), isEmpty);
+      expect(queue.enqueued, isEmpty);
+    });
+
+    test('corners on a PDF are refused', () async {
+      await expectLater(
+        service.importFiles([PickedFile(name: 'a.pdf', bytes: _pdf(1), corners: goodCorners)]),
+        throwsArgumentError,
+      );
+      expect(await vault.blobs.listIds(), isEmpty);
+    });
+  });
 }

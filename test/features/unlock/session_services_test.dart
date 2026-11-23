@@ -212,4 +212,19 @@ void main() {
     expect(File('${h.cache.path}${sep}stray.png').existsSync(), isFalse);
     expect(File('${h.cache.path}${sep}keep.bin').existsSync(), isTrue);
   });
+
+  test('housekeeping deletes a camera temporary photo left in the cache '
+      '(Task 16: camerax writes <cache>/CAP<n>.jpg)', () async {
+    await h.seed();
+    final sep = Platform.pathSeparator;
+    File('${h.cache.path}${sep}CAP8172635.jpg').writeAsBytesSync([0xFF, 0xD8]);
+    File('${h.cache.path}${sep}CAP4455.jpg').writeAsBytesSync([0xFF, 0xD8]);
+
+    await h.session.unlock(testPassword);
+
+    expect(
+      h.cache.listSync().whereType<File>().where((f) => f.path.contains('CAP')),
+      isEmpty,
+    );
+  });
 }

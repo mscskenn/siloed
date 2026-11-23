@@ -1,0 +1,138 @@
+import 'dart:isolate';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' show Size;
+
+import 'package:opencv_dart/opencv_dart.dart' as cv;
+
+import '../../ai/cleanup_engine.dart' show Corners, UnsupportedImageException;
+import '../../ai/exif_orientation.dart' as exif;
+
+/// Longest edge of the upright preview shown on the Check corners screen.
+const int photoPreviewLongEdge = 1400;
+
+/// One photo in memory, for the corner editor.
+///
+/// Two frames are in play. The STORED frame is how the JPEG's pixels are laid
+/// out; the corners the cleanup engine and the database use live there. The
+/// UPRIGHT frame is how the photo looks (EXIF orientation applied); the corner
+/// editor works there, so the circles sit on what the person sees.
+///
+/// The upright picture is made here with OpenCV (which applies the EXIF
+/// orientation) and handed to the screen as a plain JPEG with no orientation
+/// tag, so what is shown never depends on how the image codec treats EXIF. It
+/// is a preview only: the original bytes are never changed.
+class CapturedPhoto {
+  CapturedPhoto._({
+    required this.bytes,
+    required this.storedWidth,
+    required this.storedHeight,
+    required this.orientation,
+    required this.preview,
+  });
+
+  /// The photo exactly as the camera (or the file) made it.
+  final Uint8List bytes;
+  final int storedWidth;
+  final int storedHeight;
+
+  /// EXIF orientation 1..8 (1 when the photo has none).
+  final int orientation;
+
+  /// Upright JPEG, at most [photoPreviewLongEdge] on its long side.
+  final Uint8List preview;
+
+  /// Reads the header, makes the upright preview. Throws
+  /// [UnsupportedImageException] when [bytes] is not a JPEG or PNG that can be
+  /// decoded.
+  static Future<CapturedPhoto> open(Uint8List bytes) async {
+    final size = exif.readImageSize(bytes);
+    if (size == null) {
+      throw const UnsupportedImageException('Not a JPEG or PNG image');
+    }
+    final orientation = exif.readExifOrientation(bytes);
+    final preview = await Isolate.run(() => _makePreview(bytes));
+    if (preview == null) {
+      throw const UnsupportedImageException('The photo could not be decoded');
+    }
+    return CapturedPhoto._(
+      bytes: bytes,
+      storedWidth: size.width,
+      storedHeight: size.height,
+      orientation: orientation,
+      preview: preview,
+    );
+  }
+
+  /// Size of the upright frame, in stored pixels.
+  Size get displaySize {
+    final (w, h) = exif.displaySize(storedWidth.toDouble(), storedHeight.toDouble(), orientation);
+    return Size(w, h);
+  }
+
+  /// The whole photo as four corners in the upright frame (TL,TR,BR,BL).
+  List<double> get fullFrameUpright {
+    final s = displaySize;
+    return [0, 0, s.width, 0, s.width, s.height, 0, s.height];
+  }
+
+  /// Stored-frame corners (pixels) to upright-frame corners (pixels), in the
+  /// order seen on screen.
+  List<double> storedToUpright(List<double> storedXy) => exif.cornersStoredToDisplay(
+    storedXy,
+    storedWidth.toDouble(),
+    storedHeight.toDouble(),
+    orientation,
+  );
+
+  /// Upright-frame corners back to stored-frame corners (pixels), in stored
+  /// TL,TR,BR,BL order.
+  List<double> uprightToStored(List<double> uprightXy) => exif.cornersDisplayToStored(
+    uprightXy,
+    storedWidth.toDouble(),
+    storedHeight.toDouble(),
+    orientation,
+  );
+
+  /// Upright-frame corners as [Corners] in stored pixels (for the cleanup
+  /// engine and the queue).
+  Corners uprightToStoredCorners(List<double> uprightXy) =>
+      Corners(uprightToStored(uprightXy));
+
+  /// Upright-frame corners as the 8 numbers in 0..1 of the stored frame that
+  /// `DocPage.corners` keeps.
+  List<double> uprightToNormalizedStored(List<double> uprightXy) =>
+      Corners(uprightToStored(uprightXy)).toNormalized(storedWidth, storedHeight);
+}
+
+
+/// Decodes (OpenCV applies the EXIF orientation), shrinks and re-encodes.
+/// Runs in a short-lived isolate. Null when the bytes cannot be decoded.
+Uint8List? _makePreview(Uint8List bytes) {
+  final src = cv.imdecode(bytes, cv.IMREAD_COLOR);
+  if (src.isEmpty) {
+    src.dispose();
+    return null;
+  }
+  cv.Mat? small;
+  final params = cv.VecI32.fromList([cv.IMWRITE_JPEG_QUALITY, 85]);
+  try {
+    var m = src;
+    final long = math.max(src.cols, src.rows);
+    if (long > photoPreviewLongEdge) {
+      final s = photoPreviewLongEdge / long;
+      small = cv.resize(
+        src,
+        (math.max(1, (src.cols * s).round()), math.max(1, (src.rows * s).round())),
+        interpolation: cv.INTER_AREA,
+      );
+      m = small;
+    }
+    final (ok, out) = cv.imencode('.jpg', m, params: params);
+    return ok ? Uint8List.fromList(out) : null;
+  } finally {
+    params.dispose();
+    small?.dispose();
+    src.dispose();
+  }
+}

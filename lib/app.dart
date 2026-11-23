@@ -10,6 +10,7 @@ import 'core/security/biometric_unlock.dart';
 import 'core/security/pre_unlock_prefs.dart';
 import 'core/security/screen_guard.dart';
 import 'domain/settings_repository.dart';
+import 'features/capture/camera_port.dart';
 import 'features/common/activity_scope.dart';
 import 'features/home/placeholder_home.dart';
 import 'features/import/file_picker_port.dart';
@@ -41,6 +42,8 @@ class DocKeeperApp extends StatefulWidget {
     this.biometric,
     this.filePicker,
     this.queueFactory,
+    this.edgeDetectorFactory,
+    this.cameraFactory,
   });
 
   /// The vault folder. Default: `<app support dir>/vault`.
@@ -75,6 +78,14 @@ class DocKeeperApp extends StatefulWidget {
   /// Makes the processing queue after each unlock. Default (production): the
   /// real detector, cleanup and text reading. Tests pass fakes.
   final QueueFactory? queueFactory;
+
+  /// Makes the edge detector of a capture flow. Default (production): the
+  /// DocAligner model. Tests pass a fake.
+  final EdgeDetectorFactory? edgeDetectorFactory;
+
+  /// Makes the camera of a capture flow. Default (production): the `camera`
+  /// plugin. Tests pass a fake.
+  final CameraPortFactory? cameraFactory;
 
   @override
   State<DocKeeperApp> createState() => _DocKeeperAppState();
@@ -142,6 +153,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
       kdf: widget.kdf ?? KdfParams.standard,
       runKdf: widget.runKdf,
       queueFactory: widget.queueFactory,
+      edgeDetectorFactory: widget.edgeDetectorFactory,
       biometric:
           widget.biometric ?? KeystoreBiometricUnlock(promptTexts: _promptTexts),
     );
@@ -218,6 +230,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
       return PlaceholderHome(
         session: session,
         picker: widget.filePicker ?? const SystemFilePicker(),
+        cameraFactory: widget.cameraFactory ?? SystemCameraPort.new,
       );
     }
     return UnlockScreen(session: session, lock: lock);

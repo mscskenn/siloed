@@ -13,6 +13,8 @@ import 'dart:typed_data';
 
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 
+import 'exif_orientation.dart';
+
 /// Thrown when the bytes are not a JPEG or PNG that OpenCV can decode
 /// (for example HEIC, which is decoded to JPEG/PNG by Android before cleanup).
 class UnsupportedImageException implements Exception {
@@ -166,7 +168,7 @@ _Result _run(_Job job) {
           _ErrorKind.argument, 'The four corners do not form a valid quad');
     }
     _applyGlobalAdjust(warped, job.low, job.high, enabled: job.adjustEnabled);
-    oriented = _applyOrientation(warped, _readExifOrientation(job.bytes));
+    oriented = _applyOrientation(warped, readExifOrientation(job.bytes));
 
     final params = cv.VecI32.fromList([
       cv.IMWRITE_JPEG_QUALITY,
@@ -349,74 +351,4 @@ cv.Mat _applyOrientation(cv.Mat m, int orientation) {
     default:
       return m;
   }
-}
-
-/// Reads the EXIF Orientation (1..8) from a JPEG's APP1/TIFF header. Anything
-/// missing, truncated or garbled (and any non-JPEG input) gives 1.
-int _readExifOrientation(Uint8List b) {
-  try {
-    if (b.length < 4 || b[0] != 0xFF || b[1] != 0xD8) return 1;
-    var i = 2;
-    while (i + 4 <= b.length) {
-      if (b[i] != 0xFF) return 1;
-      final marker = b[i + 1];
-      if (marker == 0xFF) {
-        i++;
-        continue;
-      }
-      if (marker == 0xDA || marker == 0xD9) return 1; // scan data: no EXIF
-      final len = (b[i + 2] << 8) | b[i + 3];
-      if (len < 2) return 1;
-      if (marker == 0xE1) {
-        final start = i + 4;
-        final end = i + 2 + len;
-        if (end > b.length) return 1;
-        if (end - start >= 6 &&
-            b[start] == 0x45 &&
-            b[start + 1] == 0x78 &&
-            b[start + 2] == 0x69 &&
-            b[start + 3] == 0x66 &&
-            b[start + 4] == 0 &&
-            b[start + 5] == 0) {
-          final o = _tiffOrientation(b, start + 6, end);
-          if (o != null) return o;
-        }
-      }
-      i += 2 + len;
-    }
-  } catch (_) {
-    // fall through
-  }
-  return 1;
-}
-
-int? _tiffOrientation(Uint8List b, int t, int end) {
-  if (end - t < 8) return null;
-  final bool big;
-  if (b[t] == 0x4D && b[t + 1] == 0x4D) {
-    big = true;
-  } else if (b[t] == 0x49 && b[t + 1] == 0x49) {
-    big = false;
-  } else {
-    return null;
-  }
-  int u16(int o) =>
-      big ? (b[o] << 8) | b[o + 1] : b[o] | (b[o + 1] << 8);
-  int u32(int o) => big
-      ? (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]
-      : b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24);
-  if (u16(t + 2) != 42) return null;
-  final ifd = t + u32(t + 4);
-  if (ifd < t || ifd + 2 > end) return null;
-  final count = u16(ifd);
-  for (var e = 0; e < count; e++) {
-    final entry = ifd + 2 + e * 12;
-    if (entry + 12 > end) return null;
-    if (u16(entry) == 0x0112) {
-      if (u16(entry + 2) != 3 || u32(entry + 4) != 1) return null;
-      final v = u16(entry + 8);
-      return (v >= 1 && v <= 8) ? v : null;
-    }
-  }
-  return null;
 }

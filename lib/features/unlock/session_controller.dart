@@ -69,6 +69,7 @@ class SessionController extends ChangeNotifier {
     this._kdf = KdfParams.standard,
     KdfRunner? runKdf,
     QueueFactory? queueFactory,
+    this._edgeDetectorFactory,
   }) : _runKdf = runKdf ?? _runInIsolate,
        _queueFactory = queueFactory ?? productionQueue {
     _files = VaultFiles(_root);
@@ -84,6 +85,7 @@ class SessionController extends ChangeNotifier {
   final KdfParams _kdf;
   final KdfRunner _runKdf;
   final QueueFactory _queueFactory;
+  final EdgeDetectorFactory? _edgeDetectorFactory;
   late final VaultFiles _files;
 
   late PreUnlockPrefs _prefs;
@@ -655,6 +657,7 @@ class SessionController extends ChangeNotifier {
     vault,
     queueFactory: _queueFactory,
     nowMs: _nowMs,
+    edgeDetectorFactory: _edgeDetectorFactory,
   );
 
   void _publish(

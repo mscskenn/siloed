@@ -23,7 +23,7 @@ const testPassword = 'correct horse battery';
 
 /// A real session on temporary folders with a fake clock.
 class Harness {
-  Harness({this.queueFactory}) {
+  Harness({this.queueFactory, this.edgeDetectorFactory}) {
     tmp = Directory.systemTemp.createTempSync('ui_test');
     root = Directory('${tmp.path}${Platform.pathSeparator}vault')..createSync();
     cache = Directory('${tmp.path}${Platform.pathSeparator}cache')
@@ -41,6 +41,9 @@ class Harness {
   /// Makes the processing queue of each unlocked session. Null: the real one.
   final QueueFactory? queueFactory;
 
+  /// Makes the edge detector of a capture flow. Null: the real one.
+  final EdgeDetectorFactory? edgeDetectorFactory;
+
   /// The fingerprint stand-in the session was built with.
   final FakeBiometricUnlock biometric = FakeBiometricUnlock();
 
@@ -56,6 +59,7 @@ class Harness {
     runKdf: immediateRunner,
     biometric: biometric,
     queueFactory: queueFactory,
+    edgeDetectorFactory: edgeDetectorFactory,
   );
 
   File file(String name) => File('${root.path}${Platform.pathSeparator}$name');

@@ -282,4 +282,104 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importDone => 'Done';
+
+  @override
+  String pageXofY(int x, int y) {
+    return 'Page $x of $y';
+  }
+
+  @override
+  String get checkCorners => 'Check the corners';
+
+  @override
+  String get checkCornersBody =>
+      'Drag the circles onto the corners of the paper.';
+
+  @override
+  String get findCorners => 'Find the corners';
+
+  @override
+  String get findCornersBody =>
+      'We couldn\'t find the edges. Drag the circles onto the corners of the paper.';
+
+  @override
+  String get moveCornerTL => 'Move top-left corner';
+
+  @override
+  String get moveCornerTR => 'Move top-right corner';
+
+  @override
+  String get moveCornerBR => 'Move bottom-right corner';
+
+  @override
+  String get moveCornerBL => 'Move bottom-left corner';
+
+  @override
+  String pageN(int n) {
+    return 'Page $n';
+  }
+
+  @override
+  String get addPage => 'Add page';
+
+  @override
+  String get useWholePhoto => 'Use whole photo';
+
+  @override
+  String get retake => 'Retake';
+
+  @override
+  String get saveDocument => 'Save document';
+
+  @override
+  String get takePhoto => 'Take a photo';
+
+  @override
+  String get cameraNotAllowedTitle => 'The camera is not allowed';
+
+  @override
+  String get cameraNotAllowedBody =>
+      'To take photos of your papers, this app needs to use the camera. Open the settings, choose Permissions, then allow the Camera. Photos stay on this phone.';
+
+  @override
+  String get openSettings => 'Open settings';
+
+  @override
+  String get cameraError =>
+      'The camera could not start. Please close it and try again.';
+
+  @override
+  String get photoUnreadable =>
+      'This photo could not be read. Please take it again.';
+
+  @override
+  String discardPhotosTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Throw away these photos?',
+      one: 'Throw away this photo?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get discardPhotosBody => 'Nothing has been saved yet.';
+
+  @override
+  String get keepPhotos => 'Keep the photos';
+
+  @override
+  String get throwAway => 'Throw away';
+
+  @override
+  String get saveCorners => 'Save corners';
+
+  @override
+  String get notSavedLocked =>
+      'The app locked, so nothing was saved. Please unlock and try again.';
+
+  @override
+  String get couldNotProcessPage =>
+      'The clean copy of this page could not be made. Your original photo is safe.';
 }

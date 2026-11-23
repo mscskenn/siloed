@@ -14,7 +14,7 @@
 import 'dart:async';
 import 'dart:collection';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import '../core/vault/vault.dart';
 import '../domain/document_repository.dart';
@@ -263,24 +263,34 @@ class ProcessingQueue {
     } on StateError {
       return; // gone
     }
-    final targets = <(String, String)>[
+    final isFullJob = job.pageOriginalBlobId == null;
+    final targets = <(String, String, List<double>?)>[
       for (final p in doc.pages)
         if (_kindOf(p.originalMime) != null &&
-            (job.pageOriginalBlobId != null ? p.originalBlobId == job.pageOriginalBlobId : p.thumbBlobId == null))
-          (p.originalBlobId, p.originalMime),
+            (!isFullJob ? p.originalBlobId == job.pageOriginalBlobId : p.thumbBlobId == null))
+          // A full job honours corners the user already set (the capture flow
+          // saves them with the page); a single-page redo detects unless it
+          // was given corners.
+          (p.originalBlobId, p.originalMime, isFullJob ? p.corners : null),
     ];
-    for (final (originalId, mime) in targets) {
-      await _processPage(job.documentId, originalId, mime, job.corners);
+    for (final (originalId, mime, stored) in targets) {
+      await _processPage(job.documentId, originalId, mime, job.corners, stored);
     }
     if (targets.isNotEmpty) await _suggestDate(job.documentId);
   }
 
-  Future<void> _processPage(String docId, String originalId, String mime, Corners? userCorners) async {
+  Future<void> _processPage(
+    String docId,
+    String originalId,
+    String mime,
+    Corners? userCorners,
+    List<double>? storedCorners,
+  ) async {
     final created = <String>[];
     try {
       final r = _kindOf(mime) == _Kind.pdf
           ? await _computePdf(originalId, created)
-          : await _computeImage(originalId, _kindOf(mime)!, userCorners, created);
+          : await _computeImage(originalId, _kindOf(mime)!, userCorners, storedCorners, created);
       final old = await _apply(docId, originalId, r);
       if (old == null) {
         // The document or the page is gone: nothing may point at what we made.
@@ -295,18 +305,41 @@ class ProcessingQueue {
     }
   }
 
-  Future<_PageResult> _computeImage(String originalId, _Kind kind, Corners? userCorners, List<String> created) async {
+  Future<_PageResult> _computeImage(
+    String originalId,
+    _Kind kind,
+    Corners? userCorners,
+    List<double>? storedCorners,
+    List<String> created,
+  ) async {
+    final clock = Stopwatch()..start();
+    int lap() {
+      final ms = clock.elapsedMilliseconds;
+      clock.reset();
+      return ms;
+    }
+
     final original = await _vault.blobs.get(originalId);
     final working = kind == _Kind.heic ? await _heic.toJpeg(original) : original;
     final size = await _thumbs.sizeOf(working);
+    final sizeMs = lap();
 
+    var detectNote = 'skipped';
     final Corners corners;
     final bool check;
+    // Corners the user set in the capture flow: used as they are, no detection.
+    final saved = userCorners == null && storedCorners != null
+        ? Corners.fromNormalized(storedCorners, size.width, size.height)
+        : null;
     if (userCorners != null) {
       corners = userCorners;
       check = false;
+    } else if (saved != null && isConvexQuadInOrder(saved.xy)) {
+      corners = saved;
+      check = false;
     } else {
       final det = await _edges.detect(working);
+      detectNote = '${lap()}ms';
       if (isConvexQuadInOrder(det.corners.xy)) {
         corners = det.corners;
         check = det.usedFallback;
@@ -317,13 +350,24 @@ class ProcessingQueue {
       }
     }
 
+    lap();
     final cleaned = await _cleanup.clean(working, corners);
     final cleanedId = await _vault.blobs.put(cleaned);
     created.add(cleanedId);
+    final cleanMs = lap();
     final thumb = await _thumbs.fromImage(cleaned);
     final thumbId = await _vault.blobs.put(thumb);
     created.add(thumbId);
+    final thumbMs = lap();
     final text = (await _ocr.readImage(cleaned)).text;
+    final ocrMs = lap();
+    if (kDebugMode) {
+      // For the phone session: times only, no content, a short id prefix.
+      debugPrint(
+        'queue timing page ${originalId.replaceAll('-', '').padRight(6, '0').substring(0, 6)}: '
+        'sizeOf=${sizeMs}ms detect=$detectNote cleanup=${cleanMs}ms thumb=${thumbMs}ms ocr=${ocrMs}ms',
+      );
+    }
     return _PageResult(
       cleanedBlobId: cleanedId,
       thumbBlobId: thumbId,

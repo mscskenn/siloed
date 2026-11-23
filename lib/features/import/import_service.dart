@@ -11,10 +11,15 @@ import 'mime_sniffer.dart';
 /// A file the user picked, read into memory. The original name is used only
 /// for messages; it is not stored.
 class PickedFile {
-  const PickedFile({required this.name, required this.bytes});
+  const PickedFile({required this.name, required this.bytes, this.corners});
 
   final String name;
   final Uint8List bytes;
+
+  /// Corners the user set (the capture flow): 8 numbers for TL, TR, BR, BL,
+  /// each 0..1 of the STORED image's width and height, in the same format as
+  /// `DocPage.corners`. Images only. Null: the processing queue detects them.
+  final List<double>? corners;
 }
 
 /// Largest file that can be imported: the blob store's limit (100 MB).
@@ -107,6 +112,22 @@ class ImportService {
         );
       }
     }
+    for (final i in items) {
+      final c = i.file.corners;
+      if (c == null) continue;
+      if (!isImageMime(i.mime)) {
+        throw ArgumentError.value(c, 'corners', 'only images can have corners');
+      }
+      if (c.length != 8 ||
+          c.any((v) => !(v >= 0 && v <= 1)) ||
+          !isConvexQuadInOrder(c)) {
+        throw ArgumentError.value(
+          c,
+          'corners',
+          'must be 8 numbers in 0..1, a convex quad in order TL, TR, BR, BL',
+        );
+      }
+    }
     if (asOneDocument && items.any((i) => !isImageMime(i.mime))) {
       throw ArgumentError.value(
         asOneDocument,
@@ -154,7 +175,17 @@ class ImportService {
         _requireOpen();
         final blobId = await _vault.blobs.put(item.file.bytes);
         written.add(blobId);
-        pages.add(DocPage(originalBlobId: blobId, originalMime: item.mime));
+        pages.add(
+          DocPage(
+            originalBlobId: blobId,
+            originalMime: item.mime,
+            // Corners the user set are kept as they are; the queue then does
+            // not run the detector for this page.
+            corners: item.file.corners == null
+                ? null
+                : List<double>.of(item.file.corners!),
+          ),
+        );
         if (item.mime == mimePdf) pdfBlobId = blobId;
       }
       doc = KeeperDocument(

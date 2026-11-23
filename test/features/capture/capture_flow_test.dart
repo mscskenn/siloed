@@ -1,0 +1,529 @@
+// Task 16 widget tests through the production startup path (DocKeeperApp):
+// unlock, Add document, Take a photo with a fake camera, Check corners, Add
+// page, Save document, in English and in Tagalog, plus the edge cases.
+import 'dart:async';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:dockeeper/ai/cleanup_engine.dart';
+import 'package:dockeeper/ai/edge_detector.dart';
+import 'package:dockeeper/app.dart';
+import 'package:dockeeper/core/vault/vault.dart';
+import 'package:dockeeper/domain/document_repository.dart';
+import 'package:dockeeper/domain/models.dart';
+import 'package:dockeeper/features/capture/camera_port.dart';
+import 'package:dockeeper/features/capture/capture_flow.dart';
+import 'package:dockeeper/features/capture/open_settings.dart';
+import 'package:dockeeper/l10n/app_localizations.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../import/import_fakes.dart';
+import '../ui_helpers.dart';
+import 'capture_fakes.dart';
+
+void main() {
+  late Harness h;
+  late SecretKey dataKey;
+  late FakeCamera camera;
+  late FakeEdgeDetector detector;
+  late List<RecordingQueue> queues;
+  late List<MethodCall> deviceCalls;
+
+  setUp(() {
+    h = Harness();
+    camera = FakeCamera([]);
+    detector = FakeEdgeDetector();
+    queues = [];
+    deviceCalls = [];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel(deviceChannelName), (
+          call,
+        ) async {
+          deviceCalls.add(call);
+          return null;
+        });
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel(deviceChannelName), null);
+    h.dispose();
+  });
+
+  AppLocalizations l10n(String lang) => lookupAppLocalizations(Locale(lang));
+
+  Future<void> pumpApp(WidgetTester tester, {String lang = 'en'}) async {
+    setWindow(tester);
+    final l = l10n(lang);
+    await tester.runAsync(() async => dataKey = (await h.seed()).dataKey);
+    await tester.pumpWidget(
+      DocKeeperApp(
+        key: UniqueKey(),
+        rootDir: h.root,
+        cacheDir: h.cache,
+        nowMs: () => h.now,
+        kdf: fastKdf,
+        runKdf: immediateRunner,
+        locale: Locale(lang),
+        biometric: h.biometric,
+        filePicker: FakePicker(h.cache),
+        queueFactory: (v, d) {
+          final q = RecordingQueue(v, d);
+          queues.add(q);
+          return q;
+        },
+        edgeDetectorFactory: () => detector,
+        cameraFactory: (_) => camera,
+      ),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+    await typeInto(tester, l.masterPassword, testPassword);
+    await tapLabel(tester, l.unlock);
+    await waitFor(tester, () => find.text(l.documentsTitle).evaluate().isNotEmpty);
+    await tester.pumpAndSettle();
+  }
+
+  /// Add document -> Take a photo; waits for the viewfinder.
+  Future<void> openCamera(WidgetTester tester, String lang) async {
+    final l = l10n(lang);
+    await tapLabel(tester, l.addDocument);
+    await tester.pumpAndSettle();
+    await tapLabel(tester, l.takePhoto);
+    await waitFor(
+      tester,
+      () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// Taps the shutter and waits until the Check corners screen shows.
+  Future<void> shoot(WidgetTester tester, String lang) async {
+    final l = l10n(lang);
+    await tester.tap(find.widgetWithText(FilledButton, l.takePhoto));
+    await tester.pump();
+    await waitFor(
+      tester,
+      () =>
+          find.text(l.checkCorners).evaluate().isNotEmpty ||
+          find.text(l.findCorners).evaluate().isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder handle(int i) => find.byKey(ValueKey('corner-handle-$i'));
+
+  Future<List<KeeperDocument>> storedDocs(WidgetTester tester) => tester.runAsync(() async {
+    final vault = Vault.open(h.root, dataKey, deviceId: 'check');
+    return DocumentRepository(vault).loadAll();
+  }).then((v) => v!);
+
+  Future<List<Uint8List>> originalsOf(WidgetTester tester, KeeperDocument d) => tester.runAsync(() async {
+    final vault = Vault.open(h.root, dataKey, deviceId: 'check');
+    return [for (final p in d.pages) await vault.blobs.get(p.originalBlobId)];
+  }).then((v) => v!);
+
+  Future<int> blobCount(WidgetTester tester) => tester.runAsync(() async {
+    final vault = Vault.open(h.root, dataKey, deviceId: 'check');
+    return (await vault.blobs.listIds()).length;
+  }).then((v) => v!);
+
+  for (final lang in ['en', 'tl']) {
+    group('capture flow in $lang', () {
+      testWidgets('two photos become one document with two pages', (tester) async {
+        final l = l10n(lang);
+        final a = jpegOf(120, 160, seed: 1), b = jpegOf(120, 160, seed: 2);
+        camera.shots.addAll([a, b]);
+        await pumpApp(tester, lang: lang);
+        await openCamera(tester, lang);
+        expect(find.text(l.pageN(1)), findsOneWidget);
+
+        await shoot(tester, lang);
+        expect(find.text(l.checkCorners), findsOneWidget);
+        expect(find.text(l.checkCornersBody), findsOneWidget);
+        expect(find.text(l.pageXofY(1, 1)), findsOneWidget);
+
+        await tapLabel(tester, l.addPage);
+        await waitFor(
+          tester,
+          () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty,
+        );
+        expect(find.text(l.pageN(2)), findsOneWidget, reason: 'the camera says which page');
+        await shoot(tester, lang);
+        expect(find.text(l.pageXofY(2, 2)), findsOneWidget);
+        expect(find.text(l.pageN(1)), findsOneWidget);
+        expect(find.text(l.pageN(2)), findsOneWidget);
+        expect(await blobCount(tester), 0, reason: 'nothing is written before Save');
+
+        await tapLabel(tester, l.saveDocument);
+        await waitFor(tester, () => find.text(l.documentsTitle).evaluate().isNotEmpty);
+        await tester.pumpAndSettle();
+        await settleIo(tester);
+
+        final docs = await storedDocs(tester);
+        expect(docs, hasLength(1));
+        final d = docs.single;
+        expect(d.pages, hasLength(2));
+        // The originals are the camera's bytes, in order.
+        expect(await originalsOf(tester, d), [a, b]);
+        for (final p in d.pages) {
+          expect(p.originalMime, 'image/jpeg');
+          expect(p.needsCornerCheck, isFalse);
+          final c = p.corners!;
+          final expected = [10 / 120, 10 / 160, 110 / 120, 12 / 160, 108 / 120, 150 / 160, 12 / 120, 148 / 160];
+          for (var i = 0; i < 8; i++) {
+            expect(c[i], closeTo(expected[i], 1e-9), reason: 'corner value $i');
+          }
+        }
+        expect(queues.last.enqueued, [d.id], reason: 'enqueued exactly once');
+        expect(detector.calls, 2);
+        expect(detector.disposed, 1, reason: 'one detector per flow, disposed at the end');
+        expect(camera.disposed, camera.opened);
+        expect(countCaptureTempFiles(h.cache), 0);
+      });
+    });
+  }
+
+  group('the viewfinder', () {
+    testWidgets('the shutter is disabled while a shot is being taken', (tester) async {
+      camera.shots.add(jpegOf(120, 160));
+      camera.shotGate = Completer<void>();
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      final shutter = find.widgetWithText(FilledButton, 'Take a photo');
+      await tester.tap(shutter);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(shutter).onPressed, isNull);
+      await tester.tap(shutter, warnIfMissed: false);
+      await tester.pump();
+      expect(camera.taken, 1);
+      camera.shotGate!.complete();
+      await waitFor(tester, () => find.text('Check the corners').evaluate().isNotEmpty);
+    });
+
+    testWidgets('Cancel with no photo returns to the documents', (tester) async {
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Documents'), findsOneWidget);
+      expect(camera.disposed, camera.opened);
+      expect(await storedDocs(tester), isEmpty);
+    });
+
+    testWidgets('no auto-lock while it is open; the timer restarts afterwards', (tester) async {
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      h.now += 200 * 1000;
+      await tester.pump(const Duration(seconds: 6));
+      expect(find.byKey(const ValueKey('fake-preview')), findsOneWidget);
+      await shoot(tester, 'en');
+      expect(find.text('Check the corners'), findsOneWidget);
+      // Normal in-app use again: a long idle time locks.
+      h.now += 91 * 1000;
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
+    });
+
+    testWidgets('permission denied: explanation, Open settings, retry on resume', (tester) async {
+      camera.openError = const CameraProblem(CameraProblemKind.permissionDenied, 'CameraAccessDenied');
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await tapLabel(tester, 'Add document');
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Take a photo');
+      await waitFor(tester, () => find.text('The camera is not allowed').evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n('en').cameraNotAllowedBody), findsOneWidget);
+      expect(find.text('Open settings'), findsOneWidget);
+      expect(find.text('Cancel'), findsWidgets);
+
+      await tester.tap(find.text('Open settings'));
+      await tester.pump();
+      expect(deviceCalls.map((c) => c.method), ['openAppSettings']);
+
+      // The person allows the camera in the settings and comes back.
+      camera.openError = null;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await waitFor(
+        tester,
+        () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty,
+      );
+      expect(find.text('The camera is not allowed'), findsNothing);
+    });
+
+    testWidgets('permission denied in Tagalog shows the Tagalog explanation', (tester) async {
+      camera.openError = const CameraProblem(CameraProblemKind.permissionDenied);
+      await pumpApp(tester, lang: 'tl');
+      await tapLabel(tester, l10n('tl').addDocument);
+      await tester.pumpAndSettle();
+      await tapLabel(tester, l10n('tl').takePhoto);
+      await waitFor(
+        tester,
+        () => find.text(l10n('tl').openSettings).evaluate().isNotEmpty,
+      );
+      expect(find.text(l10n('tl').cameraNotAllowedBody), findsOneWidget);
+    });
+
+    testWidgets('another camera error: plain words and Cancel, no settings button', (tester) async {
+      camera.openError = const CameraProblem(CameraProblemKind.failed, 'cameraNotFound');
+      await pumpApp(tester);
+      await tapLabel(tester, 'Add document');
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Take a photo');
+      await waitFor(tester, () => find.text(l10n('en').cameraError).evaluate().isNotEmpty);
+      await tester.pumpAndSettle();
+      expect(find.text('Open settings'), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Documents'), findsOneWidget);
+    });
+  });
+
+  group('Check corners', () {
+    testWidgets('a detector that gave up: Find the corners, full frame', (tester) async {
+      detector.result = (_) => EdgeDetection(Corners.fullFrame(120, 160), 0.2, true);
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      expect(find.text('Find the corners'), findsOneWidget);
+      expect(find.text(l10n('en').findCornersBody), findsOneWidget);
+      expect(find.text('Check the corners'), findsNothing);
+      await tapLabel(tester, 'Save document');
+      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await settleIo(tester);
+      expect((await storedDocs(tester)).single.pages.single.corners, [0, 0, 1, 0, 1, 1, 0, 1]);
+    });
+
+    testWidgets('a detector answer that is not a quad in order becomes the full frame', (tester) async {
+      detector.result = (_) => EdgeDetection(Corners([10, 10, 110, 150, 110, 10, 10, 150]), 0.95, false);
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      expect(find.text('Find the corners'), findsOneWidget);
+      await tapLabel(tester, 'Save document');
+      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await settleIo(tester);
+      expect((await storedDocs(tester)).single.pages.single.corners, [0, 0, 1, 0, 1, 1, 0, 1]);
+    });
+
+    testWidgets('a photo the detector cannot read is discarded with a plain message', (tester) async {
+      detector.throwWith = const UnsupportedImageException('bad');
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await tester.tap(find.widgetWithText(FilledButton, 'Take a photo'));
+      await tester.pump();
+      await waitFor(tester, () => find.text(l10n('en').photoUnreadable).evaluate().isNotEmpty);
+      expect(find.byKey(const ValueKey('fake-preview')), findsOneWidget, reason: 'back to the camera');
+      expect(find.text('Check the corners'), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await storedDocs(tester), isEmpty);
+      expect(await blobCount(tester), 0);
+    });
+
+    testWidgets('dragging a corner is saved; Use whole photo resets all four', (tester) async {
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      await tester.drag(handle(0), const Offset(-20, -20));
+      await tester.pump();
+      await tapLabel(tester, 'Save document');
+      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await settleIo(tester);
+      final c = (await storedDocs(tester)).single.pages.single.corners!;
+      expect(c[0], lessThan(10 / 120), reason: 'top-left moved left');
+      expect(c[1], lessThan(10 / 160), reason: 'and up');
+      expect(c[2], closeTo(110 / 120, 1e-9), reason: 'the others did not move');
+      expect(c[7], closeTo(148 / 160, 1e-9));
+    });
+
+    testWidgets('Use whole photo puts the corners on the photo edges', (tester) async {
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      await tapLabel(tester, 'Use whole photo');
+      await tapLabel(tester, 'Save document');
+      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await settleIo(tester);
+      expect((await storedDocs(tester)).single.pages.single.corners, [0, 0, 1, 0, 1, 1, 0, 1]);
+    });
+
+    testWidgets('a photo with EXIF orientation 6: corners are saved in the stored frame', (tester) async {
+      // Stored 160x120, shown upright as 120x160.
+      detector.result = (_) => EdgeDetection(Corners([16, 12, 144, 14, 140, 108, 20, 110]), 0.9, false);
+      camera.shots.add(jpegOf(160, 120, orientation: 6));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      await tapLabel(tester, 'Save document');
+      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await settleIo(tester);
+      final c = (await storedDocs(tester)).single.pages.single.corners!;
+      final expected = [16 / 160, 12 / 120, 144 / 160, 14 / 120, 140 / 160, 108 / 120, 20 / 160, 110 / 120];
+      for (var i = 0; i < 8; i++) {
+        expect(c[i], closeTo(expected[i], 1e-9), reason: 'corner value $i');
+      }
+    });
+
+    testWidgets('Retake discards the shot; cancelling the camera leaves nothing', (tester) async {
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      await tapLabel(tester, 'Retake');
+      await waitFor(
+        tester,
+        () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty,
+      );
+      expect(find.text('Page 1'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Documents'), findsOneWidget);
+      expect(await storedDocs(tester), isEmpty);
+      expect(await blobCount(tester), 0);
+    });
+
+    testWidgets('Retake on a chosen page replaces that page, keeping the order', (tester) async {
+      final a = jpegOf(120, 160, seed: 1), b = jpegOf(120, 160, seed: 2), c = jpegOf(120, 160, seed: 3);
+      camera.shots.addAll([a, b, c]);
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      await tapLabel(tester, 'Add page');
+      await waitFor(tester, () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty);
+      await shoot(tester, 'en');
+      // Choose page 1 and retake it.
+      await tapLabel(tester, 'Page 1');
+      await tester.pump();
+      expect(find.text('Page 1 of 2'), findsOneWidget);
+      await tapLabel(tester, 'Retake');
+      await waitFor(tester, () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty);
+      expect(find.text('Page 1'), findsOneWidget);
+      await shoot(tester, 'en');
+      expect(find.text('Page 1 of 2'), findsOneWidget);
+      await tapLabel(tester, 'Save document');
+      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await settleIo(tester);
+      final d = (await storedDocs(tester)).single;
+      expect(await originalsOf(tester, d), [c, b]);
+    });
+
+    testWidgets('Cancel asks first; Keep carries on, Throw away saves nothing', (tester) async {
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Throw away this photo?'), findsOneWidget);
+      await tester.tap(find.text('Keep the photos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Check the corners'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Throw away'));
+      await tester.pumpAndSettle();
+      expect(find.text('Documents'), findsOneWidget);
+      expect(await storedDocs(tester), isEmpty);
+      expect(await blobCount(tester), 0);
+      expect(detector.disposed, 1);
+    });
+
+    testWidgets('Save after the importer stopped: plain message, nothing saved', (tester) async {
+      // The flow on its own, on a session this test can reach.
+      final own = Harness(
+        queueFactory: (v, d) => RecordingQueue(v, d),
+        edgeDetectorFactory: () => detector,
+      );
+      addTearDown(own.dispose);
+      camera.shots.add(jpegOf(120, 160));
+      await tester.runAsync(() async {
+        await own.seed();
+        await own.session.unlock(testPassword);
+      });
+      await pumpScreen(
+        tester,
+        CaptureFlowScreen(session: own.session, cameraFactory: (_) => camera),
+      );
+      await waitFor(tester, () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty);
+      await shoot(tester, 'en');
+      // The vault locks under the screen: the importer stops taking documents.
+      await tester.runAsync(() => own.session.services!.importer.close());
+      await tapLabel(tester, 'Save document');
+      await waitFor(tester, () => find.text(l10n('en').notSavedLocked).evaluate().isNotEmpty);
+      expect(find.text('Check the corners'), findsOneWidget);
+      final saved = await tester.runAsync(() async {
+        final vault = own.session.vault!;
+        return (
+          await DocumentRepository(vault).loadAll(),
+          await vault.blobs.listIds(),
+        );
+      });
+      expect(saved!.$1, isEmpty);
+      expect(saved.$2, isEmpty);
+    });
+
+    testWidgets('a lock while reviewing drops the photos and writes nothing', (tester) async {
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      h.now += 91 * 1000;
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      await settleIo(tester);
+      expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
+      expect(find.text('Check the corners'), findsNothing);
+      expect(detector.disposed, 1);
+      expect(await blobCount(tester), 0);
+      expect(await storedDocs(tester), isEmpty);
+    });
+  });
+
+  group('layout', () {
+    for (final lang in ['en', 'tl']) {
+      testWidgets('review at 360 dp and 1.3x text in $lang: no overflow, big tap targets', (tester) async {
+        final l = l10n(lang);
+        camera.shots.addAll([jpegOf(120, 160, seed: 1), jpegOf(120, 160, seed: 2), jpegOf(120, 160, seed: 3)]);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpApp(tester, lang: lang);
+        await openCamera(tester, lang);
+        await shoot(tester, lang);
+        await tapLabel(tester, l.addPage);
+        await waitFor(tester, () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty);
+        await shoot(tester, lang);
+        await tapLabel(tester, l.addPage);
+        await waitFor(tester, () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty);
+        await shoot(tester, lang);
+        expect(tester.takeException(), isNull);
+        expectLabelledAndBigEnough(tester);
+        for (var i = 0; i < 4; i++) {
+          final s = tester.getSize(handle(i));
+          expect(s.width, greaterThanOrEqualTo(48));
+          expect(s.height, greaterThanOrEqualTo(48));
+        }
+      });
+    }
+
+    testWidgets('the viewfinder at 360 dp and 1.3x text has no overflow and a 58 dp shutter', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester, lang: 'tl');
+      await openCamera(tester, 'tl');
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.widgetWithText(FilledButton, l10n('tl').takePhoto)).height, greaterThanOrEqualTo(58));
+      expectLabelledAndBigEnough(tester);
+    });
+  });
+}

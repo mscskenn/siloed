@@ -559,6 +559,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done'**
   String get importDone;
+
+  /// Top right of the Check corners screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {x} of {y}'**
+  String pageXofY(int x, int y);
+
+  /// Title of the Check corners screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the corners'**
+  String get checkCorners;
+
+  /// Line under the title of the Check corners screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the circles onto the corners of the paper.'**
+  String get checkCornersBody;
+
+  /// Title of the Check corners screen when the edges were not found.
+  ///
+  /// In en, this message translates to:
+  /// **'Find the corners'**
+  String get findCorners;
+
+  /// Line under the title when the edges were not found.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find the edges. Drag the circles onto the corners of the paper.'**
+  String get findCornersBody;
+
+  /// Screen reader label of the top-left corner handle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move top-left corner'**
+  String get moveCornerTL;
+
+  /// Screen reader label of the top-right corner handle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move top-right corner'**
+  String get moveCornerTR;
+
+  /// Screen reader label of the bottom-right corner handle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move bottom-right corner'**
+  String get moveCornerBR;
+
+  /// Screen reader label of the bottom-left corner handle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move bottom-left corner'**
+  String get moveCornerBL;
+
+  /// Label under a page thumbnail, and the page caption on the camera screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {n}'**
+  String pageN(int n);
+
+  /// Tile that opens the camera for one more page of the same document.
+  ///
+  /// In en, this message translates to:
+  /// **'Add page'**
+  String get addPage;
+
+  /// Button that puts the four corners on the edges of the photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Use whole photo'**
+  String get useWholePhoto;
+
+  /// Button that throws away the current photo and opens the camera again.
+  ///
+  /// In en, this message translates to:
+  /// **'Retake'**
+  String get retake;
+
+  /// Button that saves the photos taken as one document.
+  ///
+  /// In en, this message translates to:
+  /// **'Save document'**
+  String get saveDocument;
+
+  /// Main button of the add-document sheet, and the shutter button on the camera screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get takePhoto;
+
+  /// Title when the phone has not given the app the camera permission.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera is not allowed'**
+  String get cameraNotAllowedTitle;
+
+  /// Explains how to allow the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'To take photos of your papers, this app needs to use the camera. Open the settings, choose Permissions, then allow the Camera. Photos stay on this phone.'**
+  String get cameraNotAllowedBody;
+
+  /// Button that opens the phone's settings page of this app.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get openSettings;
+
+  /// Shown when the camera fails for any other reason.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera could not start. Please close it and try again.'**
+  String get cameraError;
+
+  /// Shown when a photo taken cannot be opened; the photo is discarded.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo could not be read. Please take it again.'**
+  String get photoUnreadable;
+
+  /// Title of the question when Cancel is tapped after photos were taken.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Throw away this photo?} other{Throw away these photos?}}'**
+  String discardPhotosTitle(int count);
+
+  /// Body of the throw-away question.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has been saved yet.'**
+  String get discardPhotosBody;
+
+  /// Button that closes the throw-away question and keeps working.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the photos'**
+  String get keepPhotos;
+
+  /// Button that discards the photos taken.
+  ///
+  /// In en, this message translates to:
+  /// **'Throw away'**
+  String get throwAway;
+
+  /// Button on the Check corners screen of an existing page.
+  ///
+  /// In en, this message translates to:
+  /// **'Save corners'**
+  String get saveCorners;
+
+  /// Shown when the app locked while saving or changing a page.
+  ///
+  /// In en, this message translates to:
+  /// **'The app locked, so nothing was saved. Please unlock and try again.'**
+  String get notSavedLocked;
+
+  /// Shown when redoing a page after a corner change failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The clean copy of this page could not be made. Your original photo is safe.'**
+  String get couldNotProcessPage;
 }
 
 class _AppLocalizationsDelegate

@@ -285,4 +285,104 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get importDone => 'Tapos na';
+
+  @override
+  String pageXofY(int x, int y) {
+    return 'Pahina $x sa $y';
+  }
+
+  @override
+  String get checkCorners => 'Suriin ang mga sulok';
+
+  @override
+  String get checkCornersBody =>
+      'I-drag ang mga bilog papunta sa mga sulok ng papel.';
+
+  @override
+  String get findCorners => 'Hanapin ang mga sulok';
+
+  @override
+  String get findCornersBody =>
+      'Hindi namin nakita ang gilid. I-drag ang mga bilog papunta sa mga sulok ng papel.';
+
+  @override
+  String get moveCornerTL => 'Ilipat ang kaliwang itaas na sulok';
+
+  @override
+  String get moveCornerTR => 'Ilipat ang kanang itaas na sulok';
+
+  @override
+  String get moveCornerBR => 'Ilipat ang kanang ibabang sulok';
+
+  @override
+  String get moveCornerBL => 'Ilipat ang kaliwang ibabang sulok';
+
+  @override
+  String pageN(int n) {
+    return 'Pahina $n';
+  }
+
+  @override
+  String get addPage => 'Magdagdag ng pahina';
+
+  @override
+  String get useWholePhoto => 'Gamitin ang buong litrato';
+
+  @override
+  String get retake => 'Kunan ulit';
+
+  @override
+  String get saveDocument => 'I-save ang dokumento';
+
+  @override
+  String get takePhoto => 'Kumuha ng litrato';
+
+  @override
+  String get cameraNotAllowedTitle => 'Hindi pinapayagan ang camera';
+
+  @override
+  String get cameraNotAllowedBody =>
+      'Para makakuha ng litrato ng mga papel mo, kailangang magamit ng app na ito ang camera. Buksan ang settings, piliin ang Permissions, at payagan ang Camera. Nananatili sa teleponong ito ang mga litrato.';
+
+  @override
+  String get openSettings => 'Buksan ang settings';
+
+  @override
+  String get cameraError =>
+      'Hindi nabuksan ang camera. Pakisara ito at subukan ulit.';
+
+  @override
+  String get photoUnreadable =>
+      'Hindi mabasa ang litratong ito. Pakikuha ulit.';
+
+  @override
+  String discardPhotosTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Itatapon ba ang mga litratong ito?',
+      one: 'Itatapon ba ang litratong ito?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get discardPhotosBody => 'Wala pang na-save.';
+
+  @override
+  String get keepPhotos => 'Itago ang mga litrato';
+
+  @override
+  String get throwAway => 'Itapon';
+
+  @override
+  String get saveCorners => 'I-save ang mga sulok';
+
+  @override
+  String get notSavedLocked =>
+      'Nag-lock ang app kaya walang na-save. Pakibuksan at subukan ulit.';
+
+  @override
+  String get couldNotProcessPage =>
+      'Hindi nagawa ang nilinis na kopya ng pahinang ito. Ligtas ang orihinal na litrato mo.';
 }

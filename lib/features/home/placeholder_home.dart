@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../common/primary_button.dart';
+import '../capture/camera_port.dart';
+import '../capture/capture_flow.dart';
 import '../common/secondary_button.dart';
 import '../import/add_document_sheet.dart';
 import '../import/file_picker_port.dart';
@@ -17,15 +19,26 @@ class PlaceholderHome extends StatelessWidget {
     super.key,
     required this.session,
     required this.picker,
+    required this.cameraFactory,
   });
 
   final SessionController session;
   final FilePickerPort picker;
+  final CameraPortFactory cameraFactory;
 
   Future<void> _add(BuildContext context) async {
     final choice = await showAddDocumentSheet(context);
     if (choice == null || !context.mounted) return;
     switch (choice) {
+      case AddDocumentChoice.takePhoto:
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => CaptureFlowScreen(
+              session: session,
+              cameraFactory: cameraFactory,
+            ),
+          ),
+        );
       case AddDocumentChoice.fromPhone:
         await Navigator.of(context).push<void>(
           MaterialPageRoute(
