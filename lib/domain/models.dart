@@ -17,6 +17,10 @@ class DocPage {
   String ocrText;
   bool needsCornerCheck;
 
+  /// Set when processing this page failed (exception type plus message); cleared
+  /// by a later success.
+  String? processingError;
+
   DocPage({
     required this.originalBlobId,
     required this.originalMime,
@@ -25,6 +29,7 @@ class DocPage {
     this.corners,
     this.ocrText = '',
     this.needsCornerCheck = false,
+    this.processingError,
   });
 
   Map<String, dynamic> toJson() => {
@@ -35,6 +40,7 @@ class DocPage {
         'corners': corners,
         'ocrText': ocrText,
         'needsCornerCheck': needsCornerCheck,
+        'processingError': processingError,
       };
 
   factory DocPage.fromJson(Map<String, dynamic> j) => DocPage(
@@ -45,6 +51,7 @@ class DocPage {
         corners: _corners(j['corners']),
         ocrText: reqString(j, 'ocrText'),
         needsCornerCheck: reqBool(j, 'needsCornerCheck'),
+        processingError: optString(j, 'processingError'),
       );
 
   static List<double>? _corners(Object? v) {
@@ -74,6 +81,9 @@ class KeeperDocument {
   int? documentDateMs;
   int addedAtMs;
   String? suggestedDateIso;
+
+  /// True when day and month of [suggestedDateIso] could be swapped; the UI warns.
+  bool suggestedDateAmbiguous;
   int? deletedAtMs;
 
   KeeperDocument({
@@ -86,6 +96,7 @@ class KeeperDocument {
     this.documentDateMs,
     required this.addedAtMs,
     this.suggestedDateIso,
+    this.suggestedDateAmbiguous = false,
     this.deletedAtMs,
   });
 
@@ -102,6 +113,7 @@ class KeeperDocument {
         'documentDateMs': documentDateMs,
         'addedAtMs': addedAtMs,
         'suggestedDateIso': suggestedDateIso,
+        'suggestedDateAmbiguous': suggestedDateAmbiguous,
         'deletedAtMs': deletedAtMs,
       };
 
@@ -125,6 +137,9 @@ class KeeperDocument {
       documentDateMs: optInt(j, 'documentDateMs'),
       addedAtMs: reqInt(j, 'addedAtMs'),
       suggestedDateIso: optString(j, 'suggestedDateIso'),
+      suggestedDateAmbiguous: j['suggestedDateAmbiguous'] == null
+          ? false
+          : reqBool(j, 'suggestedDateAmbiguous'),
       deletedAtMs: optInt(j, 'deletedAtMs'),
     );
   }

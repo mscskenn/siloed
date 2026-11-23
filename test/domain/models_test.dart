@@ -86,4 +86,34 @@ void main() {
           throwsFormatException);
     });
   });
+
+  group('Task 14 fields', () {
+    test('processingError and suggestedDateAmbiguous round trip', () {
+      final d = sampleDoc('a', pages: [
+        DocPage(
+            originalBlobId: 'o1',
+            originalMime: 'image/jpeg',
+            processingError: 'StateError: boom')
+      ])
+        ..suggestedDateIso = '2026-03-04'
+        ..suggestedDateAmbiguous = true;
+      final back = KeeperDocument.fromJson(d.toJson());
+      expect(back.pages.single.processingError, 'StateError: boom');
+      expect(back.suggestedDateAmbiguous, isTrue);
+      expect(back.suggestedDateIso, '2026-03-04');
+    });
+
+    test('an old body without the new keys decodes to the defaults', () {
+      final body = sampleDoc('a').toJson()..remove('suggestedDateAmbiguous');
+      ((body['pages'] as List).single as Map).remove('processingError');
+      final back = KeeperDocument.fromJson(body);
+      expect(back.suggestedDateAmbiguous, isFalse);
+      expect(back.pages.single.processingError, isNull);
+    });
+
+    test('a wrong-typed new key is rejected', () {
+      final body = sampleDoc('a').toJson()..['suggestedDateAmbiguous'] = 'yes';
+      expect(() => KeeperDocument.fromJson(body), throwsFormatException);
+    });
+  });
 }

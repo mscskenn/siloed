@@ -243,4 +243,50 @@ void main() {
         body: {'v': 1}));
     await expectLater(repo.loadAll(), throwsFormatException);
   });
+
+  group('get and update', () {
+    test('get returns the document; unknown id and tombstone throw', () async {
+      await repo.save(sampleDoc('a-1'));
+      expect((await repo.get('a-1')).id, 'a-1');
+      await expectLater(repo.get('nope'), throwsStateError);
+      await vault.records.tombstone('a-1', nowMs: 5, deviceId: 'dev-test');
+      await expectLater(repo.get('a-1'), throwsStateError);
+    });
+
+    test('update applies the change and saves it', () async {
+      await repo.save(sampleDoc('a-1'));
+      final r = await repo.update('a-1', (d) => d.source = 'import');
+      expect(r!.source, 'import');
+      expect((await repo.get('a-1')).source, 'import');
+    });
+
+    test('update returns null for a missing document or a tombstone', () async {
+      expect(await repo.update('nope', (d) => d.source = 'x'), isNull);
+      await repo.save(sampleDoc('a-1'));
+      await vault.records.tombstone('a-1', nowMs: 5, deviceId: 'dev-test');
+      expect(await repo.update('a-1', (d) => d.source = 'x'), isNull);
+    });
+
+    test('concurrent updates are serialised: no lost update', () async {
+      await repo.save(sampleDoc('a-1'));
+      await Future.wait([
+        for (var i = 0; i < 10; i++)
+          repo.update('a-1', (d) => d.total = '${d.total}.'),
+      ]);
+      expect((await repo.get('a-1')).total, '12.50${'.' * 10}');
+    });
+
+    test('a throwing change saves nothing and does not block later updates',
+        () async {
+      await repo.save(sampleDoc('a-1'));
+      await expectLater(
+          repo.update('a-1', (d) {
+            d.source = 'half';
+            throw StateError('x');
+          }),
+          throwsStateError);
+      expect((await repo.get('a-1')).source, 'camera');
+      expect(await repo.update('a-1', (d) => d.source = 'ok'), isNotNull);
+    });
+  });
 }

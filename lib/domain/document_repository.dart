@@ -60,7 +60,9 @@ class DocumentRepository {
     ));
   }
 
-  Future<KeeperDocument> _get(String id) async {
+  /// One document by id (trashed ones included). Unknown id or a tombstone:
+  /// [StateError].
+  Future<KeeperDocument> get(String id) async {
     final r = await _vault.records.get(id);
     if (r == null || r.kind != kind || r.deletedAtMs != null) {
       throw StateError('No such document');
@@ -68,21 +70,53 @@ class DocumentRepository {
     return _fromRecord(r);
   }
 
-  /// Sets [KeeperDocument.deletedAtMs]; an already trashed document keeps its
-  /// first time. Unknown id: [StateError].
-  Future<void> moveToTrash(String id) async {
-    final d = await _get(id);
-    if (d.isTrashed) return;
-    d.deletedAtMs = _now();
-    await save(d);
+  Future<void> _tail = Future.value();
+
+  /// Runs [action] after every earlier serialised action has finished.
+  /// A failure of one action does not stop the next.
+  Future<T> _serial<T>(Future<T> Function() action) {
+    final done = _tail.then((_) => action());
+    _tail = done.then<void>((_) {}, onError: (_) {});
+    return done;
   }
 
-  /// Clears [KeeperDocument.deletedAtMs]. Unknown id: [StateError].
-  Future<void> restore(String id) async {
-    final d = await _get(id);
-    d.deletedAtMs = null;
-    await save(d);
+  /// Read, change, save as one step that never overlaps another [update],
+  /// [moveToTrash] or [restore] on this repository, so a background job can
+  /// never overwrite an edit made while it was working: the job applies only
+  /// its own fields here. Returns the saved document, or null when the
+  /// document no longer exists (missing or tombstone). If [change] throws,
+  /// nothing is saved and the error is rethrown. Every document edit goes
+  /// through here.
+  Future<KeeperDocument?> update(
+      String id, void Function(KeeperDocument d) change) {
+    return _serial<KeeperDocument?>(() async {
+      final KeeperDocument d;
+      try {
+        d = await get(id);
+      } on StateError {
+        return null;
+      }
+      change(d);
+      await save(d);
+      return d;
+    });
   }
+
+  /// Sets [KeeperDocument.deletedAtMs]; an already trashed document keeps its
+  /// first time. Unknown id: [StateError].
+  Future<void> moveToTrash(String id) => _serial(() async {
+        final d = await get(id);
+        if (d.isTrashed) return;
+        d.deletedAtMs = _now();
+        await save(d);
+      });
+
+  /// Clears [KeeperDocument.deletedAtMs]. Unknown id: [StateError].
+  Future<void> restore(String id) => _serial(() async {
+        final d = await get(id);
+        d.deletedAtMs = null;
+        await save(d);
+      });
 
   /// For documents trashed 30 days ago or more: replaces the record with a
   /// tombstone first, then deletes the blobs. A crash in between leaves only

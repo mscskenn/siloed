@@ -1,0 +1,800 @@
+// Task 14: the sequential processing queue. Real Vault in a temp dir, real
+// CleanupEngine/Thumbnailer/pdfrx, fake EdgeDetector, OcrService and
+// HeicDecoder (ML Kit and ONNX are Android only). Synthetic images only.
+import 'dart:async';
+import 'dart:io';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:dockeeper/ai/cleanup_engine.dart';
+import 'package:dockeeper/ai/edge_detector.dart';
+import 'package:dockeeper/ai/heic_decoder.dart';
+import 'package:dockeeper/ai/ocr_service.dart';
+import 'package:dockeeper/ai/processing_queue.dart';
+import 'package:dockeeper/core/vault/vault.dart';
+import 'package:dockeeper/domain/document_repository.dart';
+import 'package:dockeeper/domain/models.dart';
+import 'package:flutter/foundation.dart' show DebugPrintCallback, debugPrint;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opencv_dart/opencv_dart.dart' as cv;
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+import '../domain/helpers.dart';
+
+/// Records how many fakes are inside a job step at the same time.
+class Tracker {
+  int running = 0;
+  int max = 0;
+  Future<T> run<T>(Future<T> Function() body) async {
+    running++;
+    if (running > max) max = running;
+    try {
+      return await body();
+    } finally {
+      running--;
+    }
+  }
+}
+
+/// 600x400 white page with a dark block (valid JPEG).
+Uint8List pageJpeg({int w = 600, int h = 400}) {
+  final m = cv.Mat.zeros(h, w, cv.MatType.CV_8UC3);
+  m.setTo(cv.Scalar(255, 255, 255, 0));
+  cv.rectangle(m, cv.Rect(w ~/ 10, h ~/ 10, w ~/ 2, h ~/ 4), cv.Scalar(40, 40, 40, 0), thickness: -1);
+  final (ok, out) = cv.imencode('.jpg', m);
+  m.dispose();
+  expect(ok, isTrue);
+  return out;
+}
+
+(int, int) sizeOfJpeg(Uint8List b) {
+  final m = cv.imdecode(b, cv.IMREAD_COLOR | cv.IMREAD_IGNORE_ORIENTATION);
+  final r = (m.cols, m.rows);
+  m.dispose();
+  return r;
+}
+
+class FakeEdges implements EdgeDetector {
+  FakeEdges(this.tracker);
+  final Tracker tracker;
+  int calls = 0, disposed = 0;
+  EdgeDetection Function(Uint8List bytes) result = (_) => EdgeDetection(
+      Corners([60, 40, 540, 40, 540, 360, 60, 360]), 0.9, false);
+  Future<void> Function()? onDetect;
+  final seen = <Uint8List>[];
+
+  @override
+  Future<EdgeDetection> detect(Uint8List imageBytes) => tracker.run(() async {
+        calls++;
+        seen.add(imageBytes);
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+        await onDetect?.call();
+        return result(imageBytes);
+      });
+
+  @override
+  Future<void> dispose() async => disposed++;
+}
+
+/// The real engine, with call recording, a gate and an injectable failure.
+class TrackedCleanup extends CleanupEngine {
+  TrackedCleanup(this.tracker);
+  final Tracker tracker;
+  final calls = <(Uint8List, Corners)>[];
+  Future<void> Function(int callNo)? gate;
+  bool Function(int callNo)? failOn;
+
+  @override
+  Future<Uint8List> clean(Uint8List sourceImageBytes, Corners corners,
+      {GlobalAdjust adjust = GlobalAdjust.gentle}) {
+    return tracker.run(() async {
+      calls.add((sourceImageBytes, corners));
+      final n = calls.length;
+      await gate?.call(n);
+      if (failOn?.call(n) ?? false) throw StateError('cleanup failed #$n');
+      return super.clean(sourceImageBytes, corners, adjust: adjust);
+    });
+  }
+}
+
+class FakeOcr implements OcrService {
+  FakeOcr(this.tracker);
+  final Tracker tracker;
+  int imageCalls = 0, pdfCalls = 0, disposed = 0;
+  String Function(int n) text = (n) => 'text $n';
+  String pdfText = 'pdf words';
+
+  @override
+  Future<OcrResult> readImage(Uint8List imageBytes) => tracker.run(() async {
+        imageCalls++;
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+        return OcrResult(text: text(imageCalls));
+      });
+
+  @override
+  Future<OcrResult> readPdf(Uint8List pdfBytes) => tracker.run(() async {
+        pdfCalls++;
+        return OcrResult(text: pdfText);
+      });
+
+  @override
+  Future<void> dispose() async => disposed++;
+}
+
+class FakeHeic implements HeicDecoder {
+  FakeHeic(this.out);
+  final Uint8List out;
+  final inputs = <Uint8List>[];
+  @override
+  Future<Uint8List> toJpeg(Uint8List heic) async {
+    inputs.add(heic);
+    return out;
+  }
+}
+
+Future<String> sha(Uint8List b) async =>
+    (await Sha256().hash(b)).bytes.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory dir;
+  late Vault vault;
+  late DocumentRepository repo;
+  late Tracker tracker;
+  late FakeEdges edges;
+  late TrackedCleanup cleanup;
+  late FakeOcr ocr;
+  late ProcessingQueue queue;
+  late FakeHeic heic;
+  late Directory fakeTemp;
+  late DebugPrintCallback originalDebugPrint;
+
+  setUpAll(() async {
+    // pdfrxFlutterInitialize asks path_provider for the temp dir; no plugin on the host.
+    fakeTemp = await Directory.systemTemp.createTemp('queue_test_temp');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (call) async => fakeTemp.path);
+  });
+
+  tearDownAll(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), null);
+    if (fakeTemp.existsSync()) await fakeTemp.delete(recursive: true);
+  });
+
+  ProcessingQueue newQueue() => ProcessingQueue(
+        vault: vault,
+        docs: repo,
+        edges: edges,
+        cleanup: cleanup,
+        ocr: ocr,
+        heic: heic,
+        today: () => DateTime(2026, 11, 23),
+      );
+
+  setUp(() async {
+    originalDebugPrint = debugPrint;
+    debugPrint = (String? m, {int? wrapWidth}) {};
+    dir = await Directory.systemTemp.createTemp('queue_');
+    vault = await openTestVault(dir);
+    repo = DocumentRepository(vault);
+    tracker = Tracker();
+    edges = FakeEdges(tracker);
+    cleanup = TrackedCleanup(tracker);
+    ocr = FakeOcr(tracker);
+    heic = FakeHeic(pageJpeg());
+    queue = newQueue();
+  });
+
+  tearDown(() async {
+    await queue.close();
+    debugPrint = originalDebugPrint;
+    await dir.delete(recursive: true);
+  });
+
+  /// Stores [bytes] as the original and saves a one-page document.
+  Future<KeeperDocument> addDoc(String id, {Uint8List? bytes, String mime = 'image/jpeg'}) async {
+    final blob = await vault.blobs.put(bytes ?? pageJpeg());
+    final d = sampleDoc(id, pages: [DocPage(originalBlobId: blob, originalMime: mime)]);
+    await repo.save(d);
+    return d;
+  }
+
+  Future<Set<String>> referenced() async =>
+      {for (final d in await repo.loadAll()) ...referencedBlobIds(d)};
+
+  Future<void> expectNoOrphans() async =>
+      expect((await vault.blobs.listIds()).toSet(), await referenced());
+
+  group('processing one page', () {
+    test('a processed page gets cleaned, thumb and ocr text; the original is untouched', () async {
+      final original = pageJpeg();
+      final d = await addDoc('d1', bytes: original);
+      final originalId = d.pages.single.originalBlobId;
+      final before = await sha(await vault.blobs.get(originalId));
+
+      queue.enqueue('d1');
+      await queue.idle();
+
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.originalBlobId, originalId);
+      expect(await sha(await vault.blobs.get(originalId)), before);
+      expect(await sha(original), before);
+      expect(p.cleanedBlobId, isNotNull);
+      expect(p.thumbBlobId, isNotNull);
+      expect(p.ocrText, 'text 1');
+      expect(p.processingError, isNull);
+      expect(p.needsCornerCheck, isFalse);
+      // corners are stored normalised against the stored frame (600x400)
+      expect(p.corners, [0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1, 0.9]);
+      final cleaned = await vault.blobs.get(p.cleanedBlobId!);
+      expect(sizeOfJpeg(cleaned), (480, 320));
+      // the thumbnail is made from the CLEANED copy: long edge 400, JPEG
+      final thumb = await vault.blobs.get(p.thumbBlobId!);
+      expect(thumb[0], 0xFF);
+      expect(thumb[1], 0xD8);
+      expect(sizeOfJpeg(thumb), (400, 267));
+      expect(ocr.imageCalls, 1);
+      await expectNoOrphans();
+    });
+
+    test('a small page is never upscaled to 400', () async {
+      await addDoc('d1', bytes: pageJpeg(w: 200, h: 100));
+      edges.result = (_) => EdgeDetection(Corners.fullFrame(200, 100), 0.9, false);
+      queue.enqueue('d1');
+      await queue.idle();
+      final p = (await repo.get('d1')).pages.single;
+      expect(sizeOfJpeg(await vault.blobs.get(p.thumbBlobId!)), (200, 100));
+    });
+
+    test('documentDateMs stays null; suggestedDateIso is set, flagged when ambiguous', () async {
+      await addDoc('d1');
+      ocr.text = (_) => 'Receipt\nDate: 14 March 2026\nTotal 10';
+      queue.enqueue('d1');
+      await queue.idle();
+      var d = await repo.get('d1');
+      expect(d.documentDateMs, isNull);
+      expect(d.suggestedDateIso, '2026-03-14');
+      expect(d.suggestedDateAmbiguous, isFalse);
+      expect(d.source, 'camera');
+      expect(d.category, 'receipt');
+      expect(d.total, '12.50');
+
+      await addDoc('d2');
+      ocr.text = (_) => 'Date 03/04/2026';
+      queue.enqueue('d2');
+      await queue.idle();
+      d = await repo.get('d2');
+      expect(d.suggestedDateIso, '2026-03-04');
+      expect(d.suggestedDateAmbiguous, isTrue);
+      expect(d.documentDateMs, isNull);
+    });
+
+    test('no date in the text leaves an existing suggestion untouched', () async {
+      final d = await addDoc('d1');
+      await repo.update(d.id, (x) {
+        x.suggestedDateIso = '2026-01-02';
+        x.suggestedDateAmbiguous = true;
+      });
+      ocr.text = (_) => 'nothing to see';
+      queue.enqueue('d1');
+      await queue.idle();
+      final back = await repo.get('d1');
+      expect(back.suggestedDateIso, '2026-01-02');
+      expect(back.suggestedDateAmbiguous, isTrue);
+    });
+
+    test('a document date the user already set is never replaced by a suggestion', () async {
+      final d = await addDoc('d1');
+      await repo.update(d.id, (x) => x.documentDateMs = 12345);
+      ocr.text = (_) => 'Date: 14 March 2026';
+      queue.enqueue('d1');
+      await queue.idle();
+      final back = await repo.get('d1');
+      expect(back.documentDateMs, 12345);
+      expect(back.suggestedDateIso, isNull);
+    });
+
+    test('a fallback detection sets needsCornerCheck', () async {
+      await addDoc('d1');
+      edges.result = (_) => EdgeDetection(Corners.fullFrame(600, 400), 0.3, true);
+      queue.enqueue('d1');
+      await queue.idle();
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.needsCornerCheck, isTrue);
+      expect(p.corners, [0, 0, 1, 0, 1, 1, 0, 1]);
+      expect(p.cleanedBlobId, isNotNull);
+    });
+
+    test('a detected quad that is not convex in order becomes the full frame with needsCornerCheck', () async {
+      for (final bad in <List<double>>[
+        [60, 40, 540, 360, 540, 40, 60, 360], // bow-tie
+        [60, 40, 540, 40, 300, 100, 60, 360], // concave
+        [10, 10, 10, 10, 10, 10, 10, 10], // zero area
+        [540, 40, 60, 40, 60, 360, 540, 360], // wrong order (mirrored)
+      ]) {
+        final id = 'd${bad.hashCode}';
+        await addDoc(id);
+        edges.result = (_) => EdgeDetection(Corners(bad), 0.95, false);
+        cleanup.calls.clear();
+        queue.enqueue(id);
+        await queue.idle();
+        final p = (await repo.get(id)).pages.single;
+        expect(p.needsCornerCheck, isTrue, reason: '$bad');
+        expect(cleanup.calls.single.$2.xy, Corners.fullFrame(600, 400).xy, reason: '$bad');
+        expect(p.corners, [0, 0, 1, 0, 1, 1, 0, 1]);
+        expect(p.cleanedBlobId, isNotNull);
+      }
+    });
+
+    test('an unsupported mime is left alone: no thumb, no error', () async {
+      final d = await addDoc('d1', mime: 'text/plain');
+      queue.enqueue('d1');
+      await queue.idle();
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.thumbBlobId, isNull);
+      expect(p.cleanedBlobId, isNull);
+      expect(p.processingError, isNull);
+      expect(p.originalBlobId, d.pages.single.originalBlobId);
+      expect(edges.calls, 0);
+    });
+
+    test('a page that is already processed is not processed again by enqueue', () async {
+      await addDoc('d1');
+      queue.enqueue('d1');
+      await queue.idle();
+      queue.enqueue('d1');
+      await queue.idle();
+      expect(cleanup.calls, hasLength(1));
+    });
+
+    test('every page of a document is processed, in order', () async {
+      final b1 = await vault.blobs.put(pageJpeg());
+      final b2 = await vault.blobs.put(pageJpeg(w: 300, h: 200));
+      await repo.save(sampleDoc('d1', pages: [
+        DocPage(originalBlobId: b1, originalMime: 'image/jpeg'),
+        DocPage(originalBlobId: b2, originalMime: 'image/jpeg'),
+      ]));
+      edges.result = (bytes) {
+        final (w, h) = sizeOfJpeg(bytes);
+        return EdgeDetection(Corners.fullFrame(w, h), 0.9, false);
+      };
+      ocr.text = (n) => n == 1 ? 'first 14 March 2026' : 'second';
+      queue.enqueue('d1');
+      await queue.idle();
+      final d = await repo.get('d1');
+      expect(d.pages.map((p) => p.ocrText), ['first 14 March 2026', 'second']);
+      expect(d.pages.every((p) => p.thumbBlobId != null && p.cleanedBlobId != null), isTrue);
+      expect(d.suggestedDateIso, '2026-03-14');
+    });
+  });
+
+  group('queue behaviour', () {
+    test('never more than one job at a time with 5 enqueued', () async {
+      for (var i = 1; i <= 5; i++) {
+        await addDoc('d$i');
+      }
+      final statuses = <QueueStatus>[];
+      final sub = queue.status.listen(statuses.add);
+      for (var i = 1; i <= 5; i++) {
+        queue.enqueue('d$i');
+      }
+      await queue.idle();
+      await Future<void>.delayed(Duration.zero);
+      await sub.cancel();
+
+      expect(tracker.max, 1);
+      for (var i = 1; i <= 5; i++) {
+        final p = (await repo.get('d$i')).pages.single;
+        expect(p.thumbBlobId, isNotNull, reason: 'd$i');
+      }
+      expect(statuses.any((s) => s.pending == 4 && s.currentDocumentId == 'd1'), isTrue);
+      expect(statuses.map((s) => s.currentDocumentId).whereType<String>().toSet(),
+          {'d1', 'd2', 'd3', 'd4', 'd5'});
+      expect(statuses.last.pending, 0);
+      expect(statuses.last.currentDocumentId, isNull);
+    });
+
+    test('enqueueing a document that is already pending or running is ignored', () async {
+      await addDoc('d1');
+      await addDoc('d2');
+      queue.enqueue('d1');
+      queue.enqueue('d1');
+      queue.enqueue('d2');
+      queue.enqueue('d2');
+      await queue.idle();
+      expect(cleanup.calls, hasLength(2));
+    });
+
+    test('idle() completes at once when nothing was enqueued', () async {
+      await queue.idle().timeout(const Duration(seconds: 2));
+    });
+
+    test('a failure in one document is recorded on its page and the queue continues', () async {
+      for (var i = 1; i <= 3; i++) {
+        await addDoc('d$i');
+      }
+      cleanup.failOn = (n) => n == 2;
+      for (var i = 1; i <= 3; i++) {
+        queue.enqueue('d$i');
+      }
+      await queue.idle();
+      final p1 = (await repo.get('d1')).pages.single;
+      final p2 = (await repo.get('d2')).pages.single;
+      final p3 = (await repo.get('d3')).pages.single;
+      expect(p1.thumbBlobId, isNotNull);
+      expect(p2.thumbBlobId, isNull);
+      expect(p2.cleanedBlobId, isNull);
+      expect(p2.processingError, contains('cleanup failed #2'));
+      expect(p3.thumbBlobId, isNotNull);
+      expect(p3.processingError, isNull);
+      await expectNoOrphans();
+    });
+
+    test('a failure after blobs were stored (ocr step) deletes them: no orphans', () async {
+      await addDoc('d1');
+      final failing = _ThrowingOcr(tracker);
+      queue = ProcessingQueue(
+          vault: vault, docs: repo, edges: edges, cleanup: cleanup, ocr: failing, heic: heic);
+      queue.enqueue('d1');
+      await queue.idle();
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.cleanedBlobId, isNull);
+      expect(p.thumbBlobId, isNull);
+      expect(p.processingError, contains('ocr broke'));
+      await expectNoOrphans();
+      expect((await vault.blobs.listIds()), hasLength(1)); // only the original
+    });
+
+    test('a missing original blob is recorded as a page failure', () async {
+      await addDoc('d1');
+      final d = await repo.get('d1');
+      await vault.blobs.delete(d.pages.single.originalBlobId);
+      queue.enqueue('d1');
+      await queue.idle();
+      expect((await repo.get('d1')).pages.single.processingError, isNotNull);
+    });
+
+    test('an undecodable original is recorded as a page failure', () async {
+      await addDoc('d1', bytes: Uint8List.fromList([1, 2, 3, 4]));
+      queue.enqueue('d1');
+      await queue.idle();
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.processingError, contains('UnsupportedImageException'));
+      expect(p.thumbBlobId, isNull);
+      await expectNoOrphans();
+    });
+
+    test('a document deleted while it is processed leaves no orphan blobs', () async {
+      await addDoc('d1');
+      cleanup.gate = (_) async {
+        await vault.records.tombstone('d1', nowMs: 5, deviceId: 'dev-test');
+      };
+      queue.enqueue('d1');
+      await queue.idle();
+      // the original is not referenced by any document any more (purge's job),
+      // the job's own blobs must be gone.
+      expect((await vault.blobs.listIds()), hasLength(1));
+    });
+
+    test('a page removed from the document while processing: the new blobs are deleted', () async {
+      final d = await addDoc('d1');
+      cleanup.gate = (_) async {
+        final other = await vault.blobs.put(pageJpeg());
+        await repo.update('d1', (x) => x.pages = [DocPage(originalBlobId: other, originalMime: 'image/jpeg')]);
+      };
+      queue.enqueue('d1');
+      await queue.idle();
+      final now = await repo.get('d1');
+      expect(now.pages.single.originalBlobId, isNot(d.pages.single.originalBlobId));
+      expect(now.pages.single.thumbBlobId, isNull);
+      // old original (still stored) + the replacement original; nothing else
+      expect((await vault.blobs.listIds()), hasLength(2));
+    });
+
+    test('a user edit made while the queue works is kept (no lost update)', () async {
+      await addDoc('d1');
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      cleanup.gate = (_) async {
+        entered.complete();
+        await release.future;
+      };
+      ocr.text = (_) => 'Date: 14 March 2026';
+      queue.enqueue('d1');
+      await entered.future;
+      await repo.update('d1', (d) {
+        d.source = 'import';
+        d.category = 'bill';
+        d.total = '99';
+      });
+      release.complete();
+      await queue.idle();
+      final d = await repo.get('d1');
+      expect(d.source, 'import');
+      expect(d.category, 'bill');
+      expect(d.total, '99');
+      expect(d.pages.single.thumbBlobId, isNotNull);
+      expect(d.suggestedDateIso, '2026-03-14');
+    });
+
+    test('a document date entered while the queue works is not replaced by a suggestion', () async {
+      await addDoc('d1');
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      cleanup.gate = (_) async {
+        entered.complete();
+        await release.future;
+      };
+      ocr.text = (_) => 'Date: 14 March 2026';
+      queue.enqueue('d1');
+      await entered.future;
+      await repo.update('d1', (d) => d.documentDateMs = 777);
+      release.complete();
+      await queue.idle();
+      final d = await repo.get('d1');
+      expect(d.documentDateMs, 777);
+      expect(d.suggestedDateIso, isNull);
+    });
+
+    test('edges and ocr are disposed when the queue becomes idle; a later job still works', () async {
+      await addDoc('d1');
+      await addDoc('d2');
+      queue.enqueue('d1');
+      queue.enqueue('d2');
+      await queue.idle();
+      expect(edges.disposed, 1);
+      expect(ocr.disposed, 1);
+      await addDoc('d3');
+      queue.enqueue('d3');
+      await queue.idle();
+      expect(edges.disposed, 2);
+      expect(ocr.disposed, 2);
+      expect((await repo.get('d3')).pages.single.thumbBlobId, isNotNull);
+    });
+
+    test('close() drops pending jobs, waits for the running one, and later enqueues do nothing', () async {
+      for (var i = 1; i <= 3; i++) {
+        await addDoc('d$i');
+      }
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      cleanup.gate = (n) async {
+        if (n == 1) {
+          entered.complete();
+          await release.future;
+        }
+      };
+      for (var i = 1; i <= 3; i++) {
+        queue.enqueue('d$i');
+      }
+      await entered.future;
+      var closed = false;
+      final closing = queue.close().then((_) => closed = true);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(closed, isFalse, reason: 'must wait for the running job');
+      release.complete();
+      await closing;
+      expect((await repo.get('d1')).pages.single.thumbBlobId, isNotNull);
+      expect((await repo.get('d2')).pages.single.thumbBlobId, isNull);
+      expect((await repo.get('d3')).pages.single.thumbBlobId, isNull);
+      queue.enqueue('d2');
+      await queue.idle();
+      expect((await repo.get('d2')).pages.single.thumbBlobId, isNull);
+      await queue.close(); // twice is fine
+    });
+  });
+
+  group('reprocessPage', () {
+    test('new corners replace the cleaned and thumb blobs and delete the old ones', () async {
+      await addDoc('d1');
+      queue.enqueue('d1');
+      await queue.idle();
+      final first = (await repo.get('d1')).pages.single;
+      final oldCleaned = first.cleanedBlobId!, oldThumb = first.thumbBlobId!;
+      final detectCalls = edges.calls;
+      final original = await sha(await vault.blobs.get(first.originalBlobId));
+
+      await queue.reprocessPage('d1', 0, corners: Corners([100, 50, 500, 50, 500, 350, 100, 350]));
+
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.originalBlobId, first.originalBlobId);
+      expect(await sha(await vault.blobs.get(p.originalBlobId)), original);
+      expect(p.cleanedBlobId, isNot(oldCleaned));
+      expect(p.thumbBlobId, isNot(oldThumb));
+      expect(await vault.blobs.listIds(), isNot(contains(oldCleaned)));
+      expect(await vault.blobs.listIds(), isNot(contains(oldThumb)));
+      expect(sizeOfJpeg(await vault.blobs.get(p.cleanedBlobId!)), (400, 300));
+      expect(edges.calls, detectCalls, reason: 'no detection when corners are given');
+      expect(p.corners!.map((v) => double.parse(v.toStringAsFixed(4))).toList(),
+          [0.1667, 0.125, 0.8333, 0.125, 0.8333, 0.875, 0.1667, 0.875]);
+      expect(p.needsCornerCheck, isFalse);
+      await expectNoOrphans();
+    });
+
+    test('without corners it detects again and clears needsCornerCheck when found', () async {
+      await addDoc('d1');
+      edges.result = (_) => EdgeDetection(Corners.fullFrame(600, 400), 0.2, true);
+      queue.enqueue('d1');
+      await queue.idle();
+      expect((await repo.get('d1')).pages.single.needsCornerCheck, isTrue);
+      edges.result = (_) => EdgeDetection(Corners([60, 40, 540, 40, 540, 360, 60, 360]), 0.9, false);
+      await queue.reprocessPage('d1', 0);
+      expect((await repo.get('d1')).pages.single.needsCornerCheck, isFalse);
+    });
+
+    test('runs through the same single queue, never next to another job', () async {
+      await addDoc('d1');
+      await addDoc('d2');
+      queue.enqueue('d1');
+      queue.enqueue('d2');
+      queue.enqueue('d1'); // ignored
+      await queue.reprocessPage('d1', 0, corners: Corners([0, 0, 600, 0, 600, 400, 0, 400]));
+      expect(tracker.max, 1);
+    });
+
+    test('a failing reprocess keeps the old derived files, records the error, then a success clears it', () async {
+      await addDoc('d1');
+      queue.enqueue('d1');
+      await queue.idle();
+      final first = (await repo.get('d1')).pages.single;
+      cleanup.failOn = (n) => n == 2;
+      await queue.reprocessPage('d1', 0, corners: Corners([100, 50, 500, 50, 500, 350, 100, 350]));
+      var p = (await repo.get('d1')).pages.single;
+      expect(p.cleanedBlobId, first.cleanedBlobId);
+      expect(p.thumbBlobId, first.thumbBlobId);
+      expect(p.processingError, contains('cleanup failed #2'));
+      await expectNoOrphans();
+
+      cleanup.failOn = null;
+      await queue.reprocessPage('d1', 0, corners: Corners([100, 50, 500, 50, 500, 350, 100, 350]));
+      p = (await repo.get('d1')).pages.single;
+      expect(p.processingError, isNull);
+      expect(p.cleanedBlobId, isNot(first.cleanedBlobId));
+      await expectNoOrphans();
+    });
+
+    test('bad arguments throw ArgumentError before anything is queued', () async {
+      await addDoc('d1');
+      await addDoc('d2', mime: 'text/plain');
+      final bad = Corners([10, 10, 10, 10, 10, 10, 10, 10]);
+      await expectLater(queue.reprocessPage('d1', 1), throwsArgumentError);
+      await expectLater(queue.reprocessPage('d1', -1), throwsArgumentError);
+      await expectLater(queue.reprocessPage('d2', 0), throwsArgumentError);
+      await expectLater(queue.reprocessPage('d1', 0, corners: bad), throwsArgumentError);
+      await expectLater(
+          queue.reprocessPage('d1', 0, corners: Corners([60, 40, 540, 360, 540, 40, 60, 360])), throwsArgumentError);
+      await queue.idle();
+      expect(cleanup.calls, isEmpty);
+    });
+
+    test('after close it does nothing and completes', () async {
+      await addDoc('d1');
+      await queue.close();
+      await queue.reprocessPage('d1', 0);
+      expect(cleanup.calls, isEmpty);
+    });
+  });
+
+  group('HEIC', () {
+    test('a HEIC page is decoded through the decoder; the stored original stays as it was', () async {
+      final fakeHeic = Uint8List.fromList(List.generate(64, (i) => i));
+      final d = await addDoc('d1', bytes: fakeHeic, mime: 'image/heic');
+      queue.enqueue('d1');
+      await queue.idle();
+      final p = (await repo.get('d1')).pages.single;
+      expect(heic.inputs.single, fakeHeic);
+      expect(await vault.blobs.get(d.pages.single.originalBlobId), fakeHeic);
+      expect(cleanup.calls.single.$1, heic.out);
+      expect(p.cleanedBlobId, isNotNull);
+      expect(p.thumbBlobId, isNotNull);
+      await expectNoOrphans();
+    });
+
+    test('a HEIC that cannot be decoded is recorded as a page failure', () async {
+      final failing = _FailingHeic();
+      queue = ProcessingQueue(
+          vault: vault, docs: repo, edges: edges, cleanup: cleanup, ocr: ocr, heic: failing);
+      await addDoc('d1', bytes: Uint8List.fromList([9, 9, 9]), mime: 'image/heif');
+      queue.enqueue('d1');
+      await queue.idle();
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.processingError, contains('UnsupportedImageException'));
+      expect(p.thumbBlobId, isNull);
+    });
+  });
+
+  group('PDF', () {
+    late pw.Font font;
+    setUpAll(() {
+      font = pw.Font.ttf(ByteData.sublistView(File('assets/fonts/AtkinsonHyperlegible-Regular.ttf').readAsBytesSync()));
+    });
+
+    Future<Uint8List> pdf() async {
+      final doc = pw.Document(theme: pw.ThemeData.withFont(base: font, bold: font));
+      doc.addPage(pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          build: (_) => pw.Text('Hello', style: const pw.TextStyle(fontSize: 40))));
+      return doc.save();
+    }
+
+    test('thumbnail of page 1 and text only: no cleanup, no corners, no cleaned blob', () async {
+      final bytes = await pdf();
+      final blob = await vault.blobs.put(bytes);
+      await repo.save(KeeperDocument(
+        id: 'p1',
+        pages: [DocPage(originalBlobId: blob, originalMime: 'application/pdf')],
+        sourcePdfBlobId: blob,
+        source: 'import',
+        category: 'other',
+        total: '',
+        addedAtMs: 1,
+      ));
+      ocr.pdfText = 'Invoice 14 March 2026';
+      queue.enqueue('p1');
+      await queue.idle();
+      final d = await repo.get('p1');
+      final p = d.pages.single;
+      expect(p.cleanedBlobId, isNull);
+      expect(p.corners, isNull);
+      expect(p.needsCornerCheck, isFalse);
+      expect(p.ocrText, 'Invoice 14 March 2026');
+      final (w, h) = sizeOfJpeg(await vault.blobs.get(p.thumbBlobId!));
+      expect(w > h ? w : h, 400);
+      expect(w < h, isTrue, reason: 'A4 portrait');
+      expect(d.suggestedDateIso, '2026-03-14');
+      expect(edges.calls, 0);
+      expect(cleanup.calls, isEmpty);
+      expect(ocr.imageCalls, 0);
+      expect(await sha(await vault.blobs.get(blob)), await sha(bytes));
+      await expectNoOrphans();
+    });
+
+    test('a PDF that cannot be rendered is recorded on its page', () async {
+      final blob = await vault.blobs.put(Uint8List.fromList([1, 2, 3]));
+      await repo.save(KeeperDocument(
+        id: 'p1',
+        pages: [DocPage(originalBlobId: blob, originalMime: 'application/pdf')],
+        sourcePdfBlobId: blob,
+        source: 'import',
+        category: 'other',
+        total: '',
+        addedAtMs: 1,
+      ));
+      queue.enqueue('p1');
+      await queue.idle();
+      final p = (await repo.get('p1')).pages.single;
+      expect(p.processingError, isNotNull);
+      expect(p.thumbBlobId, isNull);
+      await expectNoOrphans();
+    });
+
+    test('reprocessPage on a PDF page is rejected', () async {
+      final blob = await vault.blobs.put(await pdf());
+      await repo.save(KeeperDocument(
+        id: 'p1',
+        pages: [DocPage(originalBlobId: blob, originalMime: 'application/pdf')],
+        sourcePdfBlobId: blob,
+        source: 'import',
+        category: 'other',
+        total: '',
+        addedAtMs: 1,
+      ));
+      await expectLater(queue.reprocessPage('p1', 0), throwsArgumentError);
+    });
+  });
+}
+
+class _ThrowingOcr extends FakeOcr {
+  _ThrowingOcr(super.tracker);
+  @override
+  Future<OcrResult> readImage(Uint8List imageBytes) async => throw StateError('ocr broke');
+}
+
+class _FailingHeic implements HeicDecoder {
+  @override
+  Future<Uint8List> toJpeg(Uint8List heic) async =>
+      throw const UnsupportedImageException('no HEIC here');
+}
