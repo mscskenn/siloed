@@ -252,5 +252,96 @@
   "cancel": "Cancel",
   "@cancel": {
     "description": "Button that closes a dialog without doing anything."
+  },
+  "addDocument": "Add document",
+  "@addDocument": {
+    "description": "Button on the documents screen, and the title of the sheet and screen that add a document."
+  },
+  "chooseFromPhone": "Choose from phone",
+  "@chooseFromPhone": {
+    "description": "Button in the add-document sheet: pick photos, PDFs or other files from the phone."
+  },
+  "importChoiceIntro": "You picked {count} photos. Put them together as the pages of one document, or save each one as its own document?",
+  "@importChoiceIntro": {
+    "description": "Question after several photos were picked.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importOneDocument": "One document",
+  "@importOneDocument": {
+    "description": "Button: all picked photos become the pages of one document."
+  },
+  "importSeparate": "Separate documents",
+  "@importSeparate": {
+    "description": "Button: each picked file becomes its own document."
+  },
+  "importSavingProgress": "Saving {current} of {total}",
+  "@importSavingProgress": {
+    "description": "Progress while documents are saved, one by one.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "importSavingAll": "Saving your photos…",
+  "@importSavingAll": {
+    "description": "Progress while several photos are saved as one document."
+  },
+  "importDoneTitle": "Saved",
+  "@importDoneTitle": {
+    "description": "Title after an import finished."
+  },
+  "importDoneCount": "{count, plural, =1{1 document was saved.} other{{count} documents were saved.}}",
+  "@importDoneCount": {
+    "description": "How many documents the import created.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importGalleryReminder": "Your photos are now saved in this app. The copies in your phone gallery or Google Photos are still there until you delete them.",
+  "@importGalleryReminder": {
+    "description": "Shown after photos were imported: the originals in the gallery are not removed."
+  },
+  "importSkippedTooBig": "{count, plural, =1{1 file was over 100 MB and was skipped.} other{{count} files were over 100 MB and were skipped.}}",
+  "@importSkippedTooBig": {
+    "description": "Shown when some picked files were too big to save.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importTooBig": "This file is too big. The limit is 100 MB.",
+  "@importTooBig": {
+    "description": "Error when the only picked file is over 100 MB."
+  },
+  "importPartial": "{saved} of {total} saved. The rest could not be saved. Please try again.",
+  "@importPartial": {
+    "description": "Error when an import stopped part way.",
+    "placeholders": {
+      "saved": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "importFailed": "Could not save. Nothing was added. Please try again.",
+  "@importFailed": {
+    "description": "Error when an import failed before anything was saved."
+  },
+  "importDone": "Done",
+  "@importDone": {
+    "description": "Button that closes the import screen."
   }
 }

@@ -469,6 +469,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get cancel;
+
+  /// Button on the documents screen, and the title of the sheet and screen that add a document.
+  ///
+  /// In en, this message translates to:
+  /// **'Add document'**
+  String get addDocument;
+
+  /// Button in the add-document sheet: pick photos, PDFs or other files from the phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from phone'**
+  String get chooseFromPhone;
+
+  /// Question after several photos were picked.
+  ///
+  /// In en, this message translates to:
+  /// **'You picked {count} photos. Put them together as the pages of one document, or save each one as its own document?'**
+  String importChoiceIntro(int count);
+
+  /// Button: all picked photos become the pages of one document.
+  ///
+  /// In en, this message translates to:
+  /// **'One document'**
+  String get importOneDocument;
+
+  /// Button: each picked file becomes its own document.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate documents'**
+  String get importSeparate;
+
+  /// Progress while documents are saved, one by one.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving {current} of {total}'**
+  String importSavingProgress(int current, int total);
+
+  /// Progress while several photos are saved as one document.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving your photos…'**
+  String get importSavingAll;
+
+  /// Title after an import finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get importDoneTitle;
+
+  /// How many documents the import created.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 document was saved.} other{{count} documents were saved.}}'**
+  String importDoneCount(int count);
+
+  /// Shown after photos were imported: the originals in the gallery are not removed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your photos are now saved in this app. The copies in your phone gallery or Google Photos are still there until you delete them.'**
+  String get importGalleryReminder;
+
+  /// Shown when some picked files were too big to save.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file was over 100 MB and was skipped.} other{{count} files were over 100 MB and were skipped.}}'**
+  String importSkippedTooBig(int count);
+
+  /// Error when the only picked file is over 100 MB.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is too big. The limit is 100 MB.'**
+  String get importTooBig;
+
+  /// Error when an import stopped part way.
+  ///
+  /// In en, this message translates to:
+  /// **'{saved} of {total} saved. The rest could not be saved. Please try again.'**
+  String importPartial(int saved, int total);
+
+  /// Error when an import failed before anything was saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Nothing was added. Please try again.'**
+  String get importFailed;
+
+  /// Button that closes the import screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get importDone;
 }
 
 class _AppLocalizationsDelegate

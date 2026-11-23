@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart' show debugPrint, DebugPrintCallback;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../domain/helpers.dart';
+import '../import/import_fakes.dart';
 
 const _fast = KdfParams(1024, 1, 1);
 const _pw = 'correct horse battery';
@@ -46,6 +47,9 @@ void main() {
         kdf: _fast,
         biometric: FakeBiometricUnlock(),
         runKdf: runner ?? countingRunner,
+        // Unlock now queues unprocessed documents; these tests are not about
+        // processing, so the queue only records.
+        queueFactory: (v, d) => RecordingQueue(v, d),
       );
 
   File file(String name) => File('${root.path}${Platform.pathSeparator}$name');

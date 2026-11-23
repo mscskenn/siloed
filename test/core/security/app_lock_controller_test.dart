@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart' show AppLifecycleState;
@@ -107,6 +108,76 @@ void main() {
       final c = make()..unlocked();
       c.onLifecycle(AppLifecycleState.detached);
       expect(c.state, LockState.locked);
+    });
+
+    group('outside the app on purpose (picker, camera)', () {
+      test('open for 10 minutes: no lock; 90 s idle after return locks',
+          () async {
+        final c = make()..unlocked();
+        final gate = Completer<void>();
+        final run = c.duringExternalActivity(() => gate.future);
+        c.onLifecycle(AppLifecycleState.paused);
+        now += 10 * 60 * 1000;
+        c.checkIdle();
+        c.onLifecycle(AppLifecycleState.resumed);
+        expect(c.state, LockState.unlocked);
+        gate.complete();
+        await run;
+        expect(c.state, LockState.unlocked);
+        now += 89 * 1000;
+        c.checkIdle();
+        expect(c.state, LockState.unlocked); // the timer restarted on return
+        now += 1000;
+        c.checkIdle();
+        expect(c.state, LockState.locked);
+      });
+
+      test('a plain 120 s background pause still locks', () {
+        final c = make()..unlocked();
+        c.onLifecycle(AppLifecycleState.paused);
+        now += 120 * 1000;
+        c.onLifecycle(AppLifecycleState.resumed);
+        expect(c.state, LockState.locked);
+      });
+
+      test('detached during the picker locks', () {
+        final c = make()..unlocked();
+        final gate = Completer<void>();
+        unawaited(c.duringExternalActivity(() => gate.future));
+        c.onLifecycle(AppLifecycleState.detached);
+        expect(c.state, LockState.locked);
+        gate.complete();
+      });
+
+      test('overlapping calls: the mode lasts until the last one ends',
+          () async {
+        final c = make()..unlocked();
+        final a = Completer<void>(), b = Completer<void>();
+        final ra = c.duringExternalActivity(() => a.future);
+        final rb = c.duringExternalActivity(() => b.future);
+        a.complete();
+        await ra;
+        now += 10 * 60 * 1000;
+        c.checkIdle();
+        expect(c.state, LockState.unlocked);
+        b.complete();
+        await rb;
+        now += 90 * 1000;
+        c.checkIdle();
+        expect(c.state, LockState.locked);
+      });
+
+      test('the mode ends when the action throws, and the error passes on',
+          () async {
+        final c = make()..unlocked();
+        await expectLater(
+          c.duringExternalActivity<void>(() async => throw StateError('x')),
+          throwsStateError,
+        );
+        now += 90 * 1000;
+        c.checkIdle();
+        expect(c.state, LockState.locked);
+      });
     });
 
     test('autoLockSeconds 0 or negative behaves as 90', () {

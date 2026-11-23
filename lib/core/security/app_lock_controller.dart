@@ -32,6 +32,7 @@ class AppLockController extends ChangeNotifier {
   int _lastActivityMs = 0;
   int _failedAttempts;
   int? _lastFailureMs;
+  int _externalDepth = 0;
 
   LockState get state => _state;
   int get failedAttempts => _failedAttempts;
@@ -50,10 +51,27 @@ class AppLockController extends ChangeNotifier {
 
   void lock() => _setState(LockState.locked);
 
+  /// Runs [run] (the file picker or the camera, which take the user out of
+  /// the app on purpose). While any such call is running, the inactivity
+  /// check and a resume never lock; a detached app still does. When the last
+  /// one ends, the inactivity timer restarts from that moment. Calls may
+  /// overlap. John's decision, 2026-11-23.
+  Future<T> duringExternalActivity<T>(Future<T> Function() run) async {
+    _externalDepth++;
+    try {
+      return await run();
+    } finally {
+      _externalDepth--;
+      if (_externalDepth == 0) _lastActivityMs = _nowMs();
+    }
+  }
+
+
   /// Locks when unlocked and idle for at least the timeout. A clock that
   /// moved backwards counts as expired.
   void checkIdle() {
     if (_state != LockState.unlocked) return;
+    if (_externalDepth > 0) return;
     final configured = _autoLockSeconds();
     final seconds = configured <= 0 ? _defaultSeconds : configured;
     final elapsed = _nowMs() - _lastActivityMs;

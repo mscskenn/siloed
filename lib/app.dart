@@ -12,8 +12,10 @@ import 'core/security/screen_guard.dart';
 import 'domain/settings_repository.dart';
 import 'features/common/activity_scope.dart';
 import 'features/home/placeholder_home.dart';
+import 'features/import/file_picker_port.dart';
 import 'features/onboarding/setup_flow.dart';
 import 'features/unlock/session_controller.dart';
+import 'features/unlock/unlocked_services.dart';
 import 'features/unlock/unlock_screen.dart';
 import 'l10n/app_delegates.dart';
 import 'l10n/app_localizations.dart';
@@ -37,6 +39,8 @@ class DocKeeperApp extends StatefulWidget {
     this.locale,
     this.resolveDirs,
     this.biometric,
+    this.filePicker,
+    this.queueFactory,
   });
 
   /// The vault folder. Default: `<app support dir>/vault`.
@@ -63,6 +67,14 @@ class DocKeeperApp extends StatefulWidget {
   /// The fingerprint layer. Default (production): the Android Keystore.
   /// Tests pass a [FakeBiometricUnlock].
   final BiometricUnlock? biometric;
+
+  /// The system file picker. Default (production): the Android document
+  /// picker. Tests pass a fake.
+  final FilePickerPort? filePicker;
+
+  /// Makes the processing queue after each unlock. Default (production): the
+  /// real detector, cleanup and text reading. Tests pass fakes.
+  final QueueFactory? queueFactory;
 
   @override
   State<DocKeeperApp> createState() => _DocKeeperAppState();
@@ -129,6 +141,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
       nowMs: _now,
       kdf: widget.kdf ?? KdfParams.standard,
       runKdf: widget.runKdf,
+      queueFactory: widget.queueFactory,
       biometric:
           widget.biometric ?? KeystoreBiometricUnlock(promptTexts: _promptTexts),
     );
@@ -201,7 +214,12 @@ class _DocKeeperAppState extends State<DocKeeperApp>
     if (!session.hasVault) {
       return SetupFlow(session: session, onFinished: () => setState(() {}));
     }
-    if (session.isUnlocked) return PlaceholderHome(session: session);
+    if (session.isUnlocked) {
+      return PlaceholderHome(
+        session: session,
+        picker: widget.filePicker ?? const SystemFilePicker(),
+      );
+    }
     return UnlockScreen(session: session, lock: lock);
   }
 

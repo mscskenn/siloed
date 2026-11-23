@@ -61,5 +61,20 @@
   "fingerprintConfirmTitle": "I-type ang master password mo para i-on ang pagbukas gamit ang fingerprint",
   "fingerprintNotSetUp": "Magdagdag muna ng fingerprint sa settings ng telepono.",
   "turnOn": "I-on",
-  "cancel": "Kanselahin"
+  "cancel": "Kanselahin",
+  "addDocument": "Magdagdag ng dokumento",
+  "chooseFromPhone": "Pumili mula sa telepono",
+  "importChoiceIntro": "Pumili ka ng {count} larawan. Pagsamahin ba bilang mga pahina ng isang dokumento, o i-save ang bawat isa bilang sariling dokumento?",
+  "importOneDocument": "Isang dokumento",
+  "importSeparate": "Magkakahiwalay na dokumento",
+  "importSavingProgress": "Isine-save ang {current} sa {total}",
+  "importSavingAll": "Isine-save ang mga larawan mo…",
+  "importDoneTitle": "Na-save na",
+  "importDoneCount": "{count, plural, =1{Na-save ang 1 dokumento.} other{Na-save ang {count} dokumento.}}",
+  "importGalleryReminder": "Naka-save na ang mga larawan mo sa app na ito. Nasa gallery ng telepono o sa Google Photos pa rin ang mga kopya hanggang burahin mo ang mga ito.",
+  "importSkippedTooBig": "{count, plural, =1{Lampas 100 MB ang 1 file kaya nilaktawan ito.} other{Lampas 100 MB ang {count} file kaya nilaktawan ang mga ito.}}",
+  "importTooBig": "Masyadong malaki ang file na ito. Hanggang 100 MB lang.",
+  "importPartial": "{saved} sa {total} ang na-save. Hindi na-save ang iba. Pakisubukan ulit.",
+  "importFailed": "Hindi na-save. Walang naidagdag. Pakisubukan ulit.",
+  "importDone": "Tapos na"
 }

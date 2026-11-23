@@ -225,6 +225,7 @@ Rule (ruling R4): tests of native packages (opencv_dart, pdfrx, onnxruntime) run
 | 13 | OCR input | In-memory NV21 or RGBA works; no cache file, no D1 for OCR. R8 `-dontwarn` rules needed for release. | 13, 22 |
 | 14 | Build setup for biometric_storage | JDK 17 toolchain resolver, `compileSdk = 36` on library subprojects, `FlutterFragmentActivity`, AppCompat NoActionBar styles | 9, all builds |
 | 15 | Cleanup brightness/contrast stretch uses luminance percentiles (ruling 6) | The stretch ends come from the darkest and brightest colour channel of each pixel instead of luminance, because luminance made the red channel clip on pink paper (hue shifted 13.8 degrees). The map is skipped when the page's luminance spread is under 16 (a flat coloured page is not contrast), and its slope is capped at 2x so a tinted page with faint marks is not turned hot pink. Still one map, identical on all three channels. John's choice, 2026-11-22. | 11 |
+| 16 | No auto-lock while the file picker or camera is open | No auto-lock while the file picker or camera is open (John, 2026-11-23); the timer restarts on return. `AppLockController.duringExternalActivity`: while it runs, the idle check and a resume never lock; `detached` still locks; a plain background pause of 120 s still locks. Task 16 (camera) reuses it. | 15, 16 |
 
 Not needed by the app: `tflite_flutter` (and the Gradle JVM-target workaround it needed), `androidx.heifwriter`.
 
@@ -235,7 +236,7 @@ Rule: decrypted data is never written to disk, except private, short-lived cache
 | Plugin | Writes a cache file? |
 |---|---|
 | camera | **Yes** (temp JPEG in the private cache; deleted after reading, measured) |
-| file picker | Not yet measured |
+| file picker | **Yes** (by reading the plugin: one copy per picked file in `<cache>/file_picker/<n>/`; the app deletes each right after reading, in a `finally`, then calls `FilePicker.clearTemporaryFiles`, and the launch sweep deletes anything left; debug lines print the file COUNT before and after each import; to be measured on the phone) |
 | share | Not yet measured |
 | ML Kit OCR | **No** (in-memory NV21/RGBA) |
 | pdfrx | **No** (0 files, open from memory) |

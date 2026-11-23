@@ -6,6 +6,7 @@ import 'package:dockeeper/core/security/app_lock_controller.dart';
 import 'package:dockeeper/core/security/biometric_unlock.dart';
 import 'package:dockeeper/features/common/labeled_input.dart';
 import 'package:dockeeper/features/unlock/session_controller.dart';
+import 'package:dockeeper/features/unlock/unlocked_services.dart';
 import 'package:dockeeper/l10n/app_delegates.dart';
 import 'package:dockeeper/l10n/app_localizations.dart';
 import 'package:dockeeper/theme/app_theme.dart';
@@ -22,7 +23,7 @@ const testPassword = 'correct horse battery';
 
 /// A real session on temporary folders with a fake clock.
 class Harness {
-  Harness() {
+  Harness({this.queueFactory}) {
     tmp = Directory.systemTemp.createTempSync('ui_test');
     root = Directory('${tmp.path}${Platform.pathSeparator}vault')..createSync();
     cache = Directory('${tmp.path}${Platform.pathSeparator}cache')
@@ -36,6 +37,9 @@ class Harness {
   late final Directory cache;
   late final AppLockController lock;
   late final SessionController session;
+
+  /// Makes the processing queue of each unlocked session. Null: the real one.
+  final QueueFactory? queueFactory;
 
   /// The fingerprint stand-in the session was built with.
   final FakeBiometricUnlock biometric = FakeBiometricUnlock();
@@ -51,6 +55,7 @@ class Harness {
     kdf: fastKdf,
     runKdf: immediateRunner,
     biometric: biometric,
+    queueFactory: queueFactory,
   );
 
   File file(String name) => File('${root.path}${Platform.pathSeparator}$name');

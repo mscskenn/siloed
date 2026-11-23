@@ -18,6 +18,8 @@ import '../../core/vault/vault_files.dart';
 import '../../domain/document_repository.dart';
 import '../../domain/models.dart';
 import '../../domain/settings_repository.dart';
+import '../import/picker_cache.dart';
+import 'unlocked_services.dart';
 
 /// The password or recovery key was wrong.
 class WrongSecret implements Exception {
@@ -66,7 +68,9 @@ class SessionController extends ChangeNotifier {
     required this._biometric,
     this._kdf = KdfParams.standard,
     KdfRunner? runKdf,
-  }) : _runKdf = runKdf ?? _runInIsolate {
+    QueueFactory? queueFactory,
+  }) : _runKdf = runKdf ?? _runInIsolate,
+       _queueFactory = queueFactory ?? productionQueue {
     _files = VaultFiles(_root);
     _prefs = PreUnlockPrefs.load(_root);
     _lock.addListener(_onLockChanged);
@@ -79,12 +83,20 @@ class SessionController extends ChangeNotifier {
   final BiometricUnlock _biometric;
   final KdfParams _kdf;
   final KdfRunner _runKdf;
+  final QueueFactory _queueFactory;
   late final VaultFiles _files;
 
   late PreUnlockPrefs _prefs;
   Vault? _vault;
   SecretKey? _dataKey;
   _UnlockedBy? _unlockedBy;
+  UnlockedServices? _services;
+
+  // Set the moment a lock starts. The session counts as locked from then on
+  // (nothing outside can reach the vault or the key), but the key and vault
+  // objects stay in memory until the processing queue has closed, because the
+  // queue's running job still uses them. Reset when they are dropped.
+  bool _released = false;
 
   // True after fingerprint unlock turned itself off because its key was no
   // longer usable; cleared by the next successful unlock. Memory only.
@@ -129,10 +141,27 @@ class SessionController extends ChangeNotifier {
   }
 
   bool get hasVault => _files.exists;
-  Vault? get vault => _vault;
-  SecretKey? get dataKey => _dataKey;
-  bool get isUnlocked => _vault != null && _dataKey != null;
+  Vault? get vault => _released ? null : _vault;
+  SecretKey? get dataKey => _released ? null : _dataKey;
+  bool get isUnlocked => _vault != null && _dataKey != null && !_released;
+
+  /// The shared repository, queue and importer of the unlocked session; null
+  /// while locked (also while a lock is still closing the queue).
+  UnlockedServices? get services => _released ? null : _services;
+
+  /// True while the session still holds the data key object (also while a
+  /// lock waits for the processing queue to close).
+  @visibleForTesting
+  bool get holdsKeyForTest => _dataKey != null;
   PreUnlockPrefs get prefs => _prefs;
+
+  /// The private cache folder plugins leave short-lived files in (D1).
+  Directory get cacheDir => _cacheDir;
+
+  /// Runs the file picker (or the camera) without the auto-lock counting the
+  /// time spent outside the app. See [AppLockController.duringExternalActivity].
+  Future<T> duringExternalActivity<T>(Future<T> Function() run) =>
+      _lock.duringExternalActivity(run);
 
   bool get fingerprintEnabled => _prefs.fingerprintEnabled;
 
@@ -257,9 +286,7 @@ class SessionController extends ChangeNotifier {
     // The written vault is valid. If the app was locked meanwhile, it stays
     // locked and the key is dropped.
     if (_disposed || epoch != _epoch) return true;
-    _vault = vault;
-    _dataKey = dataKey;
-    _unlockedBy = _UnlockedBy.created;
+    _publish(vault, dataKey, _UnlockedBy.created, _newServices(vault));
     _lock.unlocked();
     _notify();
     return true;
@@ -491,9 +518,14 @@ class SessionController extends ChangeNotifier {
     await _housekeeping(vault);
     // Locked (or disposed) while this ran: drop everything, stay locked.
     if (_disposed || epoch != _epoch) return;
-    _vault = vault;
-    _dataKey = dataKey;
-    _unlockedBy = how;
+    final services = _newServices(vault);
+    // Work a lock or a crash cut short is queued again.
+    await _step('queue unprocessed', services.enqueueUnprocessed);
+    if (_disposed || epoch != _epoch) {
+      await services.queue.close();
+      return;
+    }
+    _publish(vault, dataKey, how, services);
     _fingerprintWasTurnedOff = false;
     _lock.unlocked();
     _notify();
@@ -536,6 +568,9 @@ class SessionController extends ChangeNotifier {
 
   void _clearCache() {
     if (!_cacheDir.existsSync()) return;
+    // Everything the file picker left (any file type), then the extension
+    // rule for the rest of the cache.
+    sweepPickerCache(_cacheDir);
     for (final e in _cacheDir.listSync(recursive: true, followLinks: false)) {
       if (e is! File) continue;
       final name = e.uri.pathSegments.last;
@@ -610,22 +645,66 @@ class SessionController extends ChangeNotifier {
   void lock() {
     final was = isUnlocked;
     _epoch++;
-    _drop();
+    _release();
     _lock.lock();
     if (was) _notify();
+  }
+
+  /// One shared repository, queue and importer per unlocked vault.
+  UnlockedServices _newServices(Vault vault) => UnlockedServices.create(
+    vault,
+    queueFactory: _queueFactory,
+    nowMs: _nowMs,
+  );
+
+  void _publish(
+    Vault vault,
+    SecretKey dataKey,
+    _UnlockedBy how,
+    UnlockedServices services,
+  ) {
+    _vault = vault;
+    _dataKey = dataKey;
+    _unlockedBy = how;
+    _services = services;
+    _released = false;
+  }
+
+  /// Starts a lock: the session counts as locked at once, the queue stops
+  /// taking jobs and is awaited, and only then the session lets go of the
+  /// vault and the key (a running job may still be using them). A session
+  /// opened in the meantime is left alone.
+  void _release() {
+    final vault = _vault;
+    if (vault == null || _released) return;
+    _released = true;
+    final services = _services;
+    _services = null;
+    final closing = services == null
+        ? Future<void>.value()
+        : services.queue.close().catchError((Object e) {
+            debugPrint('Could not close the queue (${e.runtimeType})');
+          });
+    unawaited(
+      closing.whenComplete(() {
+        if (identical(_vault, vault)) _drop();
+      }),
+    );
   }
 
   void _drop() {
     _vault = null;
     _dataKey = null;
     _unlockedBy = null;
+    _services = null;
+    _released = false;
   }
 
   void _onLockChanged() {
     if (_lock.state != LockState.locked) return;
     _epoch++;
     if (!isUnlocked) return;
-    _drop();
+    _release();
     _notify();
   }
 
@@ -633,6 +712,13 @@ class SessionController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _epoch++;
+    // The queue must not keep working after the owner is gone. The session's
+    // state is left as it is (a disposed controller no longer follows locks).
+    unawaited(
+      _services?.queue.close().catchError((Object e) {
+        debugPrint('Could not close the queue (${e.runtimeType})');
+      }),
+    );
     _lock.removeListener(_onLockChanged);
     super.dispose();
   }

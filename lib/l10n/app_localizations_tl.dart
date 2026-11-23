@@ -215,4 +215,74 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get cancel => 'Kanselahin';
+
+  @override
+  String get addDocument => 'Magdagdag ng dokumento';
+
+  @override
+  String get chooseFromPhone => 'Pumili mula sa telepono';
+
+  @override
+  String importChoiceIntro(int count) {
+    return 'Pumili ka ng $count larawan. Pagsamahin ba bilang mga pahina ng isang dokumento, o i-save ang bawat isa bilang sariling dokumento?';
+  }
+
+  @override
+  String get importOneDocument => 'Isang dokumento';
+
+  @override
+  String get importSeparate => 'Magkakahiwalay na dokumento';
+
+  @override
+  String importSavingProgress(int current, int total) {
+    return 'Isine-save ang $current sa $total';
+  }
+
+  @override
+  String get importSavingAll => 'Isine-save ang mga larawan mo…';
+
+  @override
+  String get importDoneTitle => 'Na-save na';
+
+  @override
+  String importDoneCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Na-save ang $count dokumento.',
+      one: 'Na-save ang 1 dokumento.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importGalleryReminder =>
+      'Naka-save na ang mga larawan mo sa app na ito. Nasa gallery ng telepono o sa Google Photos pa rin ang mga kopya hanggang burahin mo ang mga ito.';
+
+  @override
+  String importSkippedTooBig(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Lampas 100 MB ang $count file kaya nilaktawan ang mga ito.',
+      one: 'Lampas 100 MB ang 1 file kaya nilaktawan ito.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importTooBig =>
+      'Masyadong malaki ang file na ito. Hanggang 100 MB lang.';
+
+  @override
+  String importPartial(int saved, int total) {
+    return '$saved sa $total ang na-save. Hindi na-save ang iba. Pakisubukan ulit.';
+  }
+
+  @override
+  String get importFailed =>
+      'Hindi na-save. Walang naidagdag. Pakisubukan ulit.';
+
+  @override
+  String get importDone => 'Tapos na';
 }

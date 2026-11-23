@@ -213,4 +213,73 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cancel => 'Cancel';
+
+  @override
+  String get addDocument => 'Add document';
+
+  @override
+  String get chooseFromPhone => 'Choose from phone';
+
+  @override
+  String importChoiceIntro(int count) {
+    return 'You picked $count photos. Put them together as the pages of one document, or save each one as its own document?';
+  }
+
+  @override
+  String get importOneDocument => 'One document';
+
+  @override
+  String get importSeparate => 'Separate documents';
+
+  @override
+  String importSavingProgress(int current, int total) {
+    return 'Saving $current of $total';
+  }
+
+  @override
+  String get importSavingAll => 'Saving your photos…';
+
+  @override
+  String get importDoneTitle => 'Saved';
+
+  @override
+  String importDoneCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count documents were saved.',
+      one: '1 document was saved.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importGalleryReminder =>
+      'Your photos are now saved in this app. The copies in your phone gallery or Google Photos are still there until you delete them.';
+
+  @override
+  String importSkippedTooBig(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files were over 100 MB and were skipped.',
+      one: '1 file was over 100 MB and was skipped.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importTooBig => 'This file is too big. The limit is 100 MB.';
+
+  @override
+  String importPartial(int saved, int total) {
+    return '$saved of $total saved. The rest could not be saved. Please try again.';
+  }
+
+  @override
+  String get importFailed =>
+      'Could not save. Nothing was added. Please try again.';
+
+  @override
+  String get importDone => 'Done';
 }

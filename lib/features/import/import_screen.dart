@@ -1,0 +1,248 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/app_localizations.dart';
+import '../../theme/app_theme.dart';
+import '../common/info_box.dart';
+import '../common/plain_text_button.dart';
+import '../common/primary_button.dart';
+import '../common/secondary_button.dart';
+import '../common/warn_box.dart';
+import '../unlock/session_controller.dart';
+import 'file_picker_port.dart';
+import 'import_flow.dart';
+
+enum _Phase { picking, choosing, importing, done, failed }
+
+/// Picks files from the phone and imports them: choose, (one document or
+/// separate), progress, then a result with the gallery reminder for photos.
+/// Opens the system picker at once; cancelling the picker closes the screen.
+class ImportScreen extends StatefulWidget {
+  const ImportScreen({super.key, required this.session, required this.picker});
+
+  final SessionController session;
+  final FilePickerPort picker;
+
+  @override
+  State<ImportScreen> createState() => _ImportScreenState();
+}
+
+class _ImportScreenState extends State<ImportScreen> {
+  _Phase _phase = _Phase.picking;
+  ImportFlow? _flow;
+  PickOutcome? _picked;
+  ImportOutcome? _outcome;
+  int _current = 0;
+  int _total = 0;
+  bool _oneDocument = false;
+  bool _failedToPick = false;
+  bool _onlyTooBig = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final services = widget.session.services;
+    if (services == null) {
+      // Locked meanwhile: nothing to import into.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).pop();
+      });
+      return;
+    }
+    _flow = ImportFlow(
+      importer: services.importer,
+      picker: widget.picker,
+      cacheDir: widget.session.cacheDir,
+      runExternal: widget.session.duringExternalActivity,
+    );
+    unawaited(_pick());
+  }
+
+  @override
+  void dispose() {
+    // Locked or closed while the choice was open: delete the copies.
+    final picked = _picked;
+    if (_phase == _Phase.choosing && picked != null) {
+      unawaited(_flow?.discard(picked.items));
+    }
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    final flow = _flow!;
+    final PickOutcome? picked;
+    try {
+      picked = await flow.pick();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _failedToPick = true;
+        _phase = _Phase.failed;
+      });
+      return;
+    }
+    if (!mounted) return;
+    if (picked == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    _picked = picked;
+    if (picked.items.isEmpty) {
+      setState(() {
+        _onlyTooBig = true;
+        _phase = _Phase.failed;
+      });
+      return;
+    }
+    if (picked.canCombine) {
+      setState(() => _phase = _Phase.choosing);
+    } else {
+      await _run(oneDocument: false);
+    }
+  }
+
+  Future<void> _run({required bool oneDocument}) async {
+    final picked = _picked!;
+    setState(() {
+      _oneDocument = oneDocument;
+      _phase = _Phase.importing;
+      _current = 1;
+      _total = oneDocument ? 1 : picked.items.length;
+    });
+    final outcome = await _flow!.run(
+      picked.items,
+      oneDocument: oneDocument,
+      onProgress: (current, total) {
+        if (!mounted) return;
+        setState(() {
+          _current = current;
+          _total = total;
+        });
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _outcome = outcome;
+      _phase = outcome.error == null ? _Phase.done : _Phase.failed;
+    });
+  }
+
+  void _cancelChoice() {
+    final picked = _picked;
+    if (picked != null) unawaited(_flow?.discard(picked.items));
+    _picked = null;
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return PopScope(
+      // No leaving while files are being saved.
+      canPop: _phase != _Phase.importing && _phase != _Phase.picking,
+      child: Scaffold(
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _phase == _Phase.done
+                      ? l10n.importDoneTitle
+                      : l10n.addDocument,
+                  style: AppText.screenTitle,
+                ),
+                const SizedBox(height: 18),
+                ..._body(l10n),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _body(AppLocalizations l10n) {
+    switch (_phase) {
+      case _Phase.picking:
+        return const [Center(child: CircularProgressIndicator())];
+      case _Phase.choosing:
+        return [
+          Text(
+            l10n.importChoiceIntro(_picked!.items.length),
+            style: AppText.body,
+          ),
+          const SizedBox(height: 20),
+          PrimaryButton(
+            label: l10n.importOneDocument,
+            icon: Icons.collections_outlined,
+            onPressed: () => unawaited(_run(oneDocument: true)),
+          ),
+          const SizedBox(height: 12),
+          SecondaryButton(
+            label: l10n.importSeparate,
+            icon: Icons.filter_none_rounded,
+            onPressed: () => unawaited(_run(oneDocument: false)),
+          ),
+          const SizedBox(height: 8),
+          PlainTextButton(label: l10n.cancel, onPressed: _cancelChoice),
+        ];
+      case _Phase.importing:
+        return [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _oneDocument
+                  ? l10n.importSavingAll
+                  : l10n.importSavingProgress(_current, _total),
+              style: AppText.body,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const LinearProgressIndicator(),
+        ];
+      case _Phase.done:
+        final outcome = _outcome!;
+        return [
+          Text(l10n.importDoneCount(outcome.saved), style: AppText.body),
+          if (outcome.photos) ...[
+            const SizedBox(height: 16),
+            InfoBox(child: Text(l10n.importGalleryReminder)),
+          ],
+          if ((_picked?.tooBig ?? 0) > 0) ...[
+            const SizedBox(height: 16),
+            WarnBox(
+              showIcon: true,
+              child: Text(l10n.importSkippedTooBig(_picked!.tooBig)),
+            ),
+          ],
+          const SizedBox(height: 24),
+          PrimaryButton(label: l10n.importDone, onPressed: _close),
+        ];
+      case _Phase.failed:
+        return [
+          WarnBox(showIcon: true, child: Text(_failureText(l10n))),
+          if ((_outcome?.saved ?? 0) > 0 && _outcome!.photos) ...[
+            const SizedBox(height: 16),
+            InfoBox(child: Text(l10n.importGalleryReminder)),
+          ],
+          const SizedBox(height: 24),
+          PrimaryButton(label: l10n.importDone, onPressed: _close),
+        ];
+    }
+  }
+
+  String _failureText(AppLocalizations l10n) {
+    if (_failedToPick) return l10n.somethingWrong;
+    if (_onlyTooBig) return l10n.importTooBig;
+    final outcome = _outcome!;
+    if (outcome.saved > 0) {
+      return l10n.importPartial(outcome.saved, outcome.total);
+    }
+    return l10n.importFailed;
+  }
+
+  void _close() => Navigator.of(context).pop();
+}
