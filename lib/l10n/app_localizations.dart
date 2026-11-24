@@ -1291,6 +1291,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It is back in Documents.'**
   String get broughtBack;
+
+  /// Button on the recovery key screen that prints a one-page PDF of the key.
+  ///
+  /// In en, this message translates to:
+  /// **'Print key'**
+  String get printKey;
+
+  /// Left button in the document view bottom bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Print'**
+  String get print;
+
+  /// Right button in the document view bottom bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Share a copy'**
+  String get shareCopy;
+
+  /// Title of the Share a copy dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Share a copy without the lock?'**
+  String get shareTitle;
+
+  /// Warning text in the Share a copy dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy leaves the app. Anyone who gets it can read it, and the app can\'t take it back.'**
+  String get shareBody;
+
+  /// Heading above the Cleaned copy / Original photos choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Which copy?'**
+  String get whichCopy;
+
+  /// Option in Share a copy dialog for the cleaned copy with page count.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Cleaned copy, 1 page} other{Cleaned copy, {count} pages}}'**
+  String cleanedCopyPages(int count);
+
+  /// Option in Share a copy and Print dialogs for the untouched original photos.
+  ///
+  /// In en, this message translates to:
+  /// **'Original photos'**
+  String get originalPhotos;
+
+  /// Primary confirm button in the Share a copy dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Share copy'**
+  String get shareCopyBtn;
+
+  /// Title of the Print dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Print this document'**
+  String get printTitle;
+
+  /// Muted note next to Cleaned copy in the Print dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'(clearer, uses less ink)'**
+  String get cleanedCopyInk;
+
+  /// Heading above the page selection control in the Print dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Which pages?'**
+  String get whichPages;
+
+  /// Segment label in Print dialog for a 2-page document.
+  ///
+  /// In en, this message translates to:
+  /// **'Both'**
+  String get pagesBoth;
+
+  /// Segment label in Print dialog for a 3+ page document.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get pagesAll;
+
+  /// Segment label in Print dialog for choosing specific pages on a 4+ page document.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose pages…'**
+  String get choosePages;
+
+  /// Helper text in the Print dialog explaining Android's print screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Next, the phone\'s print screen opens. Choose your printer there. If you pick \"Save as PDF\" instead, that file has no lock.'**
+  String get printNote;
+
+  /// Note in the Print dialog for USB-only printers.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer plugged into the computer by cable, like the Canon E410? The phone can\'t reach it.'**
+  String get usbPrinterNote;
+
+  /// Button in the Print dialog that switches to Share a copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a copy to the computer instead'**
+  String get sendToComputer;
+
+  /// Primary confirm button in the Print dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to print'**
+  String get continueToPrint;
 }
 
 class _AppLocalizationsDelegate

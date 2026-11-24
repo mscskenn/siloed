@@ -688,4 +688,66 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get broughtBack => 'Nasa Mga Dokumento na ulit ito.';
+
+  @override
+  String get printKey => 'I-print ang key';
+
+  @override
+  String get print => 'I-print';
+
+  @override
+  String get shareCopy => 'Magbahagi ng kopya';
+
+  @override
+  String get shareTitle => 'Ibahagi ang kopyang walang lock?';
+
+  @override
+  String get shareBody =>
+      'Lalabas ang kopya sa app. Mababasa ito ng sinumang makatanggap, at hindi na ito mababawi ng app.';
+
+  @override
+  String get whichCopy => 'Aling kopya?';
+
+  @override
+  String cleanedCopyPages(int count) {
+    return 'Nilinis na kopya, $count pahina';
+  }
+
+  @override
+  String get originalPhotos => 'Mga orihinal na litrato';
+
+  @override
+  String get shareCopyBtn => 'Ibahagi ang kopya';
+
+  @override
+  String get printTitle => 'I-print ang dokumentong ito';
+
+  @override
+  String get cleanedCopyInk => '(mas malinaw, mas tipid sa tinta)';
+
+  @override
+  String get whichPages => 'Aling mga pahina?';
+
+  @override
+  String get pagesBoth => 'Pareho';
+
+  @override
+  String get pagesAll => 'Lahat';
+
+  @override
+  String get choosePages => 'Pumili ng pahina…';
+
+  @override
+  String get printNote =>
+      'Susunod, bubukas ang print screen ng telepono. Doon piliin ang printer mo. Kung \"Save as PDF\" ang pipiliin mo, walang lock ang file na iyon.';
+
+  @override
+  String get usbPrinterNote =>
+      'Nakakabit ba ang printer sa computer gamit ang kable, gaya ng Canon E410? Hindi ito maaabot ng telepono.';
+
+  @override
+  String get sendToComputer => 'Magpadala na lang ng kopya sa computer';
+
+  @override
+  String get continueToPrint => 'Magpatuloy sa pag-print';
 }

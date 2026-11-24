@@ -172,7 +172,7 @@ void main() {
       expect(groups.map((g) => g.length), [4, 4, 4, 4, 4, 4, 2]);
       expect(groups.join(), matches(RegExp(r'^[0-7][0-9A-HJKMNP-TV-Z]{25}$')));
       expect(find.text('Back · Step 2 of 2'), findsOneWidget);
-      expect(find.text('Print key'), findsNothing);
+      expect(find.text('Print key'), findsOneWidget);
     });
 
     testWidgets('Finish setup needs the box ticked AND the key end typed back', (

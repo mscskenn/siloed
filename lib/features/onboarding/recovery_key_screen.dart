@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf/widgets.dart' as pw;
 
 import '../../core/crypto/recovery_key.dart';
 import '../../l10n/app_localizations.dart';
@@ -6,7 +10,11 @@ import '../../theme/app_theme.dart';
 import '../common/back_button_labeled.dart';
 import '../common/labeled_input.dart';
 import '../common/primary_button.dart';
+import '../common/secondary_button.dart';
 import '../common/warn_box.dart';
+import '../export/export_ports.dart';
+import '../export/export_service.dart';
+import '../library/library_format.dart';
 
 /// Setup step 2 (handoff 6.2): shows the recovery key once. The key is plain
 /// text: not selectable and never copied to the clipboard.
@@ -19,11 +27,15 @@ class RecoveryKeyScreen extends StatefulWidget {
     super.key,
     required this.recoveryKey,
     required this.onResult,
+    this.printer = const PluginPrintPort(),
+    this.nowMs,
   });
 
   /// The display form: groups of 4 letters and numbers joined by dashes.
   final String recoveryKey;
   final void Function(bool finished) onResult;
+  final PrintPort printer;
+  final int Function()? nowMs;
 
   @override
   State<RecoveryKeyScreen> createState() => _RecoveryKeyScreenState();
@@ -35,6 +47,7 @@ class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> {
   final _typeBack = TextEditingController();
   bool _saved = false;
   bool _decided = false;
+  bool _printing = false;
 
   late final String _expectedEnd = () {
     final canonical = RecoveryKey.clean(widget.recoveryKey);
@@ -68,6 +81,51 @@ class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> {
     if (!(_saved && _typeBackOk)) return;
     _decide(true);
     Navigator.of(context).pop();
+  }
+
+  Future<void> _printKey() async {
+    if (_printing) return;
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context);
+    final ms = (widget.nowMs ?? () => DateTime.now().millisecondsSinceEpoch)();
+    final dateLabel = formatDocDate(locale, ms);
+    setState(() => _printing = true);
+    try {
+      final bodyFont = pw.Font.ttf(
+        await rootBundle.load('assets/fonts/AtkinsonHyperlegible-Regular.ttf'),
+      );
+      final boldFont = pw.Font.ttf(
+        await rootBundle.load('assets/fonts/AtkinsonHyperlegible-Bold.ttf'),
+      );
+      final monoFont = pw.Font.ttf(
+        await rootBundle.load('assets/fonts/JetBrainsMono-Medium.ttf'),
+      );
+      final bytes = await buildRecoveryKeyPdf(
+        appName: l10n.appName,
+        title: l10n.recoveryTitle,
+        intro: l10n.recoveryIntro,
+        recoveryKey: widget.recoveryKey,
+        warning: l10n.recoveryWarning,
+        dateLabel: dateLabel,
+        bodyFont: bodyFont,
+        boldFont: boldFont,
+        monoFont: monoFont,
+      );
+      if (!mounted) return;
+      await widget.printer.printPdf(
+        name: 'siloed-recovery-key.pdf',
+        buildPdf: () => bytes,
+      );
+    } catch (e) {
+      debugPrint('Printing the recovery key failed (${e.runtimeType})');
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(
+          context,
+        )?.showSnackBar(SnackBar(content: Text(l10n.somethingWrong)));
+      }
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
   }
 
   @override
@@ -114,6 +172,13 @@ class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> {
                       ),
                       const SizedBox(height: 18),
                       _KeyBox(groups: groups),
+                      const SizedBox(height: 14),
+                      SecondaryButton(
+                        label: _printing ? l10n.pleaseWait : l10n.printKey,
+                        icon: Icons.print_outlined,
+                        height: 52,
+                        onPressed: _printing ? null : () => unawaited(_printKey()),
+                      ),
                       const SizedBox(height: 18),
                       WarnBox(
                         showIcon: true,

@@ -738,4 +738,72 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get broughtBack => 'It is back in Documents.';
+
+  @override
+  String get printKey => 'Print key';
+
+  @override
+  String get print => 'Print';
+
+  @override
+  String get shareCopy => 'Share a copy';
+
+  @override
+  String get shareTitle => 'Share a copy without the lock?';
+
+  @override
+  String get shareBody =>
+      'The copy leaves the app. Anyone who gets it can read it, and the app can\'t take it back.';
+
+  @override
+  String get whichCopy => 'Which copy?';
+
+  @override
+  String cleanedCopyPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cleaned copy, $count pages',
+      one: 'Cleaned copy, 1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get originalPhotos => 'Original photos';
+
+  @override
+  String get shareCopyBtn => 'Share copy';
+
+  @override
+  String get printTitle => 'Print this document';
+
+  @override
+  String get cleanedCopyInk => '(clearer, uses less ink)';
+
+  @override
+  String get whichPages => 'Which pages?';
+
+  @override
+  String get pagesBoth => 'Both';
+
+  @override
+  String get pagesAll => 'All';
+
+  @override
+  String get choosePages => 'Choose pages…';
+
+  @override
+  String get printNote =>
+      'Next, the phone\'s print screen opens. Choose your printer there. If you pick \"Save as PDF\" instead, that file has no lock.';
+
+  @override
+  String get usbPrinterNote =>
+      'Printer plugged into the computer by cable, like the Canon E410? The phone can\'t reach it.';
+
+  @override
+  String get sendToComputer => 'Send a copy to the computer instead';
+
+  @override
+  String get continueToPrint => 'Continue to print';
 }

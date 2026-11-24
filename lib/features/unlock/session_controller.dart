@@ -18,6 +18,7 @@ import '../../core/vault/vault_files.dart';
 import '../../domain/document_repository.dart';
 import '../../domain/models.dart';
 import '../../domain/settings_repository.dart';
+import '../export/export_ports.dart' show sweepShareCache;
 import '../import/picker_cache.dart';
 import 'unlocked_services.dart';
 
@@ -573,9 +574,10 @@ class SessionController extends ChangeNotifier {
 
   void _clearCache() {
     if (!_cacheDir.existsSync()) return;
-    // Everything the file picker left (any file type), then the extension
-    // rule for the rest of the cache.
+    // Everything the file picker or share sheet left (any file type), then the
+    // extension rule for the rest of the cache.
     sweepPickerCache(_cacheDir);
+    sweepShareCache(_cacheDir);
     for (final e in _cacheDir.listSync(recursive: true, followLinks: false)) {
       if (e is! File) continue;
       final name = e.uri.pathSegments.last;

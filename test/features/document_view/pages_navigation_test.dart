@@ -64,7 +64,7 @@ void main() {
       await open(tester, () => rig.addDoc('d1', pages: 2));
       final pics = rig.pics['d1']!;
       expect(sameBytes(shownPictures(tester).single, pics[0].cleaned), isTrue);
-      await tester.tap(find.text('Change pages'));
+      await tapLabel(tester, 'Change pages');
       await settleView(tester);
       expect(find.byType(PagesScreen), findsOneWidget);
       await waitFor(tester, () => find.text('Page 1').evaluate().isNotEmpty);
@@ -93,7 +93,7 @@ void main() {
       await tester.drag(find.byType(PageView), const Offset(-400, 0));
       await settleView(tester);
       expect(find.text('Page 2 of 2'), findsOneWidget);
-      await tester.tap(find.text('Change pages'));
+      await tapLabel(tester, 'Change pages');
       await settleView(tester);
       await waitFor(tester, () => find.text('Page 2').evaluate().isNotEmpty);
       await tester.tap(find.text('Remove page').last);

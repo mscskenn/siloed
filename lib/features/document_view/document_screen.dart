@@ -16,11 +16,16 @@ import '../common/back_button_labeled.dart';
 import '../common/category_label.dart';
 import '../common/danger_button.dart';
 import '../common/plain_text_button.dart';
+import '../common/primary_button.dart';
 import '../common/rotate_button.dart';
 import '../common/secondary_button.dart';
 import '../common/segmented_choice.dart';
 import '../common/settings_list.dart';
 import '../details/details_screen.dart';
+import '../export/export_ports.dart';
+import '../export/export_service.dart';
+import '../export/print_dialog.dart';
+import '../export/share_copy_dialog.dart';
 import '../import/file_picker_port.dart';
 import '../library/library_format.dart';
 import '../unlock/session_controller.dart';
@@ -49,6 +54,8 @@ class DocumentScreen extends StatefulWidget {
     required this.cameraFactory,
     this.clipboard,
     this.heic,
+    this.sharePort,
+    this.printPort,
   });
 
   final SessionController session;
@@ -63,6 +70,12 @@ class DocumentScreen extends StatefulWidget {
 
   /// Default: the Android decoder. Tests pass a fake.
   final HeicDecoder? heic;
+
+  /// Platform seam for Share a copy. Defaults to [PluginSharePort].
+  final SharePort? sharePort;
+
+  /// Platform seam for Print. Defaults to [PluginPrintPort].
+  final PrintPort? printPort;
 
   @override
   State<DocumentScreen> createState() => _DocumentScreenState();
@@ -89,8 +102,14 @@ class _DocumentScreenState extends State<DocumentScreen> {
   /// work): Rotate shows "Please wait…" and Adjust corners and Change pages are
   /// off, so nothing is based on a turn that is about to change.
   bool _rotating = false;
+  bool _printing = false;
+  bool _sharing = false;
+
+  bool get _exporting => _printing || _sharing;
 
   ClipboardGuard get _clipboard => widget.clipboard ?? ClipboardGuard.instance;
+  SharePort get _sharePort => widget.sharePort ?? PluginSharePort();
+  PrintPort get _printPort => widget.printPort ?? const PluginPrintPort();
 
   /// After every await: the same unlocked session, and this screen still here.
   bool get _alive {
@@ -403,6 +422,88 @@ class _DocumentScreenState extends State<DocumentScreen> {
     Navigator.of(context).pop();
   }
 
+  Future<void> _shareDoc() async {
+    final d = _doc;
+    final vault = widget.session.vault;
+    if (d == null || vault == null || _exporting) return;
+    final l10n = AppLocalizations.of(context);
+    final isImages = documentKind(d) == DocumentKind.images;
+    final version = await showShareCopyDialog(
+      context,
+      isImages: isImages,
+      pageCount: d.pages.length,
+    );
+    if (version == null || !_alive) return;
+    setState(() => _sharing = true);
+    try {
+      final exporter = ExportService(
+        blobs: vault.blobs,
+        heic: widget.heic,
+      );
+      final shape = (isImages && version == ExportVersion.cleaned)
+          ? ExportShape.onePdf
+          : ExportShape.separateFiles;
+      final files = await exporter.build(d, version, shape);
+      if (!_alive) return;
+      await _sharePort.shareFiles(
+        files,
+        cacheDir: widget.session.cacheDir,
+        runExternal: widget.session.duringExternalActivity,
+      );
+    } catch (e) {
+      debugPrint('Sharing the document failed (${e.runtimeType})');
+      if (_alive) _say(l10n.somethingWrong);
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  Future<void> _printDoc() async {
+    final d = _doc;
+    final vault = widget.session.vault;
+    if (d == null || vault == null || _exporting) return;
+    final kind = documentKind(d);
+    if (kind == DocumentKind.other) return;
+    final l10n = AppLocalizations.of(context);
+    final isImages = kind == DocumentKind.images;
+    final result = await showPrintDialog(
+      context,
+      isImages: isImages,
+      pageCount: d.pages.length,
+    );
+    if (result == null || !_alive) return;
+    if (result is PrintSwitchToShare) {
+      await _shareDoc();
+      return;
+    }
+    final confirm = result as PrintConfirm;
+    setState(() => _printing = true);
+    try {
+      final exporter = ExportService(
+        blobs: vault.blobs,
+        heic: widget.heic,
+      );
+      final files = await exporter.build(
+        d,
+        confirm.version,
+        ExportShape.onePdf,
+        pageIndices: isImages ? confirm.pageIndices : null,
+      );
+      if (!_alive || files.isEmpty) return;
+      final file = files.first;
+      await _printPort.printPdf(
+        name: file.name,
+        buildPdf: () => file.bytes,
+        runExternal: widget.session.duringExternalActivity,
+      );
+    } catch (e) {
+      debugPrint('Printing the document failed (${e.runtimeType})');
+      if (_alive) _say(l10n.somethingWrong);
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
   // ---- Build --------------------------------------------------------------
 
   @override
@@ -452,7 +553,48 @@ class _DocumentScreenState extends State<DocumentScreen> {
                       child: _content(context, d),
                     ),
             ),
+            if (d != null) _actionBar(d, l10n),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _actionBar(KeeperDocument d, AppLocalizations l10n) {
+    final kind = documentKind(d);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.paper,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (kind != DocumentKind.other) ...[
+                Expanded(
+                  child: PrimaryButton(
+                    label: _printing ? l10n.pleaseWait : l10n.print,
+                    icon: Icons.print_outlined,
+                    height: 56,
+                    onPressed: _exporting ? null : () => unawaited(_printDoc()),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: SecondaryButton(
+                  label: _sharing ? l10n.pleaseWait : l10n.shareCopy,
+                  icon: Icons.ios_share_rounded,
+                  height: 56,
+                  radius: 14,
+                  onPressed: _exporting ? null : () => unawaited(_shareDoc()),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
