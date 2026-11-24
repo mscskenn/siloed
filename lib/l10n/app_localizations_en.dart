@@ -617,4 +617,82 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pdfUnreadable => 'This PDF could not be shown.';
+
+  @override
+  String get changePages => 'Change pages';
+
+  @override
+  String get trash => 'Trash';
+
+  @override
+  String get pagesTitle => 'Pages';
+
+  @override
+  String get moveUp => 'Move up';
+
+  @override
+  String get moveDown => 'Move down';
+
+  @override
+  String get removePage => 'Remove page';
+
+  @override
+  String removePageTitle(int n) {
+    return 'Remove page $n?';
+  }
+
+  @override
+  String get removePageBody =>
+      'Its photo and cleaned copy are deleted from the app. This can\'t be undone.';
+
+  @override
+  String get addPagesOnlyPhotos =>
+      'Only photos can be added as pages. Nothing was added.';
+
+  @override
+  String pagesAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages were added.',
+      one: '1 page was added.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trashNote => 'Documents in trash are deleted after 30 days.';
+
+  @override
+  String get trashEmpty => 'Trash is empty';
+
+  @override
+  String daysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days left',
+      one: '1 day left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trashDueNow => 'Deleted the next time the app is unlocked';
+
+  @override
+  String get bringBack => 'Bring back';
+
+  @override
+  String get deleteForever => 'Delete forever';
+
+  @override
+  String get deleteForeverTitle => 'Delete forever?';
+
+  @override
+  String get deleteForeverBody =>
+      'It is removed from this phone for good. Nobody can bring it back.';
+
+  @override
+  String get broughtBack => 'It is back in Documents.';
 }

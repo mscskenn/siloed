@@ -376,6 +376,8 @@ void main() {
           tester.getTopLeft(filled).dx,
           lessThan(tester.getTopLeft(other).dx + 400),
         );
+        await tester.ensureVisible(other);
+        await tester.pump();
         await tester.tap(other);
         await tester.pump();
         await waitFor(

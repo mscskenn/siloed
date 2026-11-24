@@ -12,18 +12,24 @@ import '../common/secondary_button.dart';
 enum AddDocumentChoice { takePhoto, fromPhone }
 
 /// The add-document bottom sheet (handoff 8.1). Null when dismissed or
-/// cancelled.
-Future<AddDocumentChoice?> showAddDocumentSheet(BuildContext context) {
+/// cancelled. [title] is "Add document" unless the caller says otherwise (the
+/// Pages screen uses "Add page").
+Future<AddDocumentChoice?> showAddDocumentSheet(
+  BuildContext context, {
+  String? title,
+}) {
   return showModalBottomSheet<AddDocumentChoice>(
     context: context,
     isScrollControlled: true,
     showDragHandle: false,
-    builder: (context) => const _AddDocumentSheet(),
+    builder: (context) => _AddDocumentSheet(title: title),
   );
 }
 
 class _AddDocumentSheet extends StatelessWidget {
-  const _AddDocumentSheet();
+  const _AddDocumentSheet({this.title});
+
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +53,7 @@ class _AddDocumentSheet extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              l10n.addDocument,
+              title ?? l10n.addDocument,
               style: AppText.pageTitle.copyWith(fontSize: 26),
             ),
             const SizedBox(height: 16),

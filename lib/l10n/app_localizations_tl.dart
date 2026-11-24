@@ -608,4 +608,71 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get pdfUnreadable => 'Hindi maipakita ang PDF na ito.';
+
+  @override
+  String get changePages => 'Baguhin ang mga pahina';
+
+  @override
+  String get trash => 'Basurahan';
+
+  @override
+  String get pagesTitle => 'Mga pahina';
+
+  @override
+  String get moveUp => 'Ilipat pataas';
+
+  @override
+  String get moveDown => 'Ilipat pababa';
+
+  @override
+  String get removePage => 'Alisin ang pahina';
+
+  @override
+  String removePageTitle(int n) {
+    return 'Alisin ang pahina $n?';
+  }
+
+  @override
+  String get removePageBody =>
+      'Mabubura sa app ang litrato nito at ang nilinis na kopya. Hindi na ito maibabalik.';
+
+  @override
+  String get addPagesOnlyPhotos =>
+      'Litrato lang ang puwedeng idagdag bilang pahina. Walang naidagdag.';
+
+  @override
+  String pagesAdded(int count) {
+    return 'Naidagdag ang $count pahina.';
+  }
+
+  @override
+  String get trashNote =>
+      'Binubura ang mga dokumento sa basurahan pagkalipas ng 30 araw.';
+
+  @override
+  String get trashEmpty => 'Walang laman ang basurahan';
+
+  @override
+  String daysLeft(int count) {
+    return '$count araw pa';
+  }
+
+  @override
+  String get trashDueNow => 'Buburahin sa susunod na pagbukas ng app';
+
+  @override
+  String get bringBack => 'Ibalik';
+
+  @override
+  String get deleteForever => 'Burahin nang tuluyan';
+
+  @override
+  String get deleteForeverTitle => 'Burahin nang tuluyan?';
+
+  @override
+  String get deleteForeverBody =>
+      'Tuluyan itong mabubura sa teleponong ito. Wala nang makakapagbalik nito.';
+
+  @override
+  String get broughtBack => 'Nasa Mga Dokumento na ulit ito.';
 }

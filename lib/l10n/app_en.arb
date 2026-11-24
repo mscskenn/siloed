@@ -559,5 +559,52 @@
   "openFullScreen": "Open full screen",
   "@openFullScreen": { "description": "Screen reader hint of the page viewer." },
   "pdfUnreadable": "This PDF could not be shown.",
-  "@pdfUnreadable": { "description": "Shown when a PDF cannot be drawn." }
+  "@pdfUnreadable": { "description": "Shown when a PDF cannot be drawn." },
+  "changePages": "Change pages",
+  "@changePages": { "description": "Button on the document view that opens the Pages screen (reorder, remove, add)." },
+  "trash": "Trash",
+  "@trash": { "description": "Title of the Trash screen and its row in Settings." },
+  "pagesTitle": "Pages",
+  "@pagesTitle": { "description": "Title of the screen where pages are moved, removed or added." },
+  "moveUp": "Move up",
+  "@moveUp": { "description": "Button that moves a page one place earlier in the document." },
+  "moveDown": "Move down",
+  "@moveDown": { "description": "Button that moves a page one place later in the document." },
+  "removePage": "Remove page",
+  "@removePage": { "description": "Button and dialog button that delete one page of a document." },
+  "removePageTitle": "Remove page {n}?",
+  "@removePageTitle": {
+    "description": "Title of the remove page dialog.",
+    "placeholders": { "n": { "type": "int" } }
+  },
+  "removePageBody": "Its photo and cleaned copy are deleted from the app. This can't be undone.",
+  "@removePageBody": { "description": "Body of the remove page dialog." },
+  "addPagesOnlyPhotos": "Only photos can be added as pages. Nothing was added.",
+  "@addPagesOnlyPhotos": { "description": "Shown when files picked to add pages were not all photos." },
+  "pagesAdded": "{count, plural, =1{1 page was added.} other{{count} pages were added.}}",
+  "@pagesAdded": {
+    "description": "How many pages were added to the document.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "trashNote": "Documents in trash are deleted after 30 days.",
+  "@trashNote": { "description": "Note at the top of the Trash screen." },
+  "trashEmpty": "Trash is empty",
+  "@trashEmpty": { "description": "Shown on the Trash screen when there is nothing in it." },
+  "daysLeft": "{count, plural, =1{1 day left} other{{count} days left}}",
+  "@daysLeft": {
+    "description": "Days until a trashed document is deleted for good.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "trashDueNow": "Deleted the next time the app is unlocked",
+  "@trashDueNow": { "description": "Shown for a trashed document whose 30 days are over." },
+  "bringBack": "Bring back",
+  "@bringBack": { "description": "Button that takes a document out of the trash." },
+  "deleteForever": "Delete forever",
+  "@deleteForever": { "description": "Button and dialog button that delete a trashed document for good." },
+  "deleteForeverTitle": "Delete forever?",
+  "@deleteForeverTitle": { "description": "Title of the delete forever dialog." },
+  "deleteForeverBody": "It is removed from this phone for good. Nobody can bring it back.",
+  "@deleteForeverBody": { "description": "Body of the delete forever dialog." },
+  "broughtBack": "It is back in Documents.",
+  "@broughtBack": { "description": "Message after a document was taken out of the trash." }
 }

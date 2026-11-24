@@ -27,6 +27,7 @@ import 'date_suggestion_box.dart';
 import 'label_editor.dart';
 import 'page_pictures.dart';
 import 'page_viewer.dart';
+import 'pages_screen.dart';
 import 'words_box.dart';
 
 /// One document (handoff 6.7): the cleaned copy or the original photo, the
@@ -51,7 +52,7 @@ class DocumentScreen extends StatefulWidget {
   final SessionController session;
   final String documentId;
 
-  /// For "Change pages" (Task 18c).
+  /// For "Change pages" (the Pages screen adds pages from the camera or phone).
   final FilePickerPort picker;
   final CameraPortFactory cameraFactory;
 
@@ -315,6 +316,23 @@ class _DocumentScreenState extends State<DocumentScreen> {
     if (_alive) await _load();
   }
 
+  /// Reorder, remove and add pages on their own screen; the document is read
+  /// again when it comes back (the page shown is kept when it still exists).
+  Future<void> _changePages() async {
+    if (_doc == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PagesScreen(
+          session: widget.session,
+          documentId: widget.documentId,
+          picker: widget.picker,
+          cameraFactory: widget.cameraFactory,
+        ),
+      ),
+    );
+    if (_alive) await _load();
+  }
+
   Future<void> _openFullScreen() async {
     final d = _doc;
     final pictures = _pictures;
@@ -465,6 +483,10 @@ class _DocumentScreenState extends State<DocumentScreen> {
               PlainTextButton(
                 label: l10n.adjustCorners,
                 onPressed: _adjustCorners,
+              ),
+              PlainTextButton(
+                label: l10n.changePages,
+                onPressed: _changePages,
               ),
             ],
           ),

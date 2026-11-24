@@ -20,7 +20,7 @@ import 'captured_photo.dart';
 enum _Phase { camera, working, review, saving }
 
 /// Which plain-words message sits on the next screen.
-enum _Notice { unreadable, saveFailed, locked }
+enum _Notice { unreadable, saveFailed, locked, gone }
 
 /// Take photos, check their corners, save them as ONE document.
 ///
@@ -29,16 +29,22 @@ enum _Notice { unreadable, saveFailed, locked }
 /// is deleted right after each shot (deviation D1). One edge detector serves
 /// the whole flow and is disposed when it ends.
 ///
-/// Pops with the new document's id after a save, or with nothing.
+/// Pops with the new document's id after a save, or with nothing. With
+/// [appendToDocumentId] the photos become new last pages of that document
+/// instead ("Add page" on the Pages screen) and it pops with that id.
 class CaptureFlowScreen extends StatefulWidget {
   const CaptureFlowScreen({
     super.key,
     required this.session,
     required this.cameraFactory,
+    this.appendToDocumentId,
   });
 
   final SessionController session;
   final CameraPortFactory cameraFactory;
+
+  /// When set, "Save document" adds the photos to this document.
+  final String? appendToDocumentId;
 
   @override
   State<CaptureFlowScreen> createState() => _CaptureFlowScreenState();
@@ -87,6 +93,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen> {
     _Notice.unreadable => l10n.photoUnreadable,
     _Notice.saveFailed => l10n.importFailed,
     _Notice.locked => l10n.notSavedLocked,
+    _Notice.gone => l10n.documentGone,
     null => null,
   };
 
@@ -195,18 +202,36 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen> {
       _phase = _Phase.saving;
     });
     try {
-      final ids = await services.importer.importFiles([
+      final files = [
         for (var i = 0; i < _pages.length; i++)
           PickedFile(
             name: 'photo${i + 1}.jpg',
             bytes: _pages[i].photo.bytes,
             corners: _pages[i].photo.uprightToNormalizedStored(_pages[i].corners),
           ),
-      ], asOneDocument: true);
+      ];
+      final String? resultId;
+      final appendTo = widget.appendToDocumentId;
+      if (appendTo != null) {
+        await services.importer.appendPages(appendTo, files);
+        resultId = appendTo;
+      } else {
+        final ids = await services.importer.importFiles(
+          files,
+          asOneDocument: true,
+        );
+        resultId = ids.isEmpty ? null : ids.first;
+      }
       if (!mounted) return;
-      Navigator.of(context).pop(ids.isEmpty ? null : ids.first);
+      Navigator.of(context).pop(resultId);
     } on ImportClosedException {
       _saveFailed(_Notice.locked);
+    } on StateError catch (e) {
+      // Appending: the document is gone or in the trash.
+      debugPrint('Saving the photos failed (${e.runtimeType})');
+      _saveFailed(
+        widget.appendToDocumentId != null ? _Notice.gone : _Notice.saveFailed,
+      );
     } catch (e) {
       debugPrint('Saving the photos failed (${e.runtimeType})');
       _saveFailed(_Notice.saveFailed);

@@ -12,6 +12,7 @@ import '../common/warn_box.dart';
 import '../unlock/session_controller.dart';
 import 'file_picker_port.dart';
 import 'import_flow.dart';
+import 'import_service.dart' show ImportClosedException;
 
 enum _Phase { picking, choosing, importing, done, failed }
 
@@ -19,10 +20,19 @@ enum _Phase { picking, choosing, importing, done, failed }
 /// separate), progress, then a result with the gallery reminder for photos.
 /// Opens the system picker at once; cancelling the picker closes the screen.
 class ImportScreen extends StatefulWidget {
-  const ImportScreen({super.key, required this.session, required this.picker});
+  const ImportScreen({
+    super.key,
+    required this.session,
+    required this.picker,
+    this.appendToDocumentId,
+  });
 
   final SessionController session;
   final FilePickerPort picker;
+
+  /// When set, the picked photos become new last pages of this document: no
+  /// "one document or separate" choice, and anything but photos is refused.
+  final String? appendToDocumentId;
 
   @override
   State<ImportScreen> createState() => _ImportScreenState();
@@ -38,6 +48,9 @@ class _ImportScreenState extends State<ImportScreen> {
   bool _oneDocument = false;
   bool _failedToPick = false;
   bool _onlyTooBig = false;
+  bool _notPhotos = false;
+
+  bool get _append => widget.appendToDocumentId != null;
 
   @override
   void initState() {
@@ -95,7 +108,20 @@ class _ImportScreenState extends State<ImportScreen> {
       });
       return;
     }
-    if (picked.canCombine) {
+    if (_append) {
+      if (picked.items.any((i) => !i.isImage)) {
+        // Only photos can be pages: nothing is added, every copy is deleted.
+        _picked = null;
+        await flow.discard(picked.items);
+        if (!mounted) return;
+        setState(() {
+          _notPhotos = true;
+          _phase = _Phase.failed;
+        });
+        return;
+      }
+      await _runAppend();
+    } else if (picked.canCombine) {
       setState(() => _phase = _Phase.choosing);
     } else {
       await _run(oneDocument: false);
@@ -128,6 +154,25 @@ class _ImportScreenState extends State<ImportScreen> {
     });
   }
 
+  Future<void> _runAppend() async {
+    final picked = _picked!;
+    setState(() {
+      _oneDocument = true;
+      _phase = _Phase.importing;
+      _current = 1;
+      _total = 1;
+    });
+    final outcome = await _flow!.runAppend(
+      widget.appendToDocumentId!,
+      picked.items,
+    );
+    if (!mounted) return;
+    setState(() {
+      _outcome = outcome;
+      _phase = outcome.error == null ? _Phase.done : _Phase.failed;
+    });
+  }
+
   void _cancelChoice() {
     final picked = _picked;
     if (picked != null) unawaited(_flow?.discard(picked.items));
@@ -151,6 +196,8 @@ class _ImportScreenState extends State<ImportScreen> {
                 Text(
                   _phase == _Phase.done
                       ? l10n.importDoneTitle
+                      : _append
+                      ? l10n.addPage
                       : l10n.addDocument,
                   style: AppText.screenTitle,
                 ),
@@ -206,7 +253,12 @@ class _ImportScreenState extends State<ImportScreen> {
       case _Phase.done:
         final outcome = _outcome!;
         return [
-          Text(l10n.importDoneCount(outcome.saved), style: AppText.body),
+          Text(
+            _append
+                ? l10n.pagesAdded(outcome.saved)
+                : l10n.importDoneCount(outcome.saved),
+            style: AppText.body,
+          ),
           if (outcome.photos) ...[
             const SizedBox(height: 16),
             InfoBox(child: Text(l10n.importGalleryReminder)),
@@ -237,7 +289,14 @@ class _ImportScreenState extends State<ImportScreen> {
   String _failureText(AppLocalizations l10n) {
     if (_failedToPick) return l10n.somethingWrong;
     if (_onlyTooBig) return l10n.importTooBig;
+    if (_notPhotos) return l10n.addPagesOnlyPhotos;
     final outcome = _outcome!;
+    if (_append) {
+      final e = outcome.error;
+      if (e is ImportClosedException) return l10n.notSavedLocked;
+      if (e is StateError) return l10n.documentGone;
+      return l10n.importFailed;
+    }
     if (outcome.saved > 0) {
       return l10n.importPartial(outcome.saved, outcome.total);
     }

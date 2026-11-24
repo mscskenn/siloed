@@ -128,11 +128,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  Future<void> _openSettings() => Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      builder: (_) => TemporarySettingsScreen(session: widget.session),
-    ),
-  );
+  // Settings holds the Trash: a document brought back there must show again.
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => TemporarySettingsScreen(session: widget.session),
+      ),
+    );
+    if (mounted) await _controller.reload();
+  }
 
   Future<void> _open(KeeperDocument d) async {
     final i = d.pages.indexWhere((p) => p.needsCornerCheck);

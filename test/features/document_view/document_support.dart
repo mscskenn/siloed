@@ -2,14 +2,19 @@
 // with real documents (real blobs, real AES-GCM), a queue the test controls, a
 // screen pumper and a few finders.
 
+import 'dart:async';
+
 import 'package:dockeeper/ai/cleanup_engine.dart' show Corners;
 import 'package:dockeeper/ai/heic_decoder.dart';
+import 'package:dockeeper/ai/processing_queue.dart' show QueueStatus;
 import 'package:dockeeper/core/security/clipboard_guard.dart';
 import 'package:dockeeper/core/vault/vault.dart';
 import 'package:dockeeper/domain/document_repository.dart';
 import 'package:dockeeper/domain/models.dart';
 import 'package:dockeeper/features/capture/camera_port.dart';
 import 'package:dockeeper/features/document_view/document_screen.dart';
+import 'package:dockeeper/features/document_view/pages_screen.dart';
+import 'package:dockeeper/features/document_view/trash_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +34,38 @@ class DocQueue extends StatusQueue {
   final DocumentRepository _docs;
   final redone = <(String, int, Corners?)>[];
   int _n = 0;
+
+  /// When true, [enqueue] finishes the job by itself: every page without a
+  /// thumbnail gets a cleaned copy, a thumbnail and some words, in one update.
+  bool processOnEnqueue = false;
+
+  @override
+  void enqueue(String documentId) {
+    super.enqueue(documentId);
+    if (processOnEnqueue) unawaited(_process(documentId));
+  }
+
+  Future<void> _process(String documentId) async {
+    emit(QueueStatus(0, documentId));
+    final doc = await _docs.get(documentId);
+    final made = <String, (String, String)>{};
+    for (final p in doc.pages) {
+      if (p.thumbBlobId != null) continue;
+      final cleaned = await _vault.blobs.put(jpegOf(60, 80, seed: 700 + ++_n));
+      final thumb = await _vault.blobs.put(jpegOf(30, 40, seed: 800 + _n));
+      made[p.originalBlobId] = (cleaned, thumb);
+    }
+    await _docs.update(documentId, (d) {
+      for (final p in d.pages) {
+        final m = made[p.originalBlobId];
+        if (m == null) continue;
+        p.cleanedBlobId = m.$1;
+        p.thumbBlobId = m.$2;
+        p.ocrText = 'Words of a new page';
+      }
+    });
+    emit(const QueueStatus(0, null));
+  }
 
   @override
   Future<void> reprocessPage(
@@ -71,13 +108,19 @@ class PagePics {
 class DocRig {
   DocRig() {
     // A real-looking "today" (24 Nov 2026) for the date suggestion rules.
-    h = Harness(queueFactory: (v, d) => queue = DocQueue(v, d));
+    h = Harness(
+      queueFactory: (v, d) => queue = DocQueue(v, d),
+      edgeDetectorFactory: () => detector,
+    );
     picker = FakePicker(h.cache);
     h.now = ms(2026, 11, 24);
   }
 
   late final Harness h;
   late final FakePicker picker;
+
+  /// The edge detector every capture flow of this rig uses.
+  final FakeEdgeDetector detector = FakeEdgeDetector();
   late DocQueue queue;
 
   /// The pictures of each document made by [addDoc], by document id.
@@ -302,4 +345,61 @@ Future<void> openSheet(WidgetTester tester, String semanticsLabel) async {
   await tapSemantics(tester, semanticsLabel);
   await waitFor(tester, () => find.byType(BottomSheet).evaluate().isNotEmpty);
   await settleView(tester);
+}
+
+/// Opens the Pages screen of document [id].
+Future<void> pumpPages(
+  WidgetTester tester,
+  DocRig rig,
+  String id, {
+  double width = 360,
+  double height = 800,
+  double textScale = 1.0,
+  String lang = 'en',
+  CameraPortFactory? camera,
+}) async {
+  setWindow(tester, width: width, height: height);
+  await tester.pumpWidget(
+    testApp(
+      lang: lang,
+      textScale: textScale,
+      home: PagesScreen(
+        session: rig.h.session,
+        documentId: id,
+        picker: rig.picker,
+        cameraFactory: camera ?? failingCamera,
+      ),
+    ),
+  );
+  await tester.pump();
+  await waitFor(
+    tester,
+    () => find
+        .textContaining(lang == 'en' ? 'Page 1' : 'Pahina 1')
+        .evaluate()
+        .isNotEmpty,
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Opens the Trash screen.
+Future<void> pumpTrash(
+  WidgetTester tester,
+  DocRig rig, {
+  double width = 360,
+  double height = 800,
+  double textScale = 1.0,
+  String lang = 'en',
+}) async {
+  setWindow(tester, width: width, height: height);
+  await tester.pumpWidget(
+    testApp(
+      lang: lang,
+      textScale: textScale,
+      home: TrashScreen(session: rig.h.session),
+    ),
+  );
+  await tester.pump();
+  await settleIo(tester);
+  await tester.pumpAndSettle();
 }

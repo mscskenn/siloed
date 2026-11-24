@@ -1117,6 +1117,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This PDF could not be shown.'**
   String get pdfUnreadable;
+
+  /// Button on the document view that opens the Pages screen (reorder, remove, add).
+  ///
+  /// In en, this message translates to:
+  /// **'Change pages'**
+  String get changePages;
+
+  /// Title of the Trash screen and its row in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash'**
+  String get trash;
+
+  /// Title of the screen where pages are moved, removed or added.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages'**
+  String get pagesTitle;
+
+  /// Button that moves a page one place earlier in the document.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get moveUp;
+
+  /// Button that moves a page one place later in the document.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get moveDown;
+
+  /// Button and dialog button that delete one page of a document.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove page'**
+  String get removePage;
+
+  /// Title of the remove page dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove page {n}?'**
+  String removePageTitle(int n);
+
+  /// Body of the remove page dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Its photo and cleaned copy are deleted from the app. This can\'t be undone.'**
+  String get removePageBody;
+
+  /// Shown when files picked to add pages were not all photos.
+  ///
+  /// In en, this message translates to:
+  /// **'Only photos can be added as pages. Nothing was added.'**
+  String get addPagesOnlyPhotos;
+
+  /// How many pages were added to the document.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 page was added.} other{{count} pages were added.}}'**
+  String pagesAdded(int count);
+
+  /// Note at the top of the Trash screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents in trash are deleted after 30 days.'**
+  String get trashNote;
+
+  /// Shown on the Trash screen when there is nothing in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash is empty'**
+  String get trashEmpty;
+
+  /// Days until a trashed document is deleted for good.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day left} other{{count} days left}}'**
+  String daysLeft(int count);
+
+  /// Shown for a trashed document whose 30 days are over.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted the next time the app is unlocked'**
+  String get trashDueNow;
+
+  /// Button that takes a document out of the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring back'**
+  String get bringBack;
+
+  /// Button and dialog button that delete a trashed document for good.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete forever'**
+  String get deleteForever;
+
+  /// Title of the delete forever dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete forever?'**
+  String get deleteForeverTitle;
+
+  /// Body of the delete forever dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'It is removed from this phone for good. Nobody can bring it back.'**
+  String get deleteForeverBody;
+
+  /// Message after a document was taken out of the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'It is back in Documents.'**
+  String get broughtBack;
 }
 
 class _AppLocalizationsDelegate
