@@ -9,7 +9,9 @@ import '../common/plain_text_button.dart';
 import '../common/primary_button.dart';
 import '../common/secondary_button.dart';
 import '../common/warn_box.dart';
+import '../details/details_screen.dart';
 import '../unlock/session_controller.dart';
+import '../unlock/unlocked_services.dart';
 import 'file_picker_port.dart';
 import 'import_flow.dart';
 import 'import_service.dart' show ImportClosedException;
@@ -40,6 +42,7 @@ class ImportScreen extends StatefulWidget {
 
 class _ImportScreenState extends State<ImportScreen> {
   _Phase _phase = _Phase.picking;
+  UnlockedServices? _services;
   ImportFlow? _flow;
   PickOutcome? _picked;
   ImportOutcome? _outcome;
@@ -63,6 +66,7 @@ class _ImportScreenState extends State<ImportScreen> {
       });
       return;
     }
+    _services = services;
     _flow = ImportFlow(
       importer: services.importer,
       picker: widget.picker,
@@ -148,6 +152,19 @@ class _ImportScreenState extends State<ImportScreen> {
       },
     );
     if (!mounted) return;
+    if (outcome.savedIds.isNotEmpty &&
+        widget.session.isUnlocked &&
+        identical(widget.session.services, _services)) {
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(
+          builder: (_) => DetailsScreen(
+            session: widget.session,
+            documentIds: outcome.savedIds,
+          ),
+        ),
+      );
+      if (!mounted) return;
+    }
     setState(() {
       _outcome = outcome;
       _phase = outcome.error == null ? _Phase.done : _Phase.failed;

@@ -11,6 +11,7 @@ import '../capture/check_page_corners.dart';
 import '../common/category_label.dart';
 import '../common/plain_text_button.dart';
 import '../common/primary_button.dart';
+import '../details/details_screen.dart';
 import '../document_view/document_screen.dart';
 import '../import/add_document_sheet.dart';
 import '../import/file_picker_port.dart';
@@ -91,7 +92,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (choice == null || !mounted) return;
     switch (choice) {
       case AddDocumentChoice.takePhoto:
-        // "Save document" pops with the new document's id: show that document.
+        // "Save document" pops with the new document's id: offer the details
+        // form, then show that document.
         final id = await Navigator.of(context).push<String>(
           MaterialPageRoute<String>(
             builder: (_) => CaptureFlowScreen(
@@ -100,7 +102,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
           ),
         );
-        if (id != null && mounted) await _showDocument(id);
+        if (id != null && mounted && widget.session.isUnlocked) {
+          await Navigator.of(context).push<bool>(
+            MaterialPageRoute<bool>(
+              builder: (_) => DetailsScreen(
+                session: widget.session,
+                documentIds: [id],
+              ),
+            ),
+          );
+          if (mounted && widget.session.isUnlocked) await _showDocument(id);
+        }
       case AddDocumentChoice.fromPhone:
         await Navigator.of(context).push<void>(
           MaterialPageRoute<void>(

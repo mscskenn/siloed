@@ -41,6 +41,7 @@ class ImportOutcome {
     required this.saved,
     required this.total,
     required this.photos,
+    this.savedIds = const [],
     this.error,
   });
 
@@ -52,6 +53,10 @@ class ImportOutcome {
 
   /// True when at least one saved document is made of photos.
   final bool photos;
+
+  /// Ids of the documents created by [ImportFlow.run], in order. Empty for
+  /// [ImportFlow.runAppend] (no new document was created).
+  final List<String> savedIds;
 
   /// Why it stopped early, or null.
   final Object? error;
@@ -125,6 +130,7 @@ class ImportFlow {
     );
     var saved = 0;
     var photos = false;
+    final savedIds = <String>[];
     Object? error;
     final total = oneDocument ? 1 : items.length;
     try {
@@ -141,6 +147,7 @@ class ImportFlow {
           }
         }
         final ids = await importer.importFiles(files, asOneDocument: true);
+        savedIds.addAll(ids);
         saved = ids.length;
         photos = ids.isNotEmpty;
       } else {
@@ -150,6 +157,7 @@ class ImportFlow {
           try {
             final file = await _read(item);
             final ids = await importer.importFiles([file]);
+            savedIds.addAll(ids);
             saved += ids.length;
             if (ids.isNotEmpty && item.isImage) photos = true;
           } finally {
@@ -176,6 +184,7 @@ class ImportFlow {
       saved: saved,
       total: total,
       photos: photos,
+      savedIds: savedIds,
       error: error,
     );
   }

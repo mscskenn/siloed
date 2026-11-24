@@ -40,6 +40,7 @@ class _Texts {
     required this.reminder,
     required this.cancel,
     required this.done,
+    required this.skipForNow,
   });
 
   final String lang,
@@ -53,7 +54,8 @@ class _Texts {
       saved,
       reminder,
       cancel,
-      done;
+      done,
+      skipForNow;
 }
 
 const _en = _Texts(
@@ -71,6 +73,7 @@ const _en = _Texts(
       'gallery or Google Photos are still there until you delete them.',
   cancel: 'Cancel',
   done: 'Done',
+  skipForNow: 'Skip for now',
 );
 
 const _tl = _Texts(
@@ -89,6 +92,7 @@ const _tl = _Texts(
       'mo ang mga ito.',
   cancel: 'Kanselahin',
   done: 'Tapos na',
+  skipForNow: 'Laktawan muna',
 );
 
 void main() {
@@ -166,6 +170,8 @@ void main() {
 
         await tester.tap(find.text(t.separate));
         await tester.pump();
+        await waitFor(tester, () => find.text(t.skipForNow).evaluate().isNotEmpty);
+        await tapLabel(tester, t.skipForNow);
         await waitFor(tester, () => find.text(t.saved).evaluate().isNotEmpty);
 
         expect(find.text(t.reminder), findsOneWidget);
@@ -190,6 +196,8 @@ void main() {
         await waitFor(tester, () => find.text(t.one).evaluate().isNotEmpty);
         await tester.tap(find.text(t.one));
         await tester.pump();
+        await waitFor(tester, () => find.text(t.skipForNow).evaluate().isNotEmpty);
+        await tapLabel(tester, t.skipForNow);
         await waitFor(tester, () => find.text(t.saved).evaluate().isNotEmpty);
 
         final docs = await storedDocs(tester);
@@ -206,6 +214,8 @@ void main() {
     await pumpApp(tester, _en);
     picker.next = [('bill.pdf', _pdf())];
     await openPicker(tester, _en);
+    await waitFor(tester, () => find.text(_en.skipForNow).evaluate().isNotEmpty);
+    await tapLabel(tester, _en.skipForNow);
     await waitFor(tester, () => find.text('Saved').evaluate().isNotEmpty);
     expect(find.text('One document'), findsNothing);
     expect(find.text(_en.reminder), findsNothing);

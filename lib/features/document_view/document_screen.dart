@@ -7,7 +7,6 @@ import '../../ai/heic_decoder.dart';
 import '../../ai/processing_queue.dart';
 import '../../core/security/clipboard_guard.dart';
 import '../../domain/models.dart';
-import '../../domain/settings_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../capture/camera_port.dart';
@@ -18,8 +17,10 @@ import '../common/category_label.dart';
 import '../common/danger_button.dart';
 import '../common/plain_text_button.dart';
 import '../common/rotate_button.dart';
+import '../common/secondary_button.dart';
 import '../common/segmented_choice.dart';
 import '../common/settings_list.dart';
+import '../details/details_screen.dart';
 import '../import/file_picker_port.dart';
 import '../library/library_format.dart';
 import '../unlock/session_controller.dart';
@@ -235,50 +236,21 @@ class _DocumentScreenState extends State<DocumentScreen> {
 
   // ---- Editing ------------------------------------------------------------
 
-  Future<void> _editSource(KeeperDocument d) async {
-    final services = _services!;
-    final counts = <String, int>{};
-    try {
-      for (final other in await services.docs.loadAll()) {
-        final s = other.source.trim();
-        if (!other.isTrashed && s.isNotEmpty) counts[s] = (counts[s] ?? 0) + 1;
-      }
-    } catch (e) {
-      debugPrint('Reading the places used before failed (${e.runtimeType})');
-    }
-    if (!mounted || !_alive) return;
-    final value = await editSource(
-      context,
-      current: d.source,
-      sourceCounts: counts,
+  Future<void> _editDetails() async {
+    if (_doc == null) return;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => DetailsScreen(
+          session: widget.session,
+          documentIds: [widget.documentId],
+          editing: true,
+        ),
+      ),
     );
-    if (value == null || !_alive) return;
-    await _save((x) => x.source = value);
-  }
-
-  Future<void> _editTotal(KeeperDocument d) async {
-    final value = await editTotal(context, current: d.total);
-    if (value == null || !_alive) return;
-    await _save((x) => x.total = value);
-  }
-
-  Future<void> _editCategory(KeeperDocument d) async {
-    final vault = widget.session.vault;
-    if (vault == null) return;
-    var categories = AppSettings.defaultCategories;
-    try {
-      categories = (await SettingsRepository(vault).load()).categories;
-    } catch (e) {
-      debugPrint('Reading the categories failed (${e.runtimeType})');
+    if (saved == true && _alive) {
+      _loadSeq++;
+      await _load();
     }
-    if (!mounted || !_alive) return;
-    final value = await editCategory(
-      context,
-      current: d.category,
-      categories: categories,
-    );
-    if (value == null || !_alive) return;
-    await _save((x) => x.category = value);
   }
 
   Future<void> _pickDate(KeeperDocument d, {DateTime? start}) async {
@@ -575,93 +547,78 @@ class _DocumentScreenState extends State<DocumentScreen> {
     );
     Widget value(String text) => Text(text, style: AppText.bodyStrong);
     final total = formatTotal(d.total);
-    return SettingsList(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _DetailRow(
-          label: l10n.from,
-          value: d.source.trim().isEmpty ? notSet : value(d.source),
-          onEdit: () => _editSource(d),
+        SettingsList(
+          children: [
+            _DetailRow(
+              label: l10n.from,
+              value: d.source.trim().isEmpty ? notSet : value(d.source),
+            ),
+            _DetailRow(
+              label: l10n.dateOnDoc,
+              value: d.documentDateMs == null
+                  ? notSet
+                  : value(formatDocDate(locale, d.documentDateMs!)),
+            ),
+            _DetailRow(
+              label: l10n.total,
+              value: total == null ? notSet : value(total),
+            ),
+            _DetailRow(
+              label: l10n.kind,
+              value: value(categoryLabel(l10n, d.category)),
+            ),
+            _DetailRow(
+              label: l10n.addedToApp,
+              value: Text(
+                formatDocDate(locale, d.addedAtMs),
+                style: AppText.body,
+              ),
+              minHeight: 56,
+            ),
+          ],
         ),
-        _DetailRow(
-          label: l10n.dateOnDoc,
-          value: d.documentDateMs == null
-              ? notSet
-              : value(formatDocDate(locale, d.documentDateMs!)),
-          onEdit: () => _pickDate(d),
-        ),
-        _DetailRow(
-          label: l10n.total,
-          value: total == null ? notSet : value(total),
-          onEdit: () => _editTotal(d),
-        ),
-        _DetailRow(
-          label: l10n.kind,
-          value: value(categoryLabel(l10n, d.category)),
-          onEdit: () => _editCategory(d),
-        ),
-        _DetailRow(
-          label: l10n.addedToApp,
-          value: Text(formatDocDate(locale, d.addedAtMs), style: AppText.body),
-          minHeight: 56,
+        const SizedBox(height: 10),
+        SecondaryButton(
+          label: l10n.editDetails,
+          icon: Icons.edit_outlined,
+          height: 52,
+          onPressed: _editDetails,
         ),
       ],
     );
   }
 }
 
-/// One row of the details list: a small label over the value, "Edit" on the
-/// right (not on the last row). The Edit button is read out with its row.
+/// One read-only row of the details list: a small label over the value.
 class _DetailRow extends StatelessWidget {
   const _DetailRow({
     required this.label,
     required this.value,
-    this.onEdit,
     this.minHeight = 60,
   });
 
   final String label;
   final Widget value;
-  final VoidCallback? onEdit;
   final double minHeight;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: minHeight),
-      child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          14,
-          6,
-          onEdit == null ? 14 : 6,
-          6,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: AppText.caption),
-                  value,
-                ],
-              ),
-            ),
-            if (onEdit != null) ...[
-              const SizedBox(width: 10),
-              Semantics(
-                button: true,
-                excludeSemantics: true,
-                label: '${l10n.edit} $label',
-                onTap: onEdit,
-                child: PlainTextButton(
-                  label: l10n.edit,
-                  fontSize: 16,
-                  onPressed: onEdit,
-                ),
-              ),
+    return MergeSemantics(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: minHeight),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 14, 6),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: AppText.caption),
+              value,
             ],
-          ],
+          ),
         ),
       ),
     );

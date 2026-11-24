@@ -6,6 +6,7 @@ import 'package:dockeeper/ai/exif_orientation.dart' show readImageSize;
 import 'package:dockeeper/ai/processing_queue.dart' show QueueStatus;
 import 'package:dockeeper/core/security/clipboard_guard.dart';
 import 'package:dockeeper/domain/models.dart';
+import 'package:dockeeper/features/details/details_screen.dart';
 import 'package:dockeeper/features/document_view/page_viewer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -483,11 +484,38 @@ void main() {
     });
   });
 
-  group('editing', () {
+  group('editing via Edit details (Task 18d-3)', () {
+    Future<void> openEditDetails(WidgetTester tester) async {
+      await tapLabel(tester, 'Edit details');
+      await settleView(tester);
+      await waitFor(
+        tester,
+        () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+      );
+      await tester.pump();
+    }
+
+    Future<void> saveAndReturn(WidgetTester tester) async {
+      await tapLabel(tester, 'Save');
+      await waitFor(
+        tester,
+        () => find.byType(DetailsScreen).evaluate().isEmpty,
+      );
+      await settleView(tester);
+    }
+
+    testWidgets(
+      'no Edit button on any detail row; Edit details opens the shared form',
+      (tester) async {
+        await open(tester, () => rig.addDoc('d1', pages: 1));
+        expect(find.text('Edit'), findsNothing);
+        expect(find.text('Edit details'), findsOneWidget);
+      },
+    );
+
     testWidgets(
       'the source: suggestions come from other documents, only Save saves',
       (tester) async {
-        final handle = tester.ensureSemantics();
         await open(tester, () async {
           await rig.addDoc('d1', pages: 1);
           await rig.addDoc('m1', pages: 1, source: 'Mercury Drug');
@@ -497,37 +525,32 @@ void main() {
           await rig.docs.moveToTrash('t1');
         });
         final before = (await stored(tester, 'd1')).toJson();
-        await openSheet(tester, 'Edit From');
-        // The input starts with the current name: nothing else contains it.
+        await openEditDetails(tester);
+        // Focus From and type 'mer' to see matching Used before rows.
+        final fromField = find.byType(TextField).first;
+        await tester.tap(fromField);
+        await tester.pump();
         expect(find.text('Used before'), findsNothing);
-        await tester.enterText(find.byType(TextField), 'mer');
+        await tester.enterText(fromField, 'mer');
         await tester.pump();
         expect(find.text('Used before'), findsOneWidget);
-        await tester.pump();
-        final rows = [
-          for (final t in ['Mercury Drug', 'Meralco', 'Mercado'])
-            find.descendant(
-              of: find.byType(BottomSheet),
-              matching: find.text(t),
-            ),
-        ];
-        expect(rows[0], findsOneWidget);
-        expect(rows[1], findsOneWidget);
+        expect(find.text('Mercury Drug'), findsOneWidget);
+        expect(find.text('Meralco'), findsOneWidget);
         expect(
-          rows[2],
+          find.text('Mercado'),
           findsNothing,
           reason: 'a trashed document is not a suggestion',
         );
         expect(
-          tester.getTopLeft(rows[0]).dy,
-          lessThan(tester.getTopLeft(rows[1]).dy),
+          tester.getTopLeft(find.text('Mercury Drug')).dy,
+          lessThan(tester.getTopLeft(find.text('Meralco')).dy),
           reason: 'the most used first',
         );
 
-        await tester.tap(rows[0]);
+        await tester.tap(find.text('Mercury Drug'));
         await tester.pump();
         expect(
-          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          tester.widget<TextField>(fromField).controller!.text,
           'Mercury Drug',
         );
         expect(
@@ -536,7 +559,7 @@ void main() {
           reason: 'a tap on a suggestion only fills the input',
         );
 
-        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tapLabel(tester, 'Save');
         await settleView(tester);
         await waitFor(
           tester,
@@ -549,31 +572,27 @@ void main() {
           {...before}..remove('source'),
           reason: 'nothing else changed',
         );
-        handle.dispose();
       },
     );
 
-    testWidgets('cancelling the source keeps it', (tester) async {
-      final handle = tester.ensureSemantics();
+    testWidgets('cancelling the form keeps the old source', (tester) async {
       await open(tester, () => rig.addDoc('d1', pages: 1));
-      await openSheet(tester, 'Edit From');
-      await tester.enterText(find.byType(TextField), 'Something else');
+      await openEditDetails(tester);
+      await tester.enterText(find.byType(TextField).first, 'Something else');
       await tester.pump();
-      await tester.tap(find.text('Cancel'));
+      await tapLabel(tester, 'Cancel');
       await settleView(tester);
       expect((await stored(tester, 'd1')).source, "Fung's Garment");
-      handle.dispose();
     });
 
     testWidgets('an empty source is allowed and reads "Not set yet"', (
       tester,
     ) async {
-      final handle = tester.ensureSemantics();
       await open(tester, () => rig.addDoc('d1', pages: 1));
-      await openSheet(tester, 'Edit From');
-      await tester.enterText(find.byType(TextField), '   ');
+      await openEditDetails(tester);
+      await tester.enterText(find.byType(TextField).first, '   ');
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tapLabel(tester, 'Save');
       await settleView(tester);
       await waitFor(
         tester,
@@ -581,20 +600,19 @@ void main() {
       );
       expect((await stored(tester, 'd1')).source, '');
       expect(find.text('Not set yet'), findsWidgets);
-      handle.dispose();
     });
 
     testWidgets(
       'the total is stored without peso sign or commas; a bad one disables Save',
       (tester) async {
-        final handle = tester.ensureSemantics();
         await open(tester, () => rig.addDoc('d1', pages: 1));
         final before = (await stored(tester, 'd1')).toJson();
-        await openSheet(tester, 'Edit Total');
+        await openEditDetails(tester);
         expect(find.text('Numbers only, for example 1450.00'), findsOneWidget);
+        final totalField = find.byType(TextField).at(1);
         Finder save() => find.widgetWithText(FilledButton, 'Save');
         for (final bad in ['abc', '-5', '12.3.4', '1e5', '₱']) {
-          await tester.enterText(find.byType(TextField), bad);
+          await tester.enterText(totalField, bad);
           await tester.pump();
           await tester.pump();
           expect(
@@ -603,7 +621,7 @@ void main() {
             reason: bad,
           );
         }
-        await tester.enterText(find.byType(TextField), '₱ 12,345.50');
+        await tester.enterText(totalField, '₱ 12,345.50');
         await tester.pump();
         await tester.pump();
         expect(tester.widget<FilledButton>(save()).onPressed, isNotNull);
@@ -616,30 +634,23 @@ void main() {
         final after = (await stored(tester, 'd1')).toJson();
         expect(after['total'], '12345.50');
         expect({...after}..remove('total'), {...before}..remove('total'));
-        handle.dispose();
       },
     );
 
     testWidgets('the total can be emptied', (tester) async {
-      final handle = tester.ensureSemantics();
       await open(tester, () => rig.addDoc('d1', pages: 1));
-      await openSheet(tester, 'Edit Total');
-      await tester.enterText(find.byType(TextField), '');
+      await openEditDetails(tester);
+      await tester.enterText(find.byType(TextField).at(1), '');
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-      await settleView(tester);
+      await saveAndReturn(tester);
       await waitFor(tester, () => find.text('₱1,450.00').evaluate().isEmpty);
       expect((await stored(tester, 'd1')).total, '');
-      handle.dispose();
     });
 
-    testWidgets('the kind: a tap on a row chooses it and closes', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
+    testWidgets('the kind: tapping a chip and Save stores it', (tester) async {
       await open(tester, () => rig.addDoc('d1', pages: 1));
       final before = (await stored(tester, 'd1')).toJson();
-      await openSheet(tester, 'Edit Kind');
+      await openEditDetails(tester);
       for (final k in [
         'Receipt',
         'Bill',
@@ -648,55 +659,39 @@ void main() {
         'School',
         'Other',
       ]) {
-        expect(
-          find.descendant(of: find.byType(BottomSheet), matching: find.text(k)),
-          findsOneWidget,
-          reason: k,
-        );
+        expect(find.text(k), findsOneWidget, reason: k);
       }
-      await tester.tap(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text('Bill'),
-        ),
-      );
-      await settleView(tester);
-      expect(find.byType(BottomSheet), findsNothing);
+      await tester.ensureVisible(find.text('Bill'));
+      await tester.pump();
+      await tester.tap(find.text('Bill'));
+      await tester.pump();
+      await saveAndReturn(tester);
       await waitFor(tester, () => find.text('Bill').evaluate().isNotEmpty);
       final after = (await stored(tester, 'd1')).toJson();
       expect(after['category'], 'bill');
       expect({...after}..remove('category'), {...before}..remove('category'));
-      handle.dispose();
     });
 
     testWidgets(
       'a kind the person made is kept in the list; Cancel changes nothing',
       (tester) async {
-        final handle = tester.ensureSemantics();
         await open(tester, () => rig.addDoc('d1', pages: 1, category: 'Pets'));
         expect(find.text('Pets'), findsOneWidget);
-        await openSheet(tester, 'Edit Kind');
-        expect(
-          find.descendant(
-            of: find.byType(BottomSheet),
-            matching: find.text('Pets'),
-          ),
-          findsOneWidget,
-        );
-        await tester.tap(find.text('Cancel'));
+        await openEditDetails(tester);
+        expect(find.text('Pets'), findsOneWidget);
+        await tapLabel(tester, 'Cancel');
         await settleView(tester);
         expect((await stored(tester, 'd1')).category, 'Pets');
-        handle.dispose();
       },
     );
 
     testWidgets('the date: picked in the calendar, never later than today', (
       tester,
     ) async {
-      final handle = tester.ensureSemantics();
       await open(tester, () => rig.addDoc('d1', pages: 1));
       final before = (await stored(tester, 'd1')).toJson();
-      await tapSemantics(tester, 'Edit Date on document');
+      await openEditDetails(tester);
+      await tapLabel(tester, 'Pick a date');
       await settleView(tester);
       // 28 November 2026 is after the fake today (24 November): it cannot be chosen.
       await tester.tap(find.text('28'));
@@ -705,6 +700,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('OK'));
       await settleView(tester);
+      await saveAndReturn(tester);
       await waitFor(
         tester,
         () => find.text('Nov 10, 2026').evaluate().isNotEmpty,
@@ -718,15 +714,14 @@ void main() {
         {...after}..remove('documentDateMs'),
         {...before}..remove('documentDateMs'),
       );
-      handle.dispose();
     });
 
     testWidgets('a day after today is disabled in the picker (no future date)', (
       tester,
     ) async {
-      final handle = tester.ensureSemantics();
       await open(tester, () => rig.addDoc('d1', pages: 1));
-      await tapSemantics(tester, 'Edit Date on document');
+      await openEditDetails(tester);
+      await tapLabel(tester, 'Pick a date');
       await settleView(tester);
       // The picker opens on today (24 November). 28 November is later: tapping
       // it must leave 24 selected, so OK saves today and never the 28th.
@@ -734,6 +729,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('OK'));
       await settleView(tester);
+      await saveAndReturn(tester);
       await waitFor(
         tester,
         () => find.text('Nov 24, 2026').evaluate().isNotEmpty,
@@ -742,13 +738,11 @@ void main() {
         (await stored(tester, 'd1')).documentDateMs,
         DateTime(2026, 11, 24).millisecondsSinceEpoch,
       );
-      handle.dispose();
     });
 
     testWidgets(
       'an edit is kept when a job saves its own fields, and the job result is kept',
       (tester) async {
-        final handle = tester.ensureSemantics();
         await open(tester, () => rig.addDoc('d1', pages: 1, processed: false));
         // The job writes its fields while the screen still shows the old document.
         await tester.runAsync(
@@ -758,10 +752,10 @@ void main() {
             d.suggestedDateText = '8-1-25';
           }),
         );
-        await openSheet(tester, 'Edit Total');
-        await tester.enterText(find.byType(TextField), '99');
+        await openEditDetails(tester);
+        await tester.enterText(find.byType(TextField).at(1), '99');
         await tester.pump();
-        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tapLabel(tester, 'Save');
         await settleView(tester);
         await waitFor(tester, () => find.text('₱99.00').evaluate().isNotEmpty);
         final d = await stored(tester, 'd1');
@@ -772,20 +766,18 @@ void main() {
           reason: 'the edit did not undo the job',
         );
         expect(d.suggestedDateIso, '2025-08-01');
-        handle.dispose();
       },
     );
 
     testWidgets(
       'a job that ends while the screen is open updates it and keeps an edit made before',
       (tester) async {
-        final handle = tester.ensureSemantics();
         await open(tester, () => rig.addDoc('d1', pages: 1, processed: false));
         expect(find.text('Still reading this document…'), findsOneWidget);
-        await openSheet(tester, 'Edit Total');
-        await tester.enterText(find.byType(TextField), '77');
+        await openEditDetails(tester);
+        await tester.enterText(find.byType(TextField).at(1), '77');
         await tester.pump();
-        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tapLabel(tester, 'Save');
         await settleView(tester);
         await waitFor(tester, () => find.text('₱77.00').evaluate().isNotEmpty);
         // The job finishes.
@@ -818,7 +810,6 @@ void main() {
         );
         expect(find.text('₱77.00'), findsOneWidget);
         expect(find.text('Still reading this document…'), findsNothing);
-        handle.dispose();
       },
     );
   });

@@ -115,9 +115,14 @@ void main() {
             return s.length == 1 && !sameBytes(s.single, cleaned);
           });
 
-          // Edit the source.
-          await openSheet(tester, '${l.edit} ${l.from}');
-          await tester.enterText(find.byType(TextField), 'Fung Garments');
+          // Edit the source through Edit details.
+          await tapLabel(tester, l.editDetails);
+          await settleView(tester);
+          await waitFor(
+            tester,
+            () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+          );
+          await tester.enterText(find.byType(TextField).first, 'Fung Garments');
           await tester.tap(find.widgetWithText(FilledButton, l.save));
           await settleView(tester);
           await waitFor(
@@ -195,18 +200,21 @@ void main() {
       await tapLabel(tester, 'Copy');
       expect(log.written, ['Line of page 1\n\nLine of page 2']);
       expect(ClipboardGuard.instance.pending, isTrue);
-      // An edit sheet is open on top of the view.
-      final handle = tester.ensureSemantics();
-      await openSheet(tester, 'Edit From');
-      expect(find.byType(BottomSheet), findsOneWidget);
-      handle.dispose();
+      // Edit details is open on top of the view.
+      await tapLabel(tester, 'Edit details');
+      await settleView(tester);
+      await waitFor(
+        tester,
+        () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+      );
+      expect(find.text('Edit details'), findsOneWidget);
 
       // Nobody touches the phone: the app locks.
       rig.h.now += 91000;
       await tester.pump(const Duration(seconds: 5));
       await settleView(tester);
       expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('Edit details'), findsNothing);
       expect(find.text('Words found on it'), findsNothing);
       expect(find.textContaining('Fung'), findsNothing);
       expect(find.textContaining('Line of page'), findsNothing);

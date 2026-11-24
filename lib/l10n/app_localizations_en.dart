@@ -564,7 +564,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addedToApp => 'Added to the app';
 
   @override
-  String get edit => 'Edit';
+  String get addDetails => 'Add details';
+
+  @override
+  String get detailsIntroOne =>
+      'Your document is saved. Fill in what you know now, or skip this and do it later.';
+
+  @override
+  String detailsIntroMany(int count) {
+    return '$count documents are saved. What you fill in here goes on all of them. You can also skip this and do it later.';
+  }
+
+  @override
+  String get editDetails => 'Edit details';
+
+  @override
+  String get skipForNow => 'Skip for now';
+
+  @override
+  String get pickDate => 'Pick a date';
+
+  @override
+  String get detailsReading =>
+      'Still reading the paper. A date found on it will show here.';
+
+  @override
+  String get detailsNotSaved =>
+      'The details could not be saved. Please try again.';
 
   @override
   String get wordsFound => 'Words found on it';

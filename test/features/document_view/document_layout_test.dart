@@ -87,27 +87,36 @@ void main() {
         expect(tester.getRect(trashButton).bottom, lessThanOrEqualTo(800));
       });
 
-      testWidgets('the edit sheets and the confirm dialog', (tester) async {
-        final handle = tester.ensureSemantics();
+      testWidgets('Edit details form and the confirm dialog', (tester) async {
         await openIt(tester);
-        final edit = lang == 'en' ? 'Edit' : 'Baguhin';
-        final rows = lang == 'en'
-            ? ['From', 'Total', 'Kind', 'Date on document']
-            : ['Mula sa', 'Kabuuan', 'Uri', 'Petsa sa dokumento'];
-        for (final row in rows) {
-          if (row == rows.last) {
-            await tapSemantics(tester, '$edit $row');
-            await tester.pumpAndSettle();
-          } else {
-            await openSheet(tester, '$edit $row');
-          }
-          expect(tester.takeException(), isNull, reason: row);
-          if (find.byType(BottomSheet).evaluate().isNotEmpty) {
-            expectLabelledAndBigEnough(tester);
-          }
-          await tester.tap(find.text(cancel).last);
-          await tester.pumpAndSettle();
-        }
+        final editDetails = lang == 'en'
+            ? 'Edit details'
+            : 'Baguhin ang mga detalye';
+        await tapLabel(tester, editDetails);
+        await settleView(tester);
+        await waitFor(
+          tester,
+          () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expectLabelledAndBigEnough(tester);
+
+        // Focus From and clear to show Used before suggestions without overflow.
+        await tester.tap(find.byType(TextField).first);
+        await tester.pump();
+        await tester.enterText(find.byType(TextField).first, '');
+        await tester.pump();
+        expect(
+          find.text(lang == 'en' ? 'Used before' : 'Nagamit na dati'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        expectLabelledAndBigEnough(tester);
+
+        await tapLabel(tester, cancel);
+        await settleView(tester);
+
         await tester.drag(
           find.byType(SingleChildScrollView).first,
           const Offset(0, -3000),
@@ -118,22 +127,6 @@ void main() {
         expect(find.byType(Dialog), findsOneWidget);
         expect(tester.takeException(), isNull);
         expectLabelledAndBigEnough(tester);
-        handle.dispose();
-      });
-
-      testWidgets('a source sheet with suggestions', (tester) async {
-        final handle = tester.ensureSemantics();
-        await openIt(tester);
-        await openSheet(tester, lang == 'en' ? 'Edit From' : 'Baguhin Mula sa');
-        await tester.enterText(find.byType(TextField), '');
-        await tester.pump();
-        expect(
-          find.text(lang == 'en' ? 'Used before' : 'Nagamit na dati'),
-          findsOneWidget,
-        );
-        expect(tester.takeException(), isNull);
-        expectLabelledAndBigEnough(tester);
-        handle.dispose();
       });
     });
   }

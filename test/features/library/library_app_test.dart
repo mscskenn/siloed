@@ -35,6 +35,7 @@ class _T {
     required this.done,
     required this.noName,
     required this.search,
+    required this.skipForNow,
   });
 
   final String lang,
@@ -55,7 +56,8 @@ class _T {
       saved,
       done,
       noName,
-      search;
+      search,
+      skipForNow;
 }
 
 const _en = _T(
@@ -78,6 +80,7 @@ const _en = _T(
   done: 'Done',
   noName: 'No name yet',
   search: 'Search words on any document',
+  skipForNow: 'Skip for now',
 );
 
 const _tl = _T(
@@ -100,6 +103,7 @@ const _tl = _T(
   done: 'Tapos na',
   noName: 'Wala pang pangalan',
   search: 'Maghanap ng salita sa kahit anong dokumento',
+  skipForNow: 'Laktawan muna',
 );
 
 Uint8List _jpeg(int seed) {
@@ -222,6 +226,8 @@ void main() {
         );
         await tester.tap(find.text(t.separate));
         await tester.pump();
+        await waitFor(tester, () => find.text(t.skipForNow).evaluate().isNotEmpty);
+        await tapLabel(tester, t.skipForNow);
         await waitFor(tester, () => find.text(t.saved).evaluate().isNotEmpty);
         await tapLabel(tester, t.done);
         await tester.pumpAndSettle();

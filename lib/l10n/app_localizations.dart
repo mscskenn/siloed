@@ -1016,11 +1016,53 @@ abstract class AppLocalizations {
   /// **'Added to the app'**
   String get addedToApp;
 
-  /// Button on a details row.
+  /// Title of the details form shown right after adding documents.
   ///
   /// In en, this message translates to:
-  /// **'Edit'**
-  String get edit;
+  /// **'Add details'**
+  String get addDetails;
+
+  /// Intro line on the details form after adding one document.
+  ///
+  /// In en, this message translates to:
+  /// **'Your document is saved. Fill in what you know now, or skip this and do it later.'**
+  String get detailsIntroOne;
+
+  /// Intro line on the details form after adding two or more documents.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} documents are saved. What you fill in here goes on all of them. You can also skip this and do it later.'**
+  String detailsIntroMany(int count);
+
+  /// Button in the document view and title of the editing details form.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit details'**
+  String get editDetails;
+
+  /// Button that leaves the new-document details form without writing details.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip for now'**
+  String get skipForNow;
+
+  /// Button inside the date box on the details form.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a date'**
+  String get pickDate;
+
+  /// Note shown under the date box while the single new document is still being processed.
+  ///
+  /// In en, this message translates to:
+  /// **'Still reading the paper. A date found on it will show here.'**
+  String get detailsReading;
+
+  /// Warning shown above the buttons if saving the details form fails.
+  ///
+  /// In en, this message translates to:
+  /// **'The details could not be saved. Please try again.'**
+  String get detailsNotSaved;
 
   /// Heading of the text read from the document.
   ///

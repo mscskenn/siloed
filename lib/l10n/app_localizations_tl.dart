@@ -555,7 +555,33 @@ class AppLocalizationsTl extends AppLocalizations {
   String get addedToApp => 'Idinagdag sa app';
 
   @override
-  String get edit => 'Baguhin';
+  String get addDetails => 'Lagyan ng detalye';
+
+  @override
+  String get detailsIntroOne =>
+      'Naka-save na ang dokumento mo. Ilagay ang alam mo ngayon, o laktawan muna ito at gawin mamaya.';
+
+  @override
+  String detailsIntroMany(int count) {
+    return 'Naka-save na ang $count dokumento. Ang ilalagay mo rito ay para sa lahat ng mga ito. Puwede mo ring laktawan muna ito at gawin mamaya.';
+  }
+
+  @override
+  String get editDetails => 'Baguhin ang mga detalye';
+
+  @override
+  String get skipForNow => 'Laktawan muna';
+
+  @override
+  String get pickDate => 'Pumili ng petsa';
+
+  @override
+  String get detailsReading =>
+      'Binabasa pa ang papel. Lalabas dito ang petsang makikita rito.';
+
+  @override
+  String get detailsNotSaved =>
+      'Hindi na-save ang mga detalye. Pakisubukan ulit.';
 
   @override
   String get wordsFound => 'Mga salitang nabasa rito';
