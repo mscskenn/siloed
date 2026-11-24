@@ -77,7 +77,7 @@ void main() {
   setUp(() {
     platform = _FakePlatform();
     BiometricStorage.instance = platform;
-    title = 'Open Document Keeper';
+    title = 'Open Siloed';
     unlock = KeystoreBiometricUnlock(
       promptTexts: () => (title: title, cancelButton: 'Use password'),
     );
@@ -101,10 +101,10 @@ void main() {
 
     test('prompt texts are read when the prompt is shown', () async {
       await unlock.enable(SecretKey(keyBytes));
-      title = 'Buksan ang Document Keeper';
+      title = 'Buksan ang Siloed';
       await unlock.unlock();
       final p = platform.lastReadPrompt!.androidPromptInfo;
-      expect(p.title, 'Buksan ang Document Keeper');
+      expect(p.title, 'Buksan ang Siloed');
       expect(p.negativeButton, 'Use password');
     });
 

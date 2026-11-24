@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Document Keeper';
+  String get appTitle => 'Siloed';
 
   @override
   String get show => 'Show';
@@ -105,7 +105,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get finishSetup => 'Finish setup';
 
   @override
-  String get appName => 'Document Keeper';
+  String get appName => 'Siloed';
 
   @override
   String get lockedLine => 'Locked. Your documents are safe.';
@@ -191,7 +191,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fingerprintUnlock => 'Unlock with fingerprint';
 
   @override
-  String get fingerprintPromptTitle => 'Open Document Keeper';
+  String get fingerprintPromptTitle => 'Open Siloed';
 
   @override
   String get fingerprintPromptCancel => 'Use password';
@@ -390,7 +390,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
-  String get searchHint => 'Search words on any document';
+  String get searchHint => 'Search words';
 
   @override
   String get filters => 'Filters';

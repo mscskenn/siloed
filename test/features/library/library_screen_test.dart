@@ -235,37 +235,47 @@ void main() {
     expect(find.text('Clear filters'), findsOneWidget);
   });
 
-  for (final (lang, word, other) in [('tl', 'Resibo', 'Bayarin'), ('en', 'Receipt', 'Bill')]) {
-    testWidgets('18a: the search finds the category name in the active language ($lang)', (tester) async {
-      await open(
-        tester,
-        lang: lang,
-        seed: () async {
-          await rig.save([
-            doc('a', source: 'Alpha Shop', date: ms(2025, 8, 1)),
-            doc('b', source: 'Beta Shop', date: ms(2025, 7, 1))..category = 'bill',
-          ]);
-        },
-      );
-      expect(find.text('Alpha Shop'), findsOneWidget);
-      expect(find.text('Beta Shop'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), word);
-      await tester.pump();
-      expect(find.text('Alpha Shop'), findsOneWidget);
-      expect(find.text('Beta Shop'), findsNothing);
-      await tester.enterText(find.byType(TextField), other.toLowerCase());
-      await tester.pump();
-      expect(find.text('Alpha Shop'), findsNothing);
-      expect(find.text('Beta Shop'), findsOneWidget);
-    });
+  for (final (lang, word, other) in [
+    ('tl', 'Resibo', 'Bayarin'),
+    ('en', 'Receipt', 'Bill'),
+  ]) {
+    testWidgets(
+      '18a: the search finds the category name in the active language ($lang)',
+      (tester) async {
+        await open(
+          tester,
+          lang: lang,
+          seed: () async {
+            await rig.save([
+              doc('a', source: 'Alpha Shop', date: ms(2025, 8, 1)),
+              doc('b', source: 'Beta Shop', date: ms(2025, 7, 1))
+                ..category = 'bill',
+            ]);
+          },
+        );
+        expect(find.text('Alpha Shop'), findsOneWidget);
+        expect(find.text('Beta Shop'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), word);
+        await tester.pump();
+        expect(find.text('Alpha Shop'), findsOneWidget);
+        expect(find.text('Beta Shop'), findsNothing);
+        await tester.enterText(find.byType(TextField), other.toLowerCase());
+        await tester.pump();
+        expect(find.text('Alpha Shop'), findsNothing);
+        expect(find.text('Beta Shop'), findsOneWidget);
+      },
+    );
   }
 
-  testWidgets('18a: the search box does not let the keyboard learn what is typed', (tester) async {
-    await open(tester);
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.enableIMEPersonalizedLearning, isFalse);
-    expect(field.enableSuggestions, isTrue, reason: 'suggestions still work');
-  });
+  testWidgets(
+    '18a: the search box does not let the keyboard learn what is typed',
+    (tester) async {
+      await open(tester);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.enableIMEPersonalizedLearning, isFalse);
+      expect(field.enableSuggestions, isTrue, reason: 'suggestions still work');
+    },
+  );
 
   testWidgets('Clear filters at no result clears the words and the filters '
       '(ruling 4)', (tester) async {
@@ -703,10 +713,7 @@ void main() {
     expect(find.text('I-lock'), findsOneWidget);
     expect(find.text('Magdagdag ng dokumento'), findsOneWidget);
     expect(find.text('Salain'), findsOneWidget);
-    expect(
-      find.text('Maghanap ng salita sa kahit anong dokumento'),
-      findsOneWidget,
-    );
+    expect(find.text('Maghanap ng salita'), findsOneWidget);
     expect(
       find.text('5 dokumento · ayon sa petsa sa dokumento'),
       findsOneWidget,

@@ -248,23 +248,60 @@ class _LibraryScreenState extends State<LibraryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _SearchBox(controller: _search, onChanged: c.setText),
-                  if (!wide || chips.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (!wide)
-                          _FiltersButton(
-                            count: c.activeFilterCount,
-                            onPressed: () => showFilterSheet(context, c),
-                          ),
-                        ...chips,
-                      ],
-                    ),
-                  ],
+                  Builder(
+                    builder: (context) {
+                      final filters = _FiltersButton(
+                        count: c.activeFilterCount,
+                        onPressed: () => showFilterSheet(context, c),
+                      );
+                      // The button shares the search row when the search box
+                      // keeps at least 140 dp beside it; from about 1.6x text it
+                      // goes back under the search box.
+                      final beside =
+                          !wide &&
+                          box.maxWidth -
+                                  40 -
+                                  8 -
+                                  _filtersButtonWidth(context) >=
+                              140;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (beside)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: _SearchBox(
+                                    controller: _search,
+                                    onChanged: c.setText,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                filters,
+                              ],
+                            )
+                          else
+                            _SearchBox(
+                              controller: _search,
+                              onChanged: c.setText,
+                            ),
+                          if (!beside && !wide || chips.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (!beside && !wide) filters,
+                                ...chips,
+                              ],
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     '${l10n.docCount(n)} · $basisText',
@@ -298,54 +335,71 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // The title alone on top; under it Settings at the left edge and Lock at
+    // the right edge, both in the same borderless style (John, 2026-11-24).
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 6,
-        runSpacing: 4,
+      padding: const EdgeInsets.fromLTRB(14, 18, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l10n.documentsTitle, style: AppText.screenTitle),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 4,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Semantics(
+              header: true,
+              child: Text(l10n.documentsTitle, style: AppText.screenTitle),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Tight padding so the title, Settings and Lock share one row
-              // at 390 dp as in the mockup; each is still 48 dp tall.
-              TextButton.icon(
-                onPressed: onSettings,
-                icon: const Icon(Icons.tune_rounded, size: 20),
-                label: Text(l10n.settings),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.green,
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  iconAlignment: IconAlignment.start,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  textStyle: AppText.button.copyWith(fontSize: 16),
+              Flexible(
+                child: _HeaderButton(
+                  icon: Icons.tune_rounded,
+                  label: l10n.settings,
+                  onPressed: onSettings,
                 ),
               ),
-              OutlinedButton.icon(
-                onPressed: onLock,
-                icon: const Icon(Icons.lock_outline_rounded, size: 18),
-                label: Text(l10n.lock),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.green,
-                  minimumSize: const Size(48, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  side: const BorderSide(color: AppColors.green, width: 1.5),
-                  textStyle: AppText.button.copyWith(fontSize: 16),
+              const SizedBox(width: 12),
+              Flexible(
+                child: _HeaderButton(
+                  icon: Icons.lock_outline_rounded,
+                  label: l10n.lock,
+                  onPressed: onLock,
                 ),
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20),
+      label: Text(label),
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.green,
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        iconAlignment: IconAlignment.start,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        textStyle: AppText.button.copyWith(fontSize: 16),
       ),
     );
   }
@@ -376,9 +430,11 @@ class _SearchBox extends StatelessWidget {
         filled: true,
         fillColor: AppColors.surface,
         hintText: l10n.searchHint,
+        hintMaxLines: 1,
         hintStyle: AppText.body.copyWith(
           fontSize: 17,
           color: AppColors.inkMuted,
+          overflow: TextOverflow.ellipsis,
         ),
         prefixIcon: const Icon(
           Icons.search_rounded,
@@ -413,7 +469,7 @@ class _FiltersButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.green,
         foregroundColor: AppColors.onGreen,
-        minimumSize: const Size(48, 48),
+        minimumSize: const Size(48, 54),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         shape: const StadiumBorder(),
         textStyle: AppText.button.copyWith(fontSize: 16),
@@ -603,4 +659,23 @@ class _AddBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Width of the Filters button at the current text size, measured with the
+/// longest label ("Filters · 99") so the layout does not jump when the count
+/// changes: label + 18 icon + 8 gap + 32 padding + 2 spare.
+double _filtersButtonWidth(BuildContext context) {
+  final l10n = AppLocalizations.of(context);
+  final painter = TextPainter(
+    text: TextSpan(
+      text: l10n.filtersCount(99),
+      style: AppText.button.copyWith(fontSize: 16),
+    ),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final w = painter.width + 18 + 8 + 32 + 2;
+  painter.dispose();
+  return w;
 }

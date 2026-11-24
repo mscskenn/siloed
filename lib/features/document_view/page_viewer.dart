@@ -18,7 +18,10 @@ String pageCaption(AppLocalizations l10n, int index, int count) {
   return l10n.swipeNext(index + 1, count);
 }
 
-/// The 270 dp swiping box of the document view (handoff 6.7.2.2): the pages
+/// Height of the page box in the document view (John, 2026-11-24: 270 -> 360).
+const double pageBoxHeight = 360;
+
+/// The 360 dp swiping box of the document view (handoff 6.7.2.2): the pages
 /// side by side, a tap opens the full-screen view. Pinch to zoom lives in the
 /// full-screen view only (a pinch inside a swiping box fights the swipe).
 class PageViewer extends StatelessWidget {
@@ -66,7 +69,7 @@ class PageViewer extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: onOpenFullScreen,
             child: Container(
-              height: 270,
+              height: pageBoxHeight,
               width: double.infinity,
               decoration: BoxDecoration(
                 color: showsOriginal

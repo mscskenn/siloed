@@ -17,6 +17,7 @@ import '../ui_helpers.dart';
 import 'document_support.dart';
 
 void main() {
+  _pageBoxTests();
   late DocRig rig;
 
   setUp(() => rig = DocRig());
@@ -340,6 +341,8 @@ void main() {
         find.text('This can be read two ways. Which one is right?'),
         findsNothing,
       );
+      await tester.ensureVisible(find.text('Use Aug 1, 2025'));
+      await tester.pump();
       await tester.tap(find.text('Use Aug 1, 2025'));
       await tester.pump();
       await waitFor(
@@ -407,6 +410,8 @@ void main() {
 
     testWidgets('"Pick another date" saves the date picked', (tester) async {
       await openWithSuggestion(tester, ambiguous: false);
+      await tester.ensureVisible(find.text('Pick another date'));
+      await tester.pump();
       await tester.tap(find.text('Pick another date'));
       await settleView(tester);
       expect(find.text('OK'), findsOneWidget);
@@ -426,6 +431,8 @@ void main() {
 
     testWidgets('cancelling the picker saves nothing', (tester) async {
       await openWithSuggestion(tester, ambiguous: false);
+      await tester.ensureVisible(find.text('Pick another date'));
+      await tester.pump();
       await tester.tap(find.text('Pick another date'));
       await settleView(tester);
       await tester.tap(find.text('Cancel'));
@@ -909,7 +916,10 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(tester.takeException(), isNull);
-      expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
+      expect(
+        find.text('Something went wrong. Please try again.'),
+        findsOneWidget,
+      );
       expect(
         find.text('Copied. It is removed from the clipboard after 1 minute.'),
         findsNothing,
@@ -1085,3 +1095,20 @@ void main() {
 Finder _viewerBox() => find
     .descendant(of: find.byType(PageViewer), matching: find.byType(Container))
     .first;
+
+void _pageBoxTests() {
+  for (final w in [360.0, 390.0]) {
+    testWidgets('the page box is 360 dp tall at $w dp wide', (tester) async {
+      final rig = DocRig();
+      addTearDown(rig.dispose);
+      await tester.runAsync(() async {
+        await rig.unlock();
+        await rig.addDoc('d1');
+      });
+      await pumpDocument(tester, rig, 'd1', width: w, height: 900);
+      await waitForPicture(tester);
+      expect(tester.getSize(_viewerBox()).height, 360);
+      expect(pageBoxHeight, 360);
+    });
+  }
+}

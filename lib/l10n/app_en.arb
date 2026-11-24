@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "Document Keeper",
+  "appTitle": "Siloed",
   "@appTitle": {
     "description": "The name of the app, shown in the task switcher and on the home screen."
   },
@@ -120,7 +120,7 @@
   "@finishSetup": {
     "description": "Button that ends the setup."
   },
-  "appName": "Document Keeper",
+  "appName": "Siloed",
   "@appName": {
     "description": "The name of the app, shown as a title on the lock screen."
   },
@@ -225,7 +225,7 @@
   "@fingerprintUnlock": {
     "description": "Settings row with a switch."
   },
-  "fingerprintPromptTitle": "Open Document Keeper",
+  "fingerprintPromptTitle": "Open Siloed",
   "@fingerprintPromptTitle": {
     "description": "Title of the system fingerprint prompt."
   },
@@ -411,7 +411,7 @@
   "@documentGone": { "description": "Shown when a document or page was removed while the person was working on it." },
   "settings": "Settings",
   "@settings": { "description": "Library header button and the title of the settings screen." },
-  "searchHint": "Search words on any document",
+  "searchHint": "Search words",
   "@searchHint": { "description": "Placeholder of the library search box." },
   "filters": "Filters",
   "@filters": { "description": "Library button that opens the filters sheet, and the sheet title." },

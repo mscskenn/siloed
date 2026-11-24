@@ -13,7 +13,7 @@ import '../import/import_service.dart' show isImageMime;
 import '../import/mime_sniffer.dart';
 import '../library/thumbnail_cache.dart';
 
-/// Longest side, in pixels, of what is drawn: in the 270 dp box and in the
+/// Longest side, in pixels, of what is drawn: in the 360 dp box and in the
 /// full-screen view (Task 18 ruling 18).
 const int originalBoxLongEdge = photoPreviewLongEdge; // 1400
 const int originalFullLongEdge = 4096;

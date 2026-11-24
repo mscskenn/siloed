@@ -24,7 +24,7 @@ void main() {
   ) async {
     final unlock = KeystoreBiometricUnlock(
       promptTexts: () =>
-          (title: 'Document Keeper test', cancelButton: 'Use password'),
+          (title: 'Siloed test', cancelButton: 'Use password'),
     );
     expect(await unlock.isAvailable(), isTrue);
 

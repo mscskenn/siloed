@@ -39,7 +39,7 @@ void main() {
   ) async {
     await tester.runAsync(seed);
     await pumpUnlock(tester);
-    expect(find.text('Document Keeper'), findsOneWidget);
+    expect(find.text('Siloed'), findsOneWidget);
     expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
     expect(find.text('Use fingerprint'), findsNothing);
     expect(find.text('or'), findsNothing);

@@ -10,7 +10,7 @@ class AppLocalizationsTl extends AppLocalizations {
   AppLocalizationsTl([String locale = 'tl']) : super(locale);
 
   @override
-  String get appTitle => 'Document Keeper';
+  String get appTitle => 'Siloed';
 
   @override
   String get show => 'Ipakita';
@@ -106,7 +106,7 @@ class AppLocalizationsTl extends AppLocalizations {
   String get finishSetup => 'Tapusin ang setup';
 
   @override
-  String get appName => 'Document Keeper';
+  String get appName => 'Siloed';
 
   @override
   String get lockedLine => 'Naka-lock. Ligtas ang mga dokumento mo.';
@@ -193,7 +193,7 @@ class AppLocalizationsTl extends AppLocalizations {
   String get fingerprintUnlock => 'Buksan gamit ang fingerprint';
 
   @override
-  String get fingerprintPromptTitle => 'Buksan ang Document Keeper';
+  String get fingerprintPromptTitle => 'Buksan ang Siloed';
 
   @override
   String get fingerprintPromptCancel => 'Gamitin ang password';
@@ -393,7 +393,7 @@ class AppLocalizationsTl extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
-  String get searchHint => 'Maghanap ng salita sa kahit anong dokumento';
+  String get searchHint => 'Maghanap ng salita';
 
   @override
   String get filters => 'Salain';

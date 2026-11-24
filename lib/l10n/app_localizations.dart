@@ -101,7 +101,7 @@ abstract class AppLocalizations {
   /// The name of the app, shown in the task switcher and on the home screen.
   ///
   /// In en, this message translates to:
-  /// **'Document Keeper'**
+  /// **'Siloed'**
   String get appTitle;
 
   /// Button inside a password box that shows the typed password.
@@ -281,7 +281,7 @@ abstract class AppLocalizations {
   /// The name of the app, shown as a title on the lock screen.
   ///
   /// In en, this message translates to:
-  /// **'Document Keeper'**
+  /// **'Siloed'**
   String get appName;
 
   /// Line under the app name on the lock screen.
@@ -431,7 +431,7 @@ abstract class AppLocalizations {
   /// Title of the system fingerprint prompt.
   ///
   /// In en, this message translates to:
-  /// **'Open Document Keeper'**
+  /// **'Open Siloed'**
   String get fingerprintPromptTitle;
 
   /// Button on the system fingerprint prompt that closes it.
@@ -737,7 +737,7 @@ abstract class AppLocalizations {
   /// Placeholder of the library search box.
   ///
   /// In en, this message translates to:
-  /// **'Search words on any document'**
+  /// **'Search words'**
   String get searchHint;
 
   /// Library button that opens the filters sheet, and the sheet title.
