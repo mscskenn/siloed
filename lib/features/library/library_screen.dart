@@ -11,6 +11,7 @@ import '../capture/check_page_corners.dart';
 import '../common/category_label.dart';
 import '../common/plain_text_button.dart';
 import '../common/primary_button.dart';
+import '../document_view/document_screen.dart';
 import '../import/add_document_sheet.dart';
 import '../import/file_picker_port.dart';
 import '../import/import_screen.dart';
@@ -41,9 +42,10 @@ class LibraryScreen extends StatefulWidget {
   final FilePickerPort picker;
   final CameraPortFactory cameraFactory;
 
-  /// Called with the id of a tapped document that does not need its corners
-  /// checked. Task 18 opens the document view here.
-  /// The library reads the documents again when it returns.
+  /// For tests: called instead of opening the document view, with the id of a
+  /// tapped document that does not need its corners checked (or of a document
+  /// just saved from the camera). The library reads the documents again when
+  /// it returns.
   final FutureOr<void> Function(String documentId)? onOpenDocument;
 
   /// For tests: the cache the screen uses (default: a new 200-entry cache).
@@ -84,20 +86,46 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Future<void> _add() async {
     final choice = await showAddDocumentSheet(context);
     if (choice == null || !mounted) return;
-    final route = switch (choice) {
-      AddDocumentChoice.takePhoto => MaterialPageRoute<void>(
-        builder: (_) => CaptureFlowScreen(
+    switch (choice) {
+      case AddDocumentChoice.takePhoto:
+        // "Save document" pops with the new document's id: show that document.
+        final id = await Navigator.of(context).push<String>(
+          MaterialPageRoute<String>(
+            builder: (_) => CaptureFlowScreen(
+              session: widget.session,
+              cameraFactory: widget.cameraFactory,
+            ),
+          ),
+        );
+        if (id != null && mounted) await _showDocument(id);
+      case AddDocumentChoice.fromPhone:
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                ImportScreen(session: widget.session, picker: widget.picker),
+          ),
+        );
+    }
+    if (mounted) await _controller.reload();
+  }
+
+  /// The document view of [id] (or the test seam), until the person goes back.
+  Future<void> _showDocument(String id) async {
+    final open = widget.onOpenDocument;
+    if (open != null) {
+      await open(id);
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DocumentScreen(
           session: widget.session,
+          documentId: id,
+          picker: widget.picker,
           cameraFactory: widget.cameraFactory,
         ),
       ),
-      AddDocumentChoice.fromPhone => MaterialPageRoute<void>(
-        builder: (_) =>
-            ImportScreen(session: widget.session, picker: widget.picker),
-      ),
-    };
-    await Navigator.of(context).push<void>(route);
-    if (mounted) await _controller.reload();
+    );
   }
 
   Future<void> _openSettings() => Navigator.of(context).push<void>(
@@ -118,14 +146,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
       if (mounted) await _controller.reload();
       return;
     }
-    final open = widget.onOpenDocument;
-    if (open != null) {
-      await open(d.id);
-      if (mounted) await _controller.reload();
-    } else {
-      // Task 18 adds the document view.
-      debugPrint('Open document ${d.id}: the document view comes in Task 18');
-    }
+    await _showDocument(d.id);
+    if (mounted) await _controller.reload();
   }
 
   void _clearEverything() {

@@ -39,6 +39,7 @@ class LabeledInput extends StatefulWidget {
     this.uppercase = false,
     this.plainText = false,
     this.incognito = false,
+    this.keyboardType,
   });
 
   final String label;
@@ -73,6 +74,9 @@ class LabeledInput extends StatefulWidget {
   /// keyboard must not learn it into its own unencrypted dictionary.
   /// Suggestions and autocorrect stay on.
   final bool incognito;
+
+  /// The keyboard to show (for example a number keyboard). Null: the normal one.
+  final TextInputType? keyboardType;
 
   @override
   State<LabeledInput> createState() => _LabeledInputState();
@@ -180,6 +184,7 @@ class _LabeledInputState extends State<LabeledInput> {
                       child: TextField(
                         controller: widget.controller,
                         focusNode: _node,
+                        keyboardType: widget.keyboardType,
                         obscureText: hidden,
                         enableSuggestions:
                             !(widget.obscure || widget.plainText),

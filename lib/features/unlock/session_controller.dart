@@ -157,6 +157,9 @@ class SessionController extends ChangeNotifier {
   bool get holdsKeyForTest => _dataKey != null;
   PreUnlockPrefs get prefs => _prefs;
 
+  /// The session's clock in milliseconds (the fake one in tests).
+  int nowMs() => _nowMs();
+
   /// The private cache folder plugins leave short-lived files in (D1).
   Directory get cacheDir => _cacheDir;
 

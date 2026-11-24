@@ -925,6 +925,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other'**
   String get categoryOther;
+
+  /// Left segment of the document view switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleaned copy'**
+  String get cleanedCopy;
+
+  /// Right segment of the document view switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Original photo'**
+  String get originalPhoto;
+
+  /// Caption under the page viewer, on every page but the last.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {x} of {y} · swipe for the next page'**
+  String swipeNext(int x, int y);
+
+  /// Caption under the page viewer for a one-page document.
+  ///
+  /// In en, this message translates to:
+  /// **'1 page'**
+  String get onePage;
+
+  /// Date suggestion box. {raw} is the date as written on the paper, shown in bold.
+  ///
+  /// In en, this message translates to:
+  /// **'The paper says {raw}. Is this the date?'**
+  String dateSuggest(String raw);
+
+  /// Button that accepts a suggested date.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {date}'**
+  String useDate(String date);
+
+  /// Button that opens the date picker from the suggestion box.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick another date'**
+  String get pickAnotherDate;
+
+  /// Details list: where the document came from.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get from;
+
+  /// Details list: the date written on the paper.
+  ///
+  /// In en, this message translates to:
+  /// **'Date on document'**
+  String get dateOnDoc;
+
+  /// Value of a detail that has not been set.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set yet'**
+  String get notSetYet;
+
+  /// Details list: the total amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get total;
+
+  /// Details list: the category of the document.
+  ///
+  /// In en, this message translates to:
+  /// **'Kind'**
+  String get kind;
+
+  /// Details list: the day the document was added.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to the app'**
+  String get addedToApp;
+
+  /// Button on a details row.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get edit;
+
+  /// Heading of the text read from the document.
+  ///
+  /// In en, this message translates to:
+  /// **'Words found on it'**
+  String get wordsFound;
+
+  /// Button that copies the words found.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copy;
+
+  /// Button that shows all the words found.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get showAll;
+
+  /// Shown while the text is being read.
+  ///
+  /// In en, this message translates to:
+  /// **'Still reading this document…'**
+  String get stillReading;
+
+  /// Button and dialog button that move a document to the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to trash'**
+  String get moveToTrash;
+
+  /// Title of the move to trash dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to trash?'**
+  String get trashConfirmTitle;
+
+  /// Body of the move to trash dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'You can bring it back from Trash in Settings.'**
+  String get trashConfirmBody;
+
+  /// Line in the date suggestion box when day and month could be swapped.
+  ///
+  /// In en, this message translates to:
+  /// **'This can be read two ways. Which one is right?'**
+  String get dateTwoReadings;
+
+  /// Date suggestion box for a document that has no stored text of the date.
+  ///
+  /// In en, this message translates to:
+  /// **'A date was read on the paper. Is this the date?'**
+  String get dateSuggestNoText;
+
+  /// Save button of the edit sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// Heading over the sources used on other documents.
+  ///
+  /// In en, this message translates to:
+  /// **'Used before'**
+  String get usedBefore;
+
+  /// Helper under the total input.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers only, for example 1450.00'**
+  String get totalHelper;
+
+  /// Shown when reading found no text.
+  ///
+  /// In en, this message translates to:
+  /// **'No words were found on it.'**
+  String get noWordsFound;
+
+  /// Message after copying the words found.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied. It is removed from the clipboard after 1 minute.'**
+  String get copiedNote;
+
+  /// Button that reopens the corner screen for the shown page.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust corners'**
+  String get adjustCorners;
+
+  /// Closes the full-screen page view.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// Screen reader hint of the page viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Open full screen'**
+  String get openFullScreen;
+
+  /// Shown when a PDF cannot be drawn.
+  ///
+  /// In en, this message translates to:
+  /// **'This PDF could not be shown.'**
+  String get pdfUnreadable;
 }
 
 class _AppLocalizationsDelegate

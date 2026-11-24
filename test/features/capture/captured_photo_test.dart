@@ -4,6 +4,7 @@ import 'dart:ui' show Size;
 
 import 'package:dockeeper/ai/cleanup_engine.dart' show CleanupEngine, Corners, GlobalAdjust, UnsupportedImageException;
 import 'package:dockeeper/ai/processing_queue.dart' show isConvexQuadInOrder;
+import 'package:dockeeper/ai/exif_orientation.dart' as exif;
 import 'package:dockeeper/features/capture/captured_photo.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opencv_dart/opencv_dart.dart' as cv;
@@ -115,5 +116,39 @@ void main() {
       diff.dispose();
       expect(mean / 3, lessThan(6), reason: 'pixels match the cleanup rotation, orientation $o');
     }
+  });
+
+  group('uprightPreview (Task 18b ruling 18)', () {
+    test('turns the photo upright and has no orientation tag of its own', () async {
+      final bytes = withOrientation(halvesJpeg(80, 60), 6);
+      final out = await uprightPreview(bytes);
+      final (w, h, _, _) = probe(out);
+      expect((w, h), (60, 80), reason: 'a quarter turn swaps the sides');
+      expect(exif.readExifOrientation(out), 1, reason: 'no orientation tag is left');
+    });
+
+    test('the long side is at most longEdge (default 1400)', () async {
+      final big = halvesJpeg(1600, 800);
+      final (w, h, _, _) = probe(await uprightPreview(big));
+      expect((w, h), (1400, 700));
+      final (w2, h2, _, _) = probe(await uprightPreview(big, longEdge: 400));
+      expect((w2, h2), (400, 200));
+      final (w3, h3, _, _) = probe(await uprightPreview(halvesJpeg(80, 60), longEdge: 4096));
+      expect((w3, h3), (80, 60), reason: 'never made bigger');
+    });
+
+    test('the stored bytes are not touched', () async {
+      final bytes = withOrientation(halvesJpeg(80, 60), 3);
+      final copy = Uint8List.fromList(bytes);
+      await uprightPreview(bytes);
+      expect(bytes, copy);
+    });
+
+    test('bytes that are not an image: UnsupportedImageException', () async {
+      await expectLater(
+        uprightPreview(Uint8List.fromList([1, 2, 3, 4])),
+        throwsA(isA<UnsupportedImageException>()),
+      );
+    });
   });
 }

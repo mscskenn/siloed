@@ -511,4 +511,110 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get categoryOther => 'Other';
+
+  @override
+  String get cleanedCopy => 'Cleaned copy';
+
+  @override
+  String get originalPhoto => 'Original photo';
+
+  @override
+  String swipeNext(int x, int y) {
+    return 'Page $x of $y · swipe for the next page';
+  }
+
+  @override
+  String get onePage => '1 page';
+
+  @override
+  String dateSuggest(String raw) {
+    return 'The paper says $raw. Is this the date?';
+  }
+
+  @override
+  String useDate(String date) {
+    return 'Use $date';
+  }
+
+  @override
+  String get pickAnotherDate => 'Pick another date';
+
+  @override
+  String get from => 'From';
+
+  @override
+  String get dateOnDoc => 'Date on document';
+
+  @override
+  String get notSetYet => 'Not set yet';
+
+  @override
+  String get total => 'Total';
+
+  @override
+  String get kind => 'Kind';
+
+  @override
+  String get addedToApp => 'Added to the app';
+
+  @override
+  String get edit => 'Edit';
+
+  @override
+  String get wordsFound => 'Words found on it';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get showAll => 'Show all';
+
+  @override
+  String get stillReading => 'Still reading this document…';
+
+  @override
+  String get moveToTrash => 'Move to trash';
+
+  @override
+  String get trashConfirmTitle => 'Move to trash?';
+
+  @override
+  String get trashConfirmBody =>
+      'You can bring it back from Trash in Settings.';
+
+  @override
+  String get dateTwoReadings =>
+      'This can be read two ways. Which one is right?';
+
+  @override
+  String get dateSuggestNoText =>
+      'A date was read on the paper. Is this the date?';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get usedBefore => 'Used before';
+
+  @override
+  String get totalHelper => 'Numbers only, for example 1450.00';
+
+  @override
+  String get noWordsFound => 'No words were found on it.';
+
+  @override
+  String get copiedNote =>
+      'Copied. It is removed from the clipboard after 1 minute.';
+
+  @override
+  String get adjustCorners => 'Adjust corners';
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get openFullScreen => 'Open full screen';
+
+  @override
+  String get pdfUnreadable => 'This PDF could not be shown.';
 }

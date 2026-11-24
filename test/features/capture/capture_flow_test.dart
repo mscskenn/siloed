@@ -156,6 +156,14 @@ void main() {
         expect(await blobCount(tester), 0, reason: 'nothing is written before Save');
 
         await tapLabel(tester, l.saveDocument);
+        await waitFor(tester, () => find.text(l.wordsFound).evaluate().isNotEmpty);
+        await settleIo(tester);
+        // The view of the NEW document is open (it has no name yet); Back goes
+        // to the library, which lists it.
+        expect(find.text(l.unnamedSource), findsWidgets);
+        expect(find.text(l.pageXofY(1, 2)).evaluate().isEmpty, isTrue);
+        expect(find.text(l.swipeNext(1, 2)), findsOneWidget);
+        await tester.tap(find.text(l.back));
         await waitFor(tester, () => find.text(l.documentsTitle).evaluate().isNotEmpty);
         await tester.pumpAndSettle();
         await settleIo(tester);
@@ -295,7 +303,7 @@ void main() {
       expect(find.text(l10n('en').findCornersBody), findsOneWidget);
       expect(find.text('Check the corners'), findsNothing);
       await tapLabel(tester, 'Save document');
-      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await waitFor(tester, () => find.text('Words found on it').evaluate().isNotEmpty);
       await settleIo(tester);
       expect((await storedDocs(tester)).single.pages.single.corners, [0, 0, 1, 0, 1, 1, 0, 1]);
     });
@@ -308,7 +316,7 @@ void main() {
       await shoot(tester, 'en');
       expect(find.text('Find the corners'), findsOneWidget);
       await tapLabel(tester, 'Save document');
-      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await waitFor(tester, () => find.text('Words found on it').evaluate().isNotEmpty);
       await settleIo(tester);
       expect((await storedDocs(tester)).single.pages.single.corners, [0, 0, 1, 0, 1, 1, 0, 1]);
     });
@@ -337,7 +345,7 @@ void main() {
       await tester.drag(handle(0), const Offset(-20, -20));
       await tester.pump();
       await tapLabel(tester, 'Save document');
-      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await waitFor(tester, () => find.text('Words found on it').evaluate().isNotEmpty);
       await settleIo(tester);
       final c = (await storedDocs(tester)).single.pages.single.corners!;
       expect(c[0], lessThan(10 / 120), reason: 'top-left moved left');
@@ -353,7 +361,7 @@ void main() {
       await shoot(tester, 'en');
       await tapLabel(tester, 'Use whole photo');
       await tapLabel(tester, 'Save document');
-      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await waitFor(tester, () => find.text('Words found on it').evaluate().isNotEmpty);
       await settleIo(tester);
       expect((await storedDocs(tester)).single.pages.single.corners, [0, 0, 1, 0, 1, 1, 0, 1]);
     });
@@ -366,7 +374,7 @@ void main() {
       await openCamera(tester, 'en');
       await shoot(tester, 'en');
       await tapLabel(tester, 'Save document');
-      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await waitFor(tester, () => find.text('Words found on it').evaluate().isNotEmpty);
       await settleIo(tester);
       final c = (await storedDocs(tester)).single.pages.single.corners!;
       final expected = [16 / 160, 12 / 120, 144 / 160, 14 / 120, 140 / 160, 108 / 120, 20 / 160, 110 / 120];
@@ -412,7 +420,7 @@ void main() {
       await shoot(tester, 'en');
       expect(find.text('Page 1 of 2'), findsOneWidget);
       await tapLabel(tester, 'Save document');
-      await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
+      await waitFor(tester, () => find.text('Words found on it').evaluate().isNotEmpty);
       await settleIo(tester);
       final d = (await storedDocs(tester)).single;
       expect(await originalsOf(tester, d), [c, b]);

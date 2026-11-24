@@ -51,10 +51,7 @@ class CapturedPhoto {
       throw const UnsupportedImageException('Not a JPEG or PNG image');
     }
     final orientation = exif.readExifOrientation(bytes);
-    final preview = await Isolate.run(() => _makePreview(bytes, orientation));
-    if (preview == null) {
-      throw const UnsupportedImageException('The photo could not be decoded');
-    }
+    final preview = await uprightPreview(bytes);
     return CapturedPhoto._(
       bytes: bytes,
       storedWidth: size.width,
@@ -106,9 +103,27 @@ class CapturedPhoto {
 }
 
 
+/// An upright JPEG made in memory from a JPEG or PNG: the EXIF orientation is
+/// applied here (the result has no orientation tag) and the long side is at
+/// most [longEdge] pixels. Never shown through Flutter's own EXIF handling
+/// (spike row 19). A preview only: the original bytes are never changed and
+/// nothing is written anywhere. Runs in a short-lived isolate. Throws
+/// [UnsupportedImageException] when the bytes cannot be decoded.
+Future<Uint8List> uprightPreview(
+  Uint8List bytes, {
+  int longEdge = photoPreviewLongEdge,
+}) async {
+  final orientation = exif.readExifOrientation(bytes);
+  final out = await Isolate.run(() => _makePreview(bytes, orientation, longEdge));
+  if (out == null) {
+    throw const UnsupportedImageException('The photo could not be decoded');
+  }
+  return out;
+}
+
 /// Decodes (OpenCV applies the EXIF orientation), shrinks and re-encodes.
-/// Runs in a short-lived isolate. Null when the bytes cannot be decoded.
-Uint8List? _makePreview(Uint8List bytes, int orientation) {
+/// Null when the bytes cannot be decoded.
+Uint8List? _makePreview(Uint8List bytes, int orientation, int longEdge) {
   // Stored frame first, then the SAME orientation step the cleanup engine uses.
   final src = cv.imdecode(bytes, cv.IMREAD_COLOR | cv.IMREAD_IGNORE_ORIENTATION);
   if (src.isEmpty) {
@@ -122,8 +137,8 @@ Uint8List? _makePreview(Uint8List bytes, int orientation) {
     upright = exif.applyExifOrientation(src, orientation);
     var m = upright;
     final long = math.max(upright.cols, upright.rows);
-    if (long > photoPreviewLongEdge) {
-      final s = photoPreviewLongEdge / long;
+    if (long > longEdge) {
+      final s = longEdge / long;
       small = cv.resize(
         upright,
         (math.max(1, (upright.cols * s).round()), math.max(1, (upright.rows * s).round())),

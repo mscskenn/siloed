@@ -502,4 +502,110 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get categoryOther => 'Iba pa';
+
+  @override
+  String get cleanedCopy => 'Nilinis na kopya';
+
+  @override
+  String get originalPhoto => 'Orihinal na litrato';
+
+  @override
+  String swipeNext(int x, int y) {
+    return 'Pahina $x sa $y · i-swipe para sa susunod';
+  }
+
+  @override
+  String get onePage => '1 pahina';
+
+  @override
+  String dateSuggest(String raw) {
+    return 'Nakasulat sa papel: $raw. Ito ba ang petsa?';
+  }
+
+  @override
+  String useDate(String date) {
+    return 'Gamitin ang $date';
+  }
+
+  @override
+  String get pickAnotherDate => 'Pumili ng ibang petsa';
+
+  @override
+  String get from => 'Mula sa';
+
+  @override
+  String get dateOnDoc => 'Petsa sa dokumento';
+
+  @override
+  String get notSetYet => 'Wala pa';
+
+  @override
+  String get total => 'Kabuuan';
+
+  @override
+  String get kind => 'Uri';
+
+  @override
+  String get addedToApp => 'Idinagdag sa app';
+
+  @override
+  String get edit => 'Baguhin';
+
+  @override
+  String get wordsFound => 'Mga salitang nabasa rito';
+
+  @override
+  String get copy => 'Kopyahin';
+
+  @override
+  String get showAll => 'Ipakita lahat';
+
+  @override
+  String get stillReading => 'Binabasa pa ang dokumentong ito…';
+
+  @override
+  String get moveToTrash => 'Ilipat sa basurahan';
+
+  @override
+  String get trashConfirmTitle => 'Ilipat sa basurahan?';
+
+  @override
+  String get trashConfirmBody =>
+      'Maibabalik mo ito mula sa Basurahan sa Settings.';
+
+  @override
+  String get dateTwoReadings =>
+      'Puwede itong basahin sa dalawang paraan. Alin ang tama?';
+
+  @override
+  String get dateSuggestNoText =>
+      'May petsang nabasa sa papel. Ito ba ang petsa?';
+
+  @override
+  String get save => 'I-save';
+
+  @override
+  String get usedBefore => 'Nagamit na dati';
+
+  @override
+  String get totalHelper => 'Numero lang, halimbawa 1450.00';
+
+  @override
+  String get noWordsFound => 'Walang salitang nabasa rito.';
+
+  @override
+  String get copiedNote =>
+      'Nakopya. Aalisin ito sa clipboard pagkalipas ng 1 minuto.';
+
+  @override
+  String get adjustCorners => 'Ayusin ang mga sulok';
+
+  @override
+  String get close => 'Isara';
+
+  @override
+  String get openFullScreen => 'Buksan nang buong screen';
+
+  @override
+  String get pdfUnreadable => 'Hindi maipakita ang PDF na ito.';
 }
