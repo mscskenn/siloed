@@ -62,44 +62,78 @@ class CapturedPhoto {
   }
 
   /// Size of the upright frame, in stored pixels.
-  Size get displaySize {
-    final (w, h) = exif.displaySize(storedWidth.toDouble(), storedHeight.toDouble(), orientation);
-    return Size(w, h);
-  }
+  Size get displaySize => displaySizeFor(0);
 
   /// The whole photo as four corners in the upright frame (TL,TR,BR,BL).
-  List<double> get fullFrameUpright {
-    final s = displaySize;
-    return [0, 0, s.width, 0, s.width, s.height, 0, s.height];
-  }
+  List<double> get fullFrameUpright => fullFrameFor(0);
 
   /// Stored-frame corners (pixels) to upright-frame corners (pixels), in the
   /// order seen on screen.
-  List<double> storedToUpright(List<double> storedXy) => exif.cornersStoredToDisplay(
-    storedXy,
-    storedWidth.toDouble(),
-    storedHeight.toDouble(),
-    orientation,
-  );
+  List<double> storedToUpright(List<double> storedXy) => storedToShown(storedXy, 0);
 
   /// Upright-frame corners back to stored-frame corners (pixels), in stored
   /// TL,TR,BR,BL order.
-  List<double> uprightToStored(List<double> uprightXy) => exif.cornersDisplayToStored(
-    uprightXy,
-    storedWidth.toDouble(),
-    storedHeight.toDouble(),
-    orientation,
-  );
+  List<double> uprightToStored(List<double> uprightXy) => shownToStored(uprightXy, 0);
 
   /// Upright-frame corners as [Corners] in stored pixels (for the cleanup
   /// engine and the queue).
-  Corners uprightToStoredCorners(List<double> uprightXy) =>
-      Corners(uprightToStored(uprightXy));
+  Corners uprightToStoredCorners(List<double> uprightXy) => shownToStoredCorners(uprightXy, 0);
 
   /// Upright-frame corners as the 8 numbers in 0..1 of the stored frame that
   /// `DocPage.corners` keeps.
   List<double> uprightToNormalizedStored(List<double> uprightXy) =>
-      Corners(uprightToStored(uprightXy)).toNormalized(storedWidth, storedHeight);
+      shownToNormalizedStored(uprightXy, 0);
+
+  // ---- the SHOWN frame: upright, then turned [q] x 90 degrees clockwise ----
+  //
+  // The person can turn a page on Check corners (Task 18d-2). The frame they
+  // then look at is the EXIF orientation followed by q clockwise quarter turns,
+  // which is again an orientation 1..8, so the same maps serve. q = 0 is the
+  // upright frame above. Corners stay in the STORED frame whatever the turn.
+
+  int _shownOrientation(int q) => exif.turnedOrientation(orientation, q);
+
+  /// Size of the frame shown after [q] clockwise quarter turns, in stored pixels.
+  Size displaySizeFor(int q) {
+    final (w, h) = exif.displaySize(
+      storedWidth.toDouble(),
+      storedHeight.toDouble(),
+      _shownOrientation(q),
+    );
+    return Size(w, h);
+  }
+
+  /// The whole photo as four corners of the shown frame (TL,TR,BR,BL).
+  List<double> fullFrameFor(int q) {
+    final s = displaySizeFor(q);
+    return [0, 0, s.width, 0, s.width, s.height, 0, s.height];
+  }
+
+  /// Stored-frame corners (pixels) to shown-frame corners (pixels), in the
+  /// order seen on screen.
+  List<double> storedToShown(List<double> storedXy, int q) => exif.cornersStoredToDisplay(
+    storedXy,
+    storedWidth.toDouble(),
+    storedHeight.toDouble(),
+    _shownOrientation(q),
+  );
+
+  /// Shown-frame corners back to stored-frame corners (pixels), in stored
+  /// TL,TR,BR,BL order.
+  List<double> shownToStored(List<double> shownXy, int q) => exif.cornersDisplayToStored(
+    shownXy,
+    storedWidth.toDouble(),
+    storedHeight.toDouble(),
+    _shownOrientation(q),
+  );
+
+  /// Shown-frame corners as the 8 numbers in 0..1 of the stored frame.
+  List<double> shownToNormalizedStored(List<double> shownXy, int q) =>
+      shownToStoredCorners(shownXy, q).toNormalized(storedWidth, storedHeight);
+
+  /// Shown-frame corners as [Corners] in stored pixels.
+  Corners shownToStoredCorners(List<double> shownXy, int q) =>
+      Corners(shownToStored(shownXy, q));
 }
 
 

@@ -24,7 +24,8 @@ enum CheckCornersResult {
 
 /// Opens "Check the corners" for one page of a saved document and, when the
 /// person saves, redoes that page with the new corners through the shared
-/// processing queue. The original is never touched.
+/// processing queue. The original is never touched. The page's turn (Rotate) is
+/// shown and can be changed there; it is saved with the corners.
 ///
 /// Used by the "Needs checking" card (Task 17) and "Adjust corners" (Task 18).
 ///
@@ -61,6 +62,7 @@ Future<CheckCornersResult> checkPageCorners(
   final Uint8List working;
   final Corners start;
   final bool low;
+  final int turns;
   try {
     final doc = await services.docs.get(documentId);
     if (!alive()) {
@@ -98,6 +100,7 @@ Future<CheckCornersResult> checkPageCorners(
     if (size == null) {
       throw const UnsupportedImageException('The page image has no readable header');
     }
+    turns = page.quarterTurns;
     low = page.corners == null || page.needsCornerCheck;
     start = page.corners == null
         ? Corners.fullFrame(size.width, size.height)
@@ -113,12 +116,13 @@ Future<CheckCornersResult> checkPageCorners(
   }
 
   if (!context.mounted) return CheckCornersResult.cancelled;
-  final chosen = await navigator.push<Corners>(
+  final chosen = await navigator.push<CornerChoice>(
     MaterialPageRoute(
       builder: (_) => CornerAdjustScreen(
         image: working,
         initial: start,
         lowConfidence: low,
+        initialQuarterTurns: turns,
       ),
     ),
   );
@@ -129,7 +133,12 @@ Future<CheckCornersResult> checkPageCorners(
   }
 
   try {
-    await services.queue.reprocessPage(documentId, pageIndex, corners: chosen);
+    await services.queue.reprocessPage(
+      documentId,
+      pageIndex,
+      corners: chosen.corners,
+      quarterTurns: chosen.quarterTurns,
+    );
     if (!alive()) {
       say(l10n.notSavedLocked);
       return CheckCornersResult.failed;

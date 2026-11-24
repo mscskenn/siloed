@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../common/plain_text_button.dart';
+import '../common/rotate_button.dart';
 import '../common/warn_box.dart';
 import 'captured_photo.dart';
 import 'check_corners_layout.dart';
@@ -11,12 +12,17 @@ import 'corner_handles.dart';
 /// One photo taken in this capture, with the corners as the person has them
 /// now (upright frame, pixels). Held in memory only until Save.
 class ReviewPage {
-  ReviewPage(this.photo, this.corners, {this.lowConfidence = false});
+  ReviewPage(this.photo, this.corners, {this.lowConfidence = false, this.quarterTurns = 0});
 
   final CapturedPhoto photo;
 
-  /// Upright-frame corners, 8 numbers, TL,TR,BR,BL.
+  /// Corners in the SHOWN frame (the upright photo turned [quarterTurns]
+  /// quarters clockwise), 8 numbers in pixels, TL,TR,BR,BL as seen.
   List<double> corners;
+
+  /// Clockwise quarter turns (0..3) the person gave this page with Rotate. They
+  /// are saved with the page and baked into its cleaned copy.
+  int quarterTurns;
 
   /// The detector gave up (or gave an unusable answer): the corners started
   /// at the whole photo and the title says "Find the corners". Cleared as soon
@@ -39,6 +45,7 @@ class CaptureReview extends StatelessWidget {
     required this.onSelect,
     required this.onChanged,
     required this.onWholePhoto,
+    required this.onRotate,
     required this.onAddPage,
     required this.onRetake,
     required this.onSave,
@@ -57,6 +64,7 @@ class CaptureReview extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final ValueChanged<List<double>> onChanged;
   final VoidCallback onWholePhoto;
+  final VoidCallback onRotate;
   final VoidCallback onAddPage;
   final VoidCallback onRetake;
   final VoidCallback onSave;
@@ -75,19 +83,33 @@ class CaptureReview extends StatelessWidget {
       body: low ? l10n.findCornersBody : l10n.checkCornersBody,
       editor: CornerEditor(
         // A new editor per page, so no drag state is carried over.
-        key: ValueKey('editor-${identityHashCode(page)}'),
+        key: ValueKey('editor-${identityHashCode(page)}-${page.quarterTurns}'),
         image: page.previewImage,
-        imageSize: page.photo.displaySize,
+        imageSize: page.photo.displaySizeFor(page.quarterTurns),
+        quarterTurns: page.quarterTurns,
         corners: page.corners,
         onChanged: busy ? (_) {} : onChanged,
       ),
-      belowEditor: _PagesRow(
-        pages: pages,
-        current: current,
-        busy: busy,
-        onSelect: onSelect,
-        onAddPage: onAddPage,
-        onWholePhoto: onWholePhoto,
+      belowEditor: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: RotateButton(
+              onPressed: busy ? null : onRotate,
+              color: AppColors.cameraLink,
+            ),
+          ),
+          _PagesRow(
+            pages: pages,
+            current: current,
+            busy: busy,
+            onSelect: onSelect,
+            onAddPage: onAddPage,
+            onWholePhoto: onWholePhoto,
+          ),
+        ],
       ),
       notice: notice == null
           ? null
@@ -183,6 +205,11 @@ class _Thumb extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
 
+  /// The thumbnail shows the page turned the way the person turned it.
+  Widget _turned(Widget picture) => page.quarterTurns % 4 == 0
+      ? picture
+      : RotatedBox(quarterTurns: page.quarterTurns % 4, child: picture);
+
   @override
   Widget build(BuildContext context) {
     return InkWell(
@@ -208,11 +235,13 @@ class _Thumb extends StatelessWidget {
                 ),
               ),
               // Decoded small, in memory only.
-              child: Image(
-                image: ResizeImage(page.previewImage, width: 92),
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              child: _turned(
+                Image(
+                  image: ResizeImage(page.previewImage, width: 92),
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
               ),
             ),
             const SizedBox(height: 4),

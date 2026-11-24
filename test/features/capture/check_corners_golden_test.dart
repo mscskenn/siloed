@@ -66,6 +66,7 @@ void main() {
           onSelect: (_) {},
           onChanged: (_) {},
           onWholePhoto: () {},
+          onRotate: () {},
           onAddPage: () {},
           onRetake: () {},
           onSave: () {},

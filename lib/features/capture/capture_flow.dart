@@ -178,8 +178,21 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen> {
 
   void _wholePhoto() => setState(() {
     final page = _pages[_current];
-    page.corners = page.photo.fullFrameUpright;
+    page.corners = page.photo.fullFrameFor(page.quarterTurns);
     page.lowConfidence = false;
+  });
+
+  /// One more quarter turn to the right. The circles stay on the same paper
+  /// points: the corners go back to the stored frame (where they never change)
+  /// and out again in the new turn. The photo's bytes are not touched.
+  void _rotate() => setState(() {
+    final page = _pages[_current];
+    final next = (page.quarterTurns + 1) % 4;
+    page.corners = page.photo.storedToShown(
+      page.photo.shownToStored(page.corners, page.quarterTurns),
+      next,
+    );
+    page.quarterTurns = next;
   });
 
   Future<void> _cancel() async {
@@ -207,7 +220,11 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen> {
           PickedFile(
             name: 'photo${i + 1}.jpg',
             bytes: _pages[i].photo.bytes,
-            corners: _pages[i].photo.uprightToNormalizedStored(_pages[i].corners),
+            corners: _pages[i].photo.shownToNormalizedStored(
+              _pages[i].corners,
+              _pages[i].quarterTurns,
+            ),
+            quarterTurns: _pages[i].quarterTurns,
           ),
       ];
       final String? resultId;
@@ -280,6 +297,7 @@ class _CaptureFlowScreenState extends State<CaptureFlowScreen> {
             onSelect: (i) => setState(() => _current = i),
             onChanged: _moved,
             onWholePhoto: _wholePhoto,
+            onRotate: _rotate,
             onAddPage: _addPage,
             onRetake: _retake,
             onSave: () => unawaited(_save()),

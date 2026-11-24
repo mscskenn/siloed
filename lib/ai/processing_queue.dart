@@ -68,8 +68,16 @@ bool isConvexQuadInOrder(List<double> xy) {
 }
 
 class _Job {
-  _Job(this.documentId, {this.pageOriginalBlobId, this.corners});
+  _Job(this.documentId,
+      {this.pageOriginalBlobId, this.corners, this.quarterTurns, this.rotate = false});
   final String documentId;
+
+  /// An absolute turn (0..3) for a single-page redo; null keeps the stored one.
+  final int? quarterTurns;
+
+  /// A relative turn: one more quarter clockwise than what is stored when the
+  /// job runs (rotatePage).
+  final bool rotate;
 
   /// Null: process every page that has no thumbnail yet. Set: redo only the page
   /// with this original blob (found by id, so a reorder cannot misdirect it).
@@ -87,6 +95,19 @@ _Kind? _kindOf(String mime) => switch (mime.toLowerCase()) {
       _ => null,
     };
 
+/// One page a job will redo, with what the job decided about it when it started.
+class _Target {
+  _Target(this.originalId, this.mime, this.storedCorners, this.quarterTurns, this.keepCheck);
+  final String originalId;
+  final String mime;
+  final List<double>? storedCorners;
+  final int quarterTurns;
+
+  /// Non-null: the value [DocPage.needsCornerCheck] keeps when the stored
+  /// corners are used (a rotate).
+  final bool? keepCheck;
+}
+
 class _PageResult {
   _PageResult({
     required this.thumbBlobId,
@@ -94,8 +115,10 @@ class _PageResult {
     this.cleanedBlobId,
     this.corners,
     this.needsCornerCheck = false,
+    this.quarterTurns = 0,
     required this.isPdf,
   });
+  final int quarterTurns;
   final String? cleanedBlobId;
   final String thumbBlobId;
   final String ocrText;
@@ -165,10 +188,18 @@ class ProcessingQueue {
   /// while processing is NOT thrown: it completes normally and is recorded in
   /// [DocPage.processingError], so the caller must re-read the page. After
   /// [close], and when [close] drops the job, it throws [QueueClosedException].
-  Future<void> reprocessPage(String documentId, int pageIndex, {Corners? corners}) async {
+  ///
+  /// [quarterTurns] is the page's new absolute turn (0..3, clockwise, applied to
+  /// the cleaned copy); null keeps the stored one, so an Adjust corners after a
+  /// rotate does not undo it. [ArgumentError] when it is not 0..3.
+  Future<void> reprocessPage(String documentId, int pageIndex,
+      {Corners? corners, int? quarterTurns}) async {
     if (_closed) throw const QueueClosedException();
     if (corners != null && !isConvexQuadInOrder(corners.xy)) {
       throw ArgumentError.value(corners.xy, 'corners', 'must be a convex quad in order TL, TR, BR, BL');
+    }
+    if (quarterTurns != null && (quarterTurns < 0 || quarterTurns > 3)) {
+      throw ArgumentError.value(quarterTurns, 'quarterTurns', 'must be 0..3');
     }
     final doc = await _docs.get(documentId);
     if (pageIndex < 0 || pageIndex >= doc.pages.length) {
@@ -180,7 +211,35 @@ class ProcessingQueue {
       throw ArgumentError.value(page.originalMime, 'pageIndex', 'only image pages can be redone');
     }
     if (_closed) throw const QueueClosedException();
-    final job = _Job(documentId, pageOriginalBlobId: page.originalBlobId, corners: corners);
+    final job = _Job(documentId,
+        pageOriginalBlobId: page.originalBlobId, corners: corners, quarterTurns: quarterTurns);
+    _add(job);
+    await job.done.future;
+  }
+
+  /// Turns one image page a quarter clockwise more than what is stored when the
+  /// job runs (`(quarterTurns + 1) % 4`), through the same single queue, and
+  /// completes when the job is done. The page is found by its ORIGINAL blob id.
+  /// The page's stored corners are used when they are a usable quad (no
+  /// detection, and [DocPage.needsCornerCheck] keeps its value); otherwise the
+  /// edges are detected as in a full job. The original is only read. Throws
+  /// [QueueClosedException] after [close] (or when [close] drops the job),
+  /// [StateError] for a missing document and [ArgumentError] for a page that is
+  /// not there or not an image. A failure while processing is NOT thrown: it is
+  /// recorded in [DocPage.processingError] and the stored turn stays.
+  Future<void> rotatePage(String documentId, String originalBlobId) async {
+    if (_closed) throw const QueueClosedException();
+    final doc = await _docs.get(documentId);
+    final i = doc.pages.indexWhere((p) => p.originalBlobId == originalBlobId);
+    if (i < 0) {
+      throw ArgumentError.value(originalBlobId, 'originalBlobId', 'no such page');
+    }
+    final kind = _kindOf(doc.pages[i].originalMime);
+    if (kind != _Kind.image && kind != _Kind.heic) {
+      throw ArgumentError.value(doc.pages[i].originalMime, 'originalBlobId', 'only image pages can be turned');
+    }
+    if (_closed) throw const QueueClosedException();
+    final job = _Job(documentId, pageOriginalBlobId: originalBlobId, rotate: true);
     _add(job);
     await job.done.future;
   }
@@ -268,33 +327,40 @@ class ProcessingQueue {
       return; // gone
     }
     final isFullJob = job.pageOriginalBlobId == null;
-    final targets = <(String, String, List<double>?)>[
+    final targets = <_Target>[
       for (final p in doc.pages)
         if (_kindOf(p.originalMime) != null &&
             (!isFullJob ? p.originalBlobId == job.pageOriginalBlobId : p.thumbBlobId == null))
-          // A full job honours corners the user already set (the capture flow
-          // saves them with the page); a single-page redo detects unless it
-          // was given corners.
-          (p.originalBlobId, p.originalMime, isFullJob ? p.corners : null),
+          _Target(
+            p.originalBlobId,
+            p.originalMime,
+            // A full job honours corners the user already set (the capture flow
+            // saves them with the page), and so does a rotate (it must not
+            // move them); a plain single-page redo detects unless it was given
+            // corners.
+            isFullJob || job.rotate ? p.corners : null,
+            // The turn: a rotate adds one; a redo uses the given absolute one or
+            // keeps the stored one. Read here, at the start of the job, and only
+            // _apply writes it, so it is never stale.
+            job.rotate ? (p.quarterTurns + 1) % 4 : job.quarterTurns ?? p.quarterTurns,
+            // A rotate leaves the "Needs checking" flag alone when it uses the
+            // stored corners: nobody has checked them.
+            job.rotate ? p.needsCornerCheck : null,
+          ),
     ];
-    for (final (originalId, mime, stored) in targets) {
-      await _processPage(job.documentId, originalId, mime, job.corners, stored);
+    for (final t in targets) {
+      await _processPage(job.documentId, t, job.corners);
     }
     if (targets.isNotEmpty) await _suggestDate(job.documentId);
   }
 
-  Future<void> _processPage(
-    String docId,
-    String originalId,
-    String mime,
-    Corners? userCorners,
-    List<double>? storedCorners,
-  ) async {
+  Future<void> _processPage(String docId, _Target t, Corners? userCorners) async {
+    final originalId = t.originalId;
     final created = <String>[];
     try {
-      final r = _kindOf(mime) == _Kind.pdf
+      final r = _kindOf(t.mime) == _Kind.pdf
           ? await _computePdf(originalId, created)
-          : await _computeImage(originalId, _kindOf(mime)!, userCorners, storedCorners, created);
+          : await _computeImage(originalId, _kindOf(t.mime)!, userCorners, t, created);
       final old = await _apply(docId, originalId, r);
       if (old == null) {
         // The document or the page is gone: nothing may point at what we made.
@@ -313,9 +379,10 @@ class ProcessingQueue {
     String originalId,
     _Kind kind,
     Corners? userCorners,
-    List<double>? storedCorners,
+    _Target t,
     List<String> created,
   ) async {
+    final storedCorners = t.storedCorners;
     final clock = Stopwatch()..start();
     int lap() {
       final ms = clock.elapsedMilliseconds;
@@ -340,7 +407,7 @@ class ProcessingQueue {
       check = false;
     } else if (saved != null && isConvexQuadInOrder(saved.xy)) {
       corners = saved;
-      check = false;
+      check = t.keepCheck ?? false;
     } else {
       final det = await _edges.detect(working);
       detectNote = '${lap()}ms';
@@ -355,7 +422,7 @@ class ProcessingQueue {
     }
 
     lap();
-    final cleaned = await _cleanup.clean(working, corners);
+    final cleaned = await _cleanup.clean(working, corners, quarterTurns: t.quarterTurns);
     final cleanedId = await _vault.blobs.put(cleaned);
     created.add(cleanedId);
     final cleanMs = lap();
@@ -378,6 +445,7 @@ class ProcessingQueue {
       ocrText: text,
       corners: corners.toNormalized(size.width, size.height),
       needsCornerCheck: check,
+      quarterTurns: t.quarterTurns,
       isPdf: false,
     );
   }
@@ -409,6 +477,7 @@ class ProcessingQueue {
         p.cleanedBlobId = r.cleanedBlobId;
         p.corners = r.corners;
         p.needsCornerCheck = r.needsCornerCheck;
+        p.quarterTurns = r.quarterTurns;
       }
       p.thumbBlobId = r.thumbBlobId;
       p.ocrText = r.ocrText;

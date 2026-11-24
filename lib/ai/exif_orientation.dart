@@ -254,3 +254,18 @@ cv.Mat applyExifOrientation(cv.Mat m, int orientation) {
       return m;
   }
 }
+
+/// The EXIF orientation (1..8) that means "apply [orientation], then turn
+/// [quarterTurns] x 90 degrees clockwise". [quarterTurns] is taken mod 4; an
+/// [orientation] outside 1..8 is treated as 1 (as [readExifOrientation] does).
+/// The result is again an orientation, so every helper above works unchanged
+/// for a turned page. One clockwise turn maps 1->6->3->8->1 and 2->7->4->5->2.
+int turnedOrientation(int orientation, int quarterTurns) {
+  const cycleA = [1, 6, 3, 8];
+  const cycleB = [2, 7, 4, 5];
+  final o = orientation >= 1 && orientation <= 8 ? orientation : 1;
+  final q = quarterTurns % 4; // Dart's % is never negative for a positive divisor
+  final a = cycleA.indexOf(o);
+  if (a >= 0) return cycleA[(a + q) % 4];
+  return cycleB[(cycleB.indexOf(o) + q) % 4];
+}

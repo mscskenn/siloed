@@ -21,6 +21,12 @@ class DocPage {
   /// by a later success.
   String? processingError;
 
+  /// Clockwise quarter turns (0..3) baked into the cleaned copy after the EXIF
+  /// orientation. Written by the importer when the page is created and
+  /// afterwards only by the processing queue, together with the cleaned copy
+  /// it made with that turn. Records from before Task 18d have none (= 0).
+  int quarterTurns;
+
   DocPage({
     required this.originalBlobId,
     required this.originalMime,
@@ -30,6 +36,7 @@ class DocPage {
     this.ocrText = '',
     this.needsCornerCheck = false,
     this.processingError,
+    this.quarterTurns = 0,
   });
 
   Map<String, dynamic> toJson() => {
@@ -41,6 +48,7 @@ class DocPage {
         'ocrText': ocrText,
         'needsCornerCheck': needsCornerCheck,
         'processingError': processingError,
+        'quarterTurns': quarterTurns,
       };
 
   factory DocPage.fromJson(Map<String, dynamic> j) => DocPage(
@@ -52,7 +60,16 @@ class DocPage {
         ocrText: reqString(j, 'ocrText'),
         needsCornerCheck: reqBool(j, 'needsCornerCheck'),
         processingError: optString(j, 'processingError'),
+        quarterTurns: _quarterTurns(j['quarterTurns']),
       );
+
+  static int _quarterTurns(Object? v) {
+    if (v == null) return 0;
+    if (v is! int || v < 0 || v > 3) {
+      throw const FormatException('quarterTurns must be an integer 0..3');
+    }
+    return v;
+  }
 
   static List<double>? _corners(Object? v) {
     if (v == null) return null;

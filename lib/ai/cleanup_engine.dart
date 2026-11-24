@@ -5,7 +5,7 @@
 // change. This file therefore has no method that takes a mask, a region, a
 // model output or a per-channel setting. The whole pipeline is
 //   decode -> perspective warp -> one identical linear map on all channels
-//   -> EXIF rotation baked in -> JPEG q95 4:4:4.
+//   -> EXIF rotation and the page's quarter turns baked in -> JPEG q95 4:4:4.
 // No white balance, no binarization, no gamma, no regional retouching.
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -100,13 +100,18 @@ class CleanupEngine {
     Uint8List sourceImageBytes,
     Corners corners, {
     GlobalAdjust adjust = GlobalAdjust.gentle,
+    int quarterTurns = 0,
   }) async {
+    if (quarterTurns < 0 || quarterTurns > 3) {
+      throw ArgumentError.value(quarterTurns, 'quarterTurns', 'must be 0..3');
+    }
     final job = _Job(
       sourceImageBytes,
       corners.xy,
       adjust.enabled,
       adjust.lowPercentile,
       adjust.highPercentile,
+      quarterTurns,
     );
     final result = await Isolate.run(() => _run(job));
     switch (result.error) {
@@ -125,7 +130,9 @@ class CleanupEngine {
 // numbers cross the isolate boundary, never Mats.
 
 class _Job {
-  const _Job(this.bytes, this.xy, this.adjustEnabled, this.low, this.high);
+  const _Job(this.bytes, this.xy, this.adjustEnabled, this.low, this.high,
+      this.quarterTurns);
+  final int quarterTurns;
   final Uint8List bytes;
   final List<double> xy;
   final bool adjustEnabled;
@@ -168,7 +175,11 @@ _Result _run(_Job job) {
           _ErrorKind.argument, 'The four corners do not form a valid quad');
     }
     _applyGlobalAdjust(warped, job.low, job.high, enabled: job.adjustEnabled);
-    oriented = applyExifOrientation(warped, readExifOrientation(job.bytes));
+    // The page's quarter turns compose with the EXIF orientation into one
+    // lossless pixel re-arrangement (no interpolation, no new pixel operation).
+    oriented = applyExifOrientation(
+        warped,
+        turnedOrientation(readExifOrientation(job.bytes), job.quarterTurns));
 
     final params = cv.VecI32.fromList([
       cv.IMWRITE_JPEG_QUALITY,

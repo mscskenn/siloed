@@ -433,4 +433,44 @@ void main() {
       expect(await vault.blobs.listIds(), isEmpty);
     });
   });
+
+  group('quarter turns (Task 18d-2)', () {
+    test('importFiles copies each file\'s turn into its page; the original is byte for byte', () async {
+      final a = _jpeg(1), b = _png(2);
+      final ids = await service.importFiles([
+        PickedFile(name: 'a.jpg', bytes: a, quarterTurns: 3),
+        PickedFile(name: 'b.png', bytes: b, quarterTurns: 1),
+        PickedFile(name: 'c.jpg', bytes: _jpeg(3)),
+      ], asOneDocument: true);
+      final d = await docs.get(ids.single);
+      expect(d.pages.map((p) => p.quarterTurns), [3, 1, 0]);
+      await expectStoredEqual(d.pages[0].originalBlobId, a);
+      await expectStoredEqual(d.pages[1].originalBlobId, b);
+    });
+
+    test('separate documents each get their own turn', () async {
+      final ids = await service.importFiles([
+        PickedFile(name: 'a.jpg', bytes: _jpeg(1), quarterTurns: 2),
+        PickedFile(name: 'b.jpg', bytes: _jpeg(2)),
+      ]);
+      expect((await docs.get(ids[0])).pages.single.quarterTurns, 2);
+      expect((await docs.get(ids[1])).pages.single.quarterTurns, 0);
+    });
+
+    test('a turn on a PDF, or outside 0..3, is an ArgumentError with nothing written', () async {
+      for (final bad in <PickedFile>[
+        PickedFile(name: 'a.pdf', bytes: _pdf(1), quarterTurns: 1),
+        PickedFile(name: 'a.jpg', bytes: _jpeg(1), quarterTurns: 4),
+        PickedFile(name: 'a.jpg', bytes: _jpeg(1), quarterTurns: -1),
+      ]) {
+        await expectLater(
+          service.importFiles([PickedFile(name: 'ok.jpg', bytes: _jpeg(9)), bad], asOneDocument: true),
+          throwsArgumentError,
+        );
+      }
+      expect(await docs.loadAll(), isEmpty);
+      expect(await vault.blobs.listIds(), isEmpty);
+      expect(queue.enqueued, isEmpty);
+    });
+  });
 }

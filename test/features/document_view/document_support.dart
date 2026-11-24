@@ -33,6 +33,25 @@ class DocQueue extends StatusQueue {
   final Vault _vault;
   final DocumentRepository _docs;
   final redone = <(String, int, Corners?)>[];
+
+  /// The absolute turn each [reprocessPage] call was given (null = keep).
+  final redoneTurns = <int?>[];
+
+  /// Every [rotatePage] call: (document id, original blob id).
+  final rotated = <(String, String)>[];
+
+  /// When set, [rotatePage] waits for it (a slow turn).
+  Completer<void>? rotateGate;
+
+  /// When set, [rotatePage] throws it at once (before doing anything).
+  Object? rotateError;
+
+  /// When set, [rotatePage] records it as the page's processingError and does
+  /// not turn (a cleanup failure).
+  String? rotateRecordsError;
+
+  /// Runs inside [rotatePage] just before it writes (a test can lock here).
+  Future<void> Function()? beforeRotateWrite;
   int _n = 0;
 
   /// When true, [enqueue] finishes the job by itself: every page without a
@@ -72,14 +91,48 @@ class DocQueue extends StatusQueue {
     String documentId,
     int pageIndex, {
     Corners? corners,
+    int? quarterTurns,
   }) async {
     redone.add((documentId, pageIndex, corners));
+    redoneTurns.add(quarterTurns);
     final cleaned = await _vault.blobs.put(jpegOf(60, 80, seed: 500 + ++_n));
     final thumb = await _vault.blobs.put(jpegOf(30, 40, seed: 600 + _n));
     await _docs.update(documentId, (d) {
       d.pages[pageIndex].cleanedBlobId = cleaned;
       d.pages[pageIndex].thumbBlobId = thumb;
       d.pages[pageIndex].needsCornerCheck = false;
+      if (quarterTurns != null) d.pages[pageIndex].quarterTurns = quarterTurns;
+    });
+  }
+
+  /// Stands in for the real [rotatePage]: a NEW cleaned copy and thumbnail and
+  /// one more quarter turn are written in ONE update (as the real queue does),
+  /// or the error is recorded and the turn stays.
+  @override
+  Future<void> rotatePage(String documentId, String originalBlobId) async {
+    rotated.add((documentId, originalBlobId));
+    final e = rotateError;
+    if (e != null) throw e;
+    await rotateGate?.future;
+    final err = rotateRecordsError;
+    String? cleaned, thumb;
+    if (err == null) {
+      cleaned = await _vault.blobs.put(jpegOf(60, 80, seed: 900 + ++_n));
+      thumb = await _vault.blobs.put(jpegOf(30, 40, seed: 950 + _n));
+    }
+    await beforeRotateWrite?.call();
+    await _docs.update(documentId, (d) {
+      final i = d.pages.indexWhere((p) => p.originalBlobId == originalBlobId);
+      if (i < 0) return;
+      final p = d.pages[i];
+      if (err != null) {
+        p.processingError = err;
+        return;
+      }
+      p.cleanedBlobId = cleaned;
+      p.thumbBlobId = thumb;
+      p.quarterTurns = (p.quarterTurns + 1) % 4;
+      p.processingError = null;
     });
   }
 }

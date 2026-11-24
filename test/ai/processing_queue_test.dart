@@ -83,18 +83,22 @@ class TrackedCleanup extends CleanupEngine {
   TrackedCleanup(this.tracker);
   final Tracker tracker;
   final calls = <(Uint8List, Corners)>[];
+
+  /// The quarterTurns of each call, in the same order as [calls].
+  final turns = <int>[];
   Future<void> Function(int callNo)? gate;
   bool Function(int callNo)? failOn;
 
   @override
   Future<Uint8List> clean(Uint8List sourceImageBytes, Corners corners,
-      {GlobalAdjust adjust = GlobalAdjust.gentle}) {
+      {GlobalAdjust adjust = GlobalAdjust.gentle, int quarterTurns = 0}) {
     return tracker.run(() async {
       calls.add((sourceImageBytes, corners));
+      turns.add(quarterTurns);
       final n = calls.length;
       await gate?.call(n);
       if (failOn?.call(n) ?? false) throw StateError('cleanup failed #$n');
-      return super.clean(sourceImageBytes, corners, adjust: adjust);
+      return super.clean(sourceImageBytes, corners, adjust: adjust, quarterTurns: quarterTurns);
     });
   }
 }
@@ -1005,6 +1009,281 @@ void main() {
       queue.enqueue('d1');
       await queue.idle();
       expect(edges.calls, 1);
+    });
+  });
+
+  group('rotatePage and turns (Task 18d-2)', () {
+    Future<DocPage> processed(String id, {Uint8List? bytes}) async {
+      await addDoc(id, bytes: bytes);
+      queue.enqueue(id);
+      await queue.idle();
+      return (await repo.get(id)).pages.single;
+    }
+
+    test('one turn: 0 -> 1, new blobs, old ones gone, corners and flag kept, no detection, original untouched',
+        () async {
+      edges.result = (_) => EdgeDetection(Corners.fullFrame(600, 400), 0.2, true);
+      final first = await processed('d1');
+      expect(first.needsCornerCheck, isTrue);
+      final detects = edges.calls, ocrCalls = ocr.imageCalls;
+      final original = await sha(await vault.blobs.get(first.originalBlobId));
+
+      await queue.rotatePage('d1', first.originalBlobId);
+
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.quarterTurns, 1);
+      expect(cleanup.turns.last, 1);
+      expect(p.cleanedBlobId, isNot(first.cleanedBlobId));
+      expect(p.thumbBlobId, isNot(first.thumbBlobId));
+      final ids = await vault.blobs.listIds();
+      expect(ids, isNot(contains(first.cleanedBlobId)));
+      expect(ids, isNot(contains(first.thumbBlobId)));
+      expect(p.corners, first.corners);
+      expect(edges.calls, detects, reason: 'stored corners: no detection');
+      expect(p.needsCornerCheck, isTrue, reason: 'nobody has checked the corners');
+      expect(ocr.imageCalls, ocrCalls + 1, reason: 'the words are read again');
+      expect(p.ocrText, 'text ${ocrCalls + 1}');
+      expect(sizeOfJpeg(await vault.blobs.get(p.cleanedBlobId!)), (400, 600));
+      expect(await sha(await vault.blobs.get(p.originalBlobId)), original);
+      expect(p.processingError, isNull);
+      await expectNoOrphans();
+    });
+
+    test('a page that was checked stays unflagged; the original bytes are identical after many turns', () async {
+      final first = await processed('d1');
+      expect(first.needsCornerCheck, isFalse);
+      final before = await vault.blobs.get(first.originalBlobId);
+      for (var i = 0; i < 5; i++) {
+        await queue.rotatePage('d1', first.originalBlobId);
+      }
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.quarterTurns, 1);
+      expect(p.needsCornerCheck, isFalse);
+      expect(await vault.blobs.get(p.originalBlobId), before);
+      expect(p.originalMime, first.originalMime);
+      await expectNoOrphans();
+    });
+
+    test('turns compose: two queued back to back give 2, four give 0', () async {
+      final first = await processed('d1');
+      await Future.wait([
+        queue.rotatePage('d1', first.originalBlobId),
+        queue.rotatePage('d1', first.originalBlobId),
+      ]);
+      var p = (await repo.get('d1')).pages.single;
+      expect(p.quarterTurns, 2);
+      expect(cleanup.turns.sublist(cleanup.turns.length - 2), [1, 2]);
+      await queue.rotatePage('d1', first.originalBlobId);
+      await queue.rotatePage('d1', first.originalBlobId);
+      p = (await repo.get('d1')).pages.single;
+      expect(p.quarterTurns, 0);
+      await expectNoOrphans();
+    });
+
+    test('a rotate queued while the full job runs: both done, turn 1, no orphans', () async {
+      final d = await addDoc('d1');
+      final entered = Completer<void>(), release = Completer<void>();
+      cleanup.gate = (n) async {
+        if (n == 1) {
+          entered.complete();
+          await release.future;
+        }
+      };
+      queue.enqueue('d1');
+      await entered.future;
+      final rot = queue.rotatePage('d1', d.pages.single.originalBlobId);
+      release.complete();
+      await rot;
+      await queue.idle();
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.quarterTurns, 1);
+      expect(cleanup.turns, [0, 1]);
+      expect(p.thumbBlobId, isNotNull);
+      await expectNoOrphans();
+    });
+
+    test('rotate without usable stored corners detects like a full job, with the detector\'s flag', () async {
+      final blob = await vault.blobs.put(pageJpeg());
+      await repo.save(sampleDoc('d1', pages: [
+        DocPage(
+            originalBlobId: blob,
+            originalMime: 'image/jpeg',
+            corners: [0.1, 0.1, 0.9, 0.9, 0.9, 0.1, 0.1, 0.9],
+            needsCornerCheck: false),
+      ]));
+      edges.result = (_) => EdgeDetection(Corners.fullFrame(600, 400), 0.2, true);
+      await queue.rotatePage('d1', blob);
+      expect(edges.calls, 1);
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.needsCornerCheck, isTrue);
+      expect(p.quarterTurns, 1);
+      expect(p.corners, [0, 0, 1, 0, 1, 1, 0, 1]);
+    });
+
+    test('a rotate reads the date again but never replaces a date the person set', () async {
+      final first = await processed('d1');
+      ocr.text = (_) => 'Date: 14 March 2026';
+      await repo.update('d1', (d) => d.documentDateMs = 777);
+      await queue.rotatePage('d1', first.originalBlobId);
+      var d = await repo.get('d1');
+      expect(d.documentDateMs, 777);
+      expect(d.suggestedDateIso, isNull);
+      await repo.update('d1', (x) => x.documentDateMs = null);
+      await queue.rotatePage('d1', first.originalBlobId);
+      d = await repo.get('d1');
+      expect(d.suggestedDateIso, '2026-03-14');
+    });
+
+    test('close() while a rotate is pending: QueueClosedException, turn and copy unchanged, no orphans', () async {
+      final first = await processed('d1');
+      await addDoc('d2');
+      final entered = Completer<void>(), release = Completer<void>();
+      cleanup.gate = (n) async {
+        if (n == cleanup.calls.length && !entered.isCompleted) {
+          entered.complete();
+          await release.future;
+        }
+      };
+      queue.enqueue('d2');
+      await entered.future;
+      final rot = queue.rotatePage('d1', first.originalBlobId);
+      final outcome = rot.then<Object?>((_) => 'completed', onError: (Object e) => e);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final closing = queue.close();
+      release.complete();
+      await closing;
+      expect(await outcome, isA<QueueClosedException>());
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.quarterTurns, 0);
+      expect(p.cleanedBlobId, first.cleanedBlobId);
+      expect(p.thumbBlobId, first.thumbBlobId);
+      await expectNoOrphans();
+    });
+
+    test('a cleanup failure leaves the turn, records processingError, no orphans', () async {
+      final first = await processed('d1');
+      final failing = cleanup.calls.length + 1;
+      cleanup.failOn = (n) => n == failing;
+      await queue.rotatePage('d1', first.originalBlobId);
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.quarterTurns, 0);
+      expect(p.processingError, contains('cleanup failed'));
+      expect(p.cleanedBlobId, first.cleanedBlobId);
+      await expectNoOrphans();
+      // a later good turn clears the error and turns
+      cleanup.failOn = null;
+      await queue.rotatePage('d1', first.originalBlobId);
+      final q = (await repo.get('d1')).pages.single;
+      expect(q.quarterTurns, 1);
+      expect(q.processingError, isNull);
+    });
+
+    Future<(String, String)> twoPageDoc() async {
+      final b1 = await vault.blobs.put(pageJpeg()), b2 = await vault.blobs.put(pageJpeg());
+      await repo.save(sampleDoc('d1', pages: [
+        DocPage(originalBlobId: b1, originalMime: 'image/jpeg'),
+        DocPage(originalBlobId: b2, originalMime: 'image/jpeg'),
+      ]));
+      queue.enqueue('d1');
+      await queue.idle();
+      return (b1, b2);
+    }
+
+    test('the page removed before the job runs: nothing applied', () async {
+      final (b1, b2) = await twoPageDoc();
+      await addDoc('d2');
+      final entered = Completer<void>(), release = Completer<void>();
+      cleanup.gate = (n) async {
+        if (n == cleanup.calls.length && !entered.isCompleted) {
+          entered.complete();
+          await release.future;
+        }
+      };
+      queue.enqueue('d2');
+      await entered.future;
+      final callsBefore = cleanup.calls.length;
+      final rot = queue.rotatePage('d1', b2);
+      await repo.removePage('d1', b2);
+      release.complete();
+      await rot;
+      await queue.idle();
+      expect(cleanup.calls.length, callsBefore, reason: 'the job found no page');
+      final d = await repo.get('d1');
+      expect(d.pages.single.originalBlobId, b1);
+      expect(d.pages.single.quarterTurns, 0);
+      await expectNoOrphans();
+    });
+
+    test('the page removed while the job runs: the made blobs are deleted', () async {
+      final (b1, b2) = await twoPageDoc();
+      final target = cleanup.calls.length + 1;
+      cleanup.gate = (n) async {
+        if (n == target) await repo.removePage('d1', b2);
+      };
+      await queue.rotatePage('d1', b2);
+      final d = await repo.get('d1');
+      expect(d.pages.map((p) => p.originalBlobId), [b1]);
+      expect(d.pages.single.quarterTurns, 0);
+      await expectNoOrphans();
+    });
+
+    test('a PDF page, an unknown blob, a missing document and a closed queue are refused, nothing queued', () async {
+      await addDoc('p1', bytes: Uint8List.fromList([1, 2, 3]), mime: 'application/pdf');
+      final first = await processed('d1');
+      await expectLater(
+          queue.rotatePage('p1', (await repo.get('p1')).pages.single.originalBlobId), throwsArgumentError);
+      await expectLater(queue.rotatePage('d1', 'no-such-blob'), throwsArgumentError);
+      await expectLater(queue.rotatePage('nope', first.originalBlobId), throwsStateError);
+      expect(queue.currentStatus.pending, 0);
+      final calls = cleanup.calls.length;
+      await queue.close();
+      await expectLater(queue.rotatePage('d1', first.originalBlobId), throwsA(isA<QueueClosedException>()));
+      expect(cleanup.calls.length, calls);
+    });
+
+    test('reprocessPage with an absolute turn stores it; without one it keeps the stored turn', () async {
+      final first = await processed('d1');
+      await queue.reprocessPage('d1', 0, quarterTurns: 2);
+      expect((await repo.get('d1')).pages.single.quarterTurns, 2);
+      expect(cleanup.turns.last, 2);
+      await repo.update('d1', (d) => d.pages.single.quarterTurns = 3);
+      await queue.reprocessPage('d1', 0, corners: Corners([100, 50, 500, 50, 500, 350, 100, 350]));
+      expect(cleanup.turns.last, 3);
+      expect((await repo.get('d1')).pages.single.quarterTurns, 3);
+      await queue.reprocessPage('d1', 0);
+      expect(cleanup.turns.last, 3);
+      expect((await repo.get('d1')).pages.single.quarterTurns, 3);
+      await queue.reprocessPage('d1', 0, quarterTurns: 0);
+      expect((await repo.get('d1')).pages.single.quarterTurns, 0);
+      expect((await repo.get('d1')).pages.single.originalBlobId, first.originalBlobId);
+      await expectNoOrphans();
+    });
+
+    test('reprocessPage with a turn outside 0..3 is an ArgumentError and queues nothing', () async {
+      await processed('d1');
+      final calls = cleanup.calls.length;
+      await expectLater(queue.reprocessPage('d1', 0, quarterTurns: 4), throwsArgumentError);
+      await expectLater(queue.reprocessPage('d1', 0, quarterTurns: -1), throwsArgumentError);
+      expect(cleanup.calls.length, calls);
+      expect(queue.currentStatus.pending, 0);
+    });
+
+    test('a full job for a page created with turn 3 cleans with 3 and keeps 3', () async {
+      final blob = await vault.blobs.put(pageJpeg());
+      await repo.save(sampleDoc('d1', pages: [
+        DocPage(
+            originalBlobId: blob,
+            originalMime: 'image/jpeg',
+            corners: [0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1, 0.9],
+            quarterTurns: 3),
+      ]));
+      queue.enqueue('d1');
+      await queue.idle();
+      expect(cleanup.turns, [3]);
+      final p = (await repo.get('d1')).pages.single;
+      expect(p.quarterTurns, 3);
+      expect(sizeOfJpeg(await vault.blobs.get(p.cleanedBlobId!)), (320, 480));
+      expect(edges.calls, 0);
     });
   });
 

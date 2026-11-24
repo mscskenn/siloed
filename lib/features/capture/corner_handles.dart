@@ -17,9 +17,11 @@ const double _handleTouch = 48;
 /// The photo, the outline of the four corners and the four draggable circles
 /// (handoff section 6, "Check corners").
 ///
-/// Everything here is in the UPRIGHT frame: [imageSize] is the size of the
-/// photo as it looks, [corners] are 8 numbers (x,y for TL,TR,BR,BL) in pixels
-/// of that frame. The widget holds no corner state: a drag asks the parent
+/// Everything here is in the SHOWN frame: [imageSize] is the size of the
+/// photo as it looks (upright, then turned [quarterTurns] x 90 degrees
+/// clockwise), [corners] are 8 numbers (x,y for TL,TR,BR,BL as seen) in pixels
+/// of that frame. [image] is always the UPRIGHT picture; it is drawn turned
+/// here, so nothing is re-encoded. The widget holds no corner state: a drag asks the parent
 /// through [onChanged] and the parent passes the new [corners] back.
 ///
 /// A drag moves only its own corner, keeps it inside the image, and is not
@@ -33,13 +35,17 @@ class CornerEditor extends StatelessWidget {
     required this.corners,
     required this.onChanged,
     this.height = 390,
+    this.quarterTurns = 0,
   });
 
-  /// The upright photo.
+  /// The upright photo (before any turn).
   final ImageProvider image;
 
-  /// Size of the upright frame, in the pixels [corners] use.
+  /// Size of the shown (turned) frame, in the pixels [corners] use.
   final Size imageSize;
+
+  /// Clockwise quarter turns (0..3) the page is shown turned.
+  final int quarterTurns;
 
   final List<double> corners;
   final ValueChanged<List<double>> onChanged;
@@ -93,11 +99,13 @@ class CornerEditor extends StatelessWidget {
                     width: photoW,
                     height: photoH,
                     child: ExcludeSemantics(
-                      child: Image(
-                        image: image,
-                        fit: BoxFit.fill,
-                        gaplessPlayback: true,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      child: _turned(
+                        Image(
+                          image: image,
+                          fit: BoxFit.fill,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
                       ),
                     ),
                   ),
@@ -126,6 +134,10 @@ class CornerEditor extends StatelessWidget {
       },
     );
   }
+
+  Widget _turned(Widget picture) => quarterTurns % 4 == 0
+      ? picture
+      : RotatedBox(quarterTurns: quarterTurns % 4, child: picture);
 
   Widget _handle({
     required int index,

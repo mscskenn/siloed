@@ -326,6 +326,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get useWholePhoto => 'Use whole photo';
 
   @override
+  String get rotate => 'Rotate';
+
+  @override
+  String get rotateLabel => 'Rotate the page to the right';
+
+  @override
   String get retake => 'Retake';
 
   @override

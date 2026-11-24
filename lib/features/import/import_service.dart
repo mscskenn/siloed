@@ -11,7 +11,12 @@ import 'mime_sniffer.dart';
 /// A file the user picked, read into memory. The original name is used only
 /// for messages; it is not stored.
 class PickedFile {
-  const PickedFile({required this.name, required this.bytes, this.corners});
+  const PickedFile({
+    required this.name,
+    required this.bytes,
+    this.corners,
+    this.quarterTurns = 0,
+  });
 
   final String name;
   final Uint8List bytes;
@@ -20,6 +25,11 @@ class PickedFile {
   /// each 0..1 of the STORED image's width and height, in the same format as
   /// `DocPage.corners`. Images only. Null: the processing queue detects them.
   final List<double>? corners;
+
+  /// Clockwise quarter turns (0..3) the user chose on the Check corners screen;
+  /// they are stored with the page and baked into its cleaned copy. Images
+  /// only. The original bytes are never turned.
+  final int quarterTurns;
 }
 
 /// Largest file that can be imported: the blob store's limit (100 MB).
@@ -139,6 +149,15 @@ class ImportService {
       }
     }
     for (final i in items) {
+      final q = i.file.quarterTurns;
+      if (q < 0 || q > 3) {
+        throw ArgumentError.value(q, 'quarterTurns', 'must be 0..3');
+      }
+      if (q != 0 && !isImageMime(i.mime)) {
+        throw ArgumentError.value(q, 'quarterTurns', 'only images can be turned');
+      }
+    }
+    for (final i in items) {
       final c = i.file.corners;
       if (c == null) continue;
       if (!isImageMime(i.mime)) {
@@ -219,6 +238,7 @@ class ImportService {
             corners: item.file.corners == null
                 ? null
                 : List<double>.of(item.file.corners!),
+            quarterTurns: item.file.quarterTurns,
           ),
         );
       }
@@ -277,6 +297,7 @@ class ImportService {
             corners: item.file.corners == null
                 ? null
                 : List<double>.of(item.file.corners!),
+            quarterTurns: item.file.quarterTurns,
           ),
         );
         if (item.mime == mimePdf) pdfBlobId = blobId;

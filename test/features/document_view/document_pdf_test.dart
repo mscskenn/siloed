@@ -134,6 +134,7 @@ void main() {
         reason: 'a PDF has no cleaned copy',
       );
       expect(find.text('Adjust corners'), findsNothing);
+      expect(find.text('Rotate'), findsNothing, reason: 'a PDF cannot be turned');
       await waitFor(tester, () => find.byType(RawImage).evaluate().isNotEmpty);
       expect(
         find.text('Page 1 of 2 · swipe for the next page'),

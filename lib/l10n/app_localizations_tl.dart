@@ -329,6 +329,12 @@ class AppLocalizationsTl extends AppLocalizations {
   String get useWholePhoto => 'Gamitin ang buong litrato';
 
   @override
+  String get rotate => 'Paikutin';
+
+  @override
+  String get rotateLabel => 'Paikutin pakanan ang pahina';
+
+  @override
   String get retake => 'Kunan ulit';
 
   @override

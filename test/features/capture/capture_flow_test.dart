@@ -12,6 +12,9 @@ import 'package:dockeeper/domain/document_repository.dart';
 import 'package:dockeeper/domain/models.dart';
 import 'package:dockeeper/features/capture/camera_port.dart';
 import 'package:dockeeper/features/capture/capture_flow.dart';
+import 'package:dockeeper/features/capture/capture_review.dart';
+import 'package:dockeeper/features/capture/corner_handles.dart';
+import 'package:dockeeper/l10n/app_delegates.dart';
 import 'package:dockeeper/features/capture/open_settings.dart';
 import 'package:dockeeper/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -496,6 +499,169 @@ void main() {
       expect(detector.disposed, 1);
       expect(await blobCount(tester), 0);
       expect(await storedDocs(tester), isEmpty);
+    });
+  });
+
+  group('Rotate on Check corners (Task 18d-2)', () {
+    Finder editor() => find.byType(CornerEditor);
+    CornerEditor editorWidget(WidgetTester tester) => tester.widget<CornerEditor>(editor());
+    Finder turned() => find.descendant(of: editor(), matching: find.byType(RotatedBox));
+    // The default fake detector answer for a 120x160 photo (stored frame).
+    const detected = [10.0, 10.0, 110.0, 12.0, 108.0, 150.0, 12.0, 148.0];
+
+    testWidgets('a tap turns the photo, the circles stay on the same paper points, four taps are the start',
+        (tester) async {
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      expect(find.text('Rotate'), findsOneWidget);
+      expect(turned(), findsNothing);
+      final start = List<double>.of(editorWidget(tester).corners);
+      expect(start, detected);
+
+      await tapLabel(tester, 'Rotate');
+      await tester.pump();
+      var e = editorWidget(tester);
+      expect(e.quarterTurns, 1);
+      expect(e.imageSize, const Size(160, 120));
+      expect(tester.widget<RotatedBox>(turned()).quarterTurns, 1);
+      // (x, y) -> (160 - y, x); corners named again as seen: TL is the old BL.
+      expect(e.corners, [12, 12, 150, 10, 148, 110, 10, 108]);
+
+      for (var i = 0; i < 3; i++) {
+        await tapLabel(tester, 'Rotate');
+        await tester.pump();
+      }
+      e = editorWidget(tester);
+      expect(e.quarterTurns, 0);
+      expect(turned(), findsNothing);
+      for (var i = 0; i < 8; i++) {
+        expect(e.corners[i], closeTo(start[i], 1e-9));
+      }
+    });
+
+    testWidgets('Save stores the same stored corners as without turning, and the turn; the original is untouched',
+        (tester) async {
+      final shot = jpegOf(120, 160);
+      camera.shots.add(shot);
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      for (var i = 0; i < 5; i++) {
+        await tapLabel(tester, 'Rotate');
+      }
+      await tapLabel(tester, 'Save document');
+      await waitFor(tester, () => find.text('Words found on it').evaluate().isNotEmpty);
+      await settleIo(tester);
+      final d = (await storedDocs(tester)).single;
+      final p = d.pages.single;
+      expect(p.quarterTurns, 1, reason: '5 taps = 1');
+      for (var i = 0; i < 8; i++) {
+        expect(p.corners![i], closeTo(detected[i] / (i.isEven ? 120 : 160), 1e-9));
+      }
+      expect(await originalsOf(tester, d), [shot]);
+    });
+
+    testWidgets('a photo with EXIF 6: turning composes with it; the stored corners do not change',
+        (tester) async {
+      detector.result = (_) => EdgeDetection(Corners([16, 12, 144, 14, 140, 108, 20, 110]), 0.9, false);
+      camera.shots.add(jpegOf(160, 120, orientation: 6));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      expect(editorWidget(tester).imageSize, const Size(120, 160));
+      await tapLabel(tester, 'Rotate');
+      await tester.pump();
+      // 6 then one turn is orientation 3: shown 160x120 again.
+      expect(editorWidget(tester).imageSize, const Size(160, 120));
+      await tapLabel(tester, 'Rotate');
+      await tapLabel(tester, 'Save document');
+      await waitFor(tester, () => find.text('Words found on it').evaluate().isNotEmpty);
+      await settleIo(tester);
+      final p = (await storedDocs(tester)).single.pages.single;
+      expect(p.quarterTurns, 2);
+      final expected = [16 / 160, 12 / 120, 144 / 160, 14 / 120, 140 / 160, 108 / 120, 20 / 160, 110 / 120];
+      for (var i = 0; i < 8; i++) {
+        expect(p.corners![i], closeTo(expected[i], 1e-9), reason: 'corner value $i');
+      }
+    });
+
+    testWidgets('Use whole photo after a turn gives the whole photo; Save stores the full frame', (tester) async {
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      await tapLabel(tester, 'Rotate');
+      await tapLabel(tester, 'Use whole photo');
+      await tester.pump();
+      expect(editorWidget(tester).corners, [0, 0, 160, 0, 160, 120, 0, 120]);
+      await tapLabel(tester, 'Save document');
+      await waitFor(tester, () => find.text('Words found on it').evaluate().isNotEmpty);
+      await settleIo(tester);
+      final p = (await storedDocs(tester)).single.pages.single;
+      expect(p.corners, [0, 0, 1, 0, 1, 1, 0, 1]);
+      expect(p.quarterTurns, 1);
+    });
+
+    testWidgets('each page keeps its own turn; thumbnails are drawn turned; Retake starts at 0', (tester) async {
+      camera.shots.addAll([jpegOf(120, 160, seed: 1), jpegOf(120, 160, seed: 2), jpegOf(120, 160, seed: 3)]);
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      await tapLabel(tester, 'Rotate');
+      await tapLabel(tester, 'Add page');
+      await waitFor(tester, () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty);
+      await shoot(tester, 'en');
+      expect(editorWidget(tester).quarterTurns, 0, reason: 'a new page starts at 0');
+      // The first page's thumbnail is turned; the second one is not.
+      expect(find.byType(RotatedBox), findsNWidgets(1));
+      await tapLabel(tester, 'Page 1');
+      await tester.pump();
+      expect(editorWidget(tester).quarterTurns, 1);
+      // Retake the turned page: the new photo starts at 0.
+      await tapLabel(tester, 'Retake');
+      await waitFor(tester, () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty);
+      await shoot(tester, 'en');
+      expect(editorWidget(tester).quarterTurns, 0);
+      expect(find.byType(RotatedBox), findsNothing);
+      await tapLabel(tester, 'Save document');
+      await waitFor(tester, () => find.text('Words found on it').evaluate().isNotEmpty);
+      await settleIo(tester);
+      final d = (await storedDocs(tester)).single;
+      expect(d.pages.map((p) => p.quarterTurns), [0, 0]);
+    });
+
+    testWidgets('Rotate is off while saving', (tester) async {
+      final l = l10n('en');
+      camera.shots.add(jpegOf(120, 160));
+      await pumpApp(tester);
+      await openCamera(tester, 'en');
+      await shoot(tester, 'en');
+      final page = tester.widget<CaptureReview>(find.byType(CaptureReview)).pages;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: CaptureReview(
+            pages: page,
+            current: 0,
+            busy: true,
+            notice: null,
+            onSelect: (_) {},
+            onChanged: (_) {},
+            onWholePhoto: () {},
+            onRotate: () => fail('rotate while saving'),
+            onAddPage: () {},
+            onRetake: () {},
+            onSave: () {},
+            onCancel: () {},
+          ),
+        ),
+      );
+      await tester.pump();
+      final button = find.ancestor(of: find.text(l.rotate), matching: find.byType(TextButton));
+      expect(tester.widget<TextButton>(button).onPressed, isNull);
     });
   });
 

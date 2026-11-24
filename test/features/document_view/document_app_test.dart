@@ -2,6 +2,9 @@
 // (DocKeeperApp): unlock, a card, the switch, an edit, a suggested date, back,
 // move to trash; and the lock while the view and a sheet are open. English and
 // Tagalog.
+import 'dart:async';
+
+import 'package:dockeeper/ai/processing_queue.dart' show QueueClosedException;
 import 'package:dockeeper/app.dart';
 import 'package:dockeeper/core/security/clipboard_guard.dart';
 import 'package:dockeeper/features/library/library_format.dart';
@@ -15,6 +18,7 @@ import 'document_support.dart';
 
 void main() {
   late DocRig rig;
+  DocQueue? appQueue;
 
   setUp(() => rig = DocRig());
   tearDown(() => rig.dispose());
@@ -57,7 +61,7 @@ void main() {
         locale: Locale(lang),
         biometric: rig.h.biometric,
         filePicker: rig.picker,
-        queueFactory: (v, d) => DocQueue(v, d),
+        queueFactory: (v, d) => appQueue = DocQueue(v, d),
       ),
     );
     await tester.pump();
@@ -217,6 +221,50 @@ void main() {
       await tester.runAsync(() async {
         await rig.h.session.unlock(testPassword);
         expect((await rig.docs.get('f1')).documentDateMs, isNull);
+        rig.h.session.lock();
+      });
+    },
+  );
+  testWidgets(
+    'a lock while a turn runs (Task 18d-2): the unlock screen, and the page keeps its old turn with its old copy',
+    (tester) async {
+      await pumpApp(tester, 'en');
+      await tester.tap(find.text("Fung's Garment"));
+      await tester.pump();
+      await waitFor(
+        tester,
+        () => find.text('Words found on it').evaluate().isNotEmpty,
+      );
+      await settleView(tester);
+      appQueue!.rotateGate = Completer<void>();
+      await tapLabel(tester, 'Rotate');
+      await tester.pump();
+      expect(find.text('Please wait…'), findsOneWidget);
+
+      // Nobody touches the phone: the app locks while the turn waits.
+      rig.h.now += 91000;
+      await tester.pump(const Duration(seconds: 5));
+      await settleView(tester);
+      expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
+      expect(find.text('Please wait…'), findsNothing);
+      expect(find.byType(Image), findsNothing);
+      // The queue drops the pending turn at the lock.
+      appQueue!.rotateGate!.completeError(const QueueClosedException());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+
+      await tester.runAsync(() async {
+        await rig.h.session.unlock(testPassword);
+        final p = (await rig.docs.get('f1')).pages.first;
+        expect(p.quarterTurns, 0);
+        // The copy is still the one the page had before the turn.
+        expect(
+          sameBytes(await rig.vault.blobs.get(p.cleanedBlobId!), rig.pics['f1']![0].cleaned),
+          isTrue,
+        );
         rig.h.session.lock();
       });
     },

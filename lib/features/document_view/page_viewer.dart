@@ -154,6 +154,7 @@ class _PageSlotViewState extends State<PageSlotView> {
   ImageProvider? _provider;
   Uint8List? _providerBytes;
   int? _providerWidth;
+  int? _providerHeight;
 
   DocumentKind get _kind => documentKind(widget.doc);
 
@@ -285,16 +286,18 @@ class _PageSlotViewState extends State<PageSlotView> {
     }
   }
 
-  ImageProvider _providerFor(Uint8List bytes, int? cacheWidth) {
+  ImageProvider _providerFor(Uint8List bytes, int? cacheWidth, int? cacheHeight) {
     if (_provider == null ||
         !identical(_providerBytes, bytes) ||
-        _providerWidth != cacheWidth) {
+        _providerWidth != cacheWidth ||
+        _providerHeight != cacheHeight) {
       _forgetProvider();
       _providerBytes = bytes;
       _providerWidth = cacheWidth;
+      _providerHeight = cacheHeight;
       _provider = ResizeImage.resizeIfNeeded(
         cacheWidth,
-        null,
+        cacheHeight,
         MemoryImage(bytes),
       );
     }
@@ -308,11 +311,17 @@ class _PageSlotViewState extends State<PageSlotView> {
     final image = _image;
     if (bytes != null) {
       final boxWidth = widget.boxWidth;
-      final cacheWidth = widget.full || boxWidth == null
+      final cache = widget.full || boxWidth == null
           ? null
           : (boxWidth * MediaQuery.devicePixelRatioOf(context)).round();
-      return Image(
-        image: _providerFor(bytes, cacheWidth),
+      // The ORIGINAL is shown turned like the cleaned copy (display only: the
+      // preview bytes are the upright original, nothing is re-encoded). The
+      // cleaned copy already has the turn in its pixels. For an odd turn the
+      // picture's HEIGHT is what becomes the shown width.
+      final turns = widget.original ? (_page?.quarterTurns ?? 0) % 4 : 0;
+      final odd = turns.isOdd;
+      final picture = Image(
+        image: _providerFor(bytes, odd ? null : cache, odd ? cache : null),
         fit: BoxFit.contain,
         width: double.infinity,
         height: double.infinity,
@@ -320,6 +329,7 @@ class _PageSlotViewState extends State<PageSlotView> {
         excludeFromSemantics: true,
         errorBuilder: (_, _, _) => _tile(l10n, _Message.noPreview),
       );
+      return turns == 0 ? picture : RotatedBox(quarterTurns: turns, child: picture);
     }
     if (image != null) {
       return ExcludeSemantics(

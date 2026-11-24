@@ -17,6 +17,7 @@ import '../common/back_button_labeled.dart';
 import '../common/category_label.dart';
 import '../common/danger_button.dart';
 import '../common/plain_text_button.dart';
+import '../common/rotate_button.dart';
 import '../common/segmented_choice.dart';
 import '../common/settings_list.dart';
 import '../import/file_picker_port.dart';
@@ -82,6 +83,11 @@ class _DocumentScreenState extends State<DocumentScreen> {
   bool _showAllWords = false;
   int _loadSeq = 0;
   bool _leaving = false;
+
+  /// A turn this screen started is running (it may wait behind other queue
+  /// work): Rotate shows "Please wait…" and Adjust corners and Change pages are
+  /// off, so nothing is based on a turn that is about to change.
+  bool _rotating = false;
 
   ClipboardGuard get _clipboard => widget.clipboard ?? ClipboardGuard.instance;
 
@@ -302,6 +308,42 @@ class _DocumentScreenState extends State<DocumentScreen> {
 
   // ---- Actions ------------------------------------------------------------
 
+  /// Turns the page shown a quarter clockwise: the queue makes the cleaned copy
+  /// again from the original (a few seconds), writing the new turn and the new
+  /// copy together. The picture shown stays as it is until the new copy is
+  /// there. The original is only read.
+  Future<void> _rotate() async {
+    final d = _doc;
+    final services = _services;
+    if (d == null || services == null || _rotating) return;
+    if (_page < 0 || _page >= d.pages.length) return;
+    final originalId = d.pages[_page].originalBlobId;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _rotating = true);
+    try {
+      await services.queue.rotatePage(widget.documentId, originalId);
+      if (!_alive) return;
+      await _load();
+      if (!_alive) return;
+      final after = _doc;
+      final i = after?.pages.indexWhere((p) => p.originalBlobId == originalId) ?? -1;
+      if (i >= 0 && after!.pages[i].processingError != null) {
+        _say(l10n.couldNotProcessPage);
+      }
+    } on QueueClosedException {
+      // Locked: the lock pops this screen and nothing was changed.
+    } on ArgumentError {
+      if (_alive) await _load(); // the page is gone
+    } on StateError {
+      if (_alive) await _load(); // shows "gone" and goes back when it is
+    } catch (e) {
+      debugPrint('Turning the page failed (${e.runtimeType})');
+      if (_alive) _say(l10n.somethingWrong);
+    } finally {
+      if (mounted) setState(() => _rotating = false);
+    }
+  }
+
   Future<void> _adjustCorners() async {
     final d = _doc;
     if (d == null) return;
@@ -480,13 +522,17 @@ class _DocumentScreenState extends State<DocumentScreen> {
           Wrap(
             alignment: WrapAlignment.center,
             children: [
+              RotateButton(
+                label: _rotating ? l10n.pleaseWait : null,
+                onPressed: _rotating ? null : _rotate,
+              ),
               PlainTextButton(
                 label: l10n.adjustCorners,
-                onPressed: _adjustCorners,
+                onPressed: _rotating ? null : _adjustCorners,
               ),
               PlainTextButton(
                 label: l10n.changePages,
-                onPressed: _changePages,
+                onPressed: _rotating ? null : _changePages,
               ),
             ],
           ),

@@ -632,6 +632,18 @@ abstract class AppLocalizations {
   /// **'Use whole photo'**
   String get useWholePhoto;
 
+  /// Button that turns the page a quarter turn to the right (clockwise); each tap turns it once more. Under the page picture and on Check corners.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate'**
+  String get rotate;
+
+  /// Screen-reader label of the Rotate button.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate the page to the right'**
+  String get rotateLabel;
+
   /// Button that throws away the current photo and opens the camera again.
   ///
   /// In en, this message translates to:

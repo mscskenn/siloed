@@ -311,4 +311,27 @@ void main() {
       expect((await docs.get(id)).pages, hasLength(2));
     });
   });
+
+  group('quarter turns (Task 18d-2)', () {
+    test('appendPages copies each file\'s turn into its new page', () async {
+      final id = await twoPageDoc();
+      await service.appendPages(id, [
+        PickedFile(name: 'c.jpg', bytes: _jpeg(3), quarterTurns: 2, corners: goodCorners),
+        PickedFile(name: 'd.png', bytes: _png(4)),
+      ]);
+      final d = await docs.get(id);
+      expect(d.pages.map((p) => p.quarterTurns), [0, 0, 2, 0]);
+    });
+
+    test('a turn outside 0..3 is an ArgumentError and nothing is written', () async {
+      final id = await twoPageDoc();
+      final before = await blobIds();
+      await expectLater(
+        service.appendPages(id, [PickedFile(name: 'c.jpg', bytes: _jpeg(3), quarterTurns: 4)]),
+        throwsArgumentError,
+      );
+      expect(await blobIds(), before);
+      expect((await docs.get(id)).pages, hasLength(2));
+    });
+  });
 }
