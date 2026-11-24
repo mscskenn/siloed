@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -39,13 +40,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupTitle => 'Choose a master password';
 
   @override
-  String get setupIntro => 'You\'ll type it to open your documents. It never leaves this phone.';
+  String get setupIntro =>
+      'You\'ll type it to open your documents. It never leaves this phone.';
 
   @override
   String get masterPassword => 'Master password';
 
   @override
-  String get passwordHelper => 'At least 8 letters. A short sentence you\'ll remember works well.';
+  String get passwordHelper =>
+      'At least 8 letters. A short sentence you\'ll remember works well.';
 
   @override
   String get typeAgain => 'Type it again';
@@ -63,7 +66,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hintPlaceholder => 'Something only you would understand';
 
   @override
-  String get hintHelper => 'Anyone holding the phone can see the hint. Don\'t write the password itself.';
+  String get hintHelper =>
+      'Anyone holding the phone can see the hint. Don\'t write the password itself.';
 
   @override
   String get hintHasPassword => 'The hint must not contain the password.';
@@ -78,10 +82,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recoveryTitle => 'Your recovery key';
 
   @override
-  String get recoveryIntro => 'If you forget the master password, this key opens your documents. Print it or write it down, and keep it at home, away from the phone.';
+  String get recoveryIntro =>
+      'If you forget the master password, this key opens your documents. Print it or write it down, and keep it at home, away from the phone.';
 
   @override
-  String get recoveryWarning => 'Without the password or this key, nobody can open the documents — not even you. Don\'t take a photo of it with this phone.';
+  String get recoveryWarning =>
+      'Without the password or this key, nobody can open the documents — not even you. Don\'t take a photo of it with this phone.';
 
   @override
   String get recoverySaved => 'I saved the recovery key in a safe place';
@@ -137,13 +143,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forgotTitle => 'Open with your recovery key';
 
   @override
-  String get forgotBody => 'Type the recovery key you printed or wrote down when you set up the app.';
+  String get forgotBody =>
+      'Type the recovery key you printed or wrote down when you set up the app.';
 
   @override
   String get recoveryKeyLabel => 'Recovery key';
 
   @override
-  String get recoveryKeyHelper => 'Capital or small letters, with or without dashes.';
+  String get recoveryKeyHelper =>
+      'Capital or small letters, with or without dashes.';
 
   @override
   String get openWithKey => 'Open documents';
@@ -152,7 +160,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wrongRecoveryKey => 'That recovery key isn\'t right.';
 
   @override
-  String get malformedRecoveryKey => 'A recovery key has 26 letters and numbers.';
+  String get malformedRecoveryKey =>
+      'A recovery key has 26 letters and numbers.';
 
   @override
   String get useFingerprint => 'Use fingerprint';
@@ -188,13 +197,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fingerprintPromptCancel => 'Use password';
 
   @override
-  String get fingerprintChanged => 'Fingerprint unlock was turned off because the fingerprints on this phone changed. Use your password, then turn it on again in Settings.';
+  String get fingerprintChanged =>
+      'Fingerprint unlock was turned off because the fingerprints on this phone changed. Use your password, then turn it on again in Settings.';
 
   @override
-  String get fingerprintConfirmTitle => 'Type your master password to turn on fingerprint unlock';
+  String get fingerprintConfirmTitle =>
+      'Type your master password to turn on fingerprint unlock';
 
   @override
-  String get fingerprintNotSetUp => 'Add a fingerprint in the phone\'s settings first.';
+  String get fingerprintNotSetUp =>
+      'Add a fingerprint in the phone\'s settings first.';
 
   @override
   String get turnOn => 'Turn on';
@@ -242,7 +254,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get importGalleryReminder => 'Your photos are now saved in this app. The copies in your phone gallery or Google Photos are still there until you delete them.';
+  String get importGalleryReminder =>
+      'Your photos are now saved in this app. The copies in your phone gallery or Google Photos are still there until you delete them.';
 
   @override
   String importSkippedTooBig(int count) {
@@ -264,7 +277,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get importFailed => 'Could not save. Nothing was added. Please try again.';
+  String get importFailed =>
+      'Could not save. Nothing was added. Please try again.';
 
   @override
   String get importDone => 'Done';
@@ -278,13 +292,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkCorners => 'Check the corners';
 
   @override
-  String get checkCornersBody => 'Drag the circles onto the corners of the paper.';
+  String get checkCornersBody =>
+      'Drag the circles onto the corners of the paper.';
 
   @override
   String get findCorners => 'Find the corners';
 
   @override
-  String get findCornersBody => 'We couldn\'t find the edges. Drag the circles onto the corners of the paper.';
+  String get findCornersBody =>
+      'We couldn\'t find the edges. Drag the circles onto the corners of the paper.';
 
   @override
   String get moveCornerTL => 'Move top-left corner';
@@ -328,16 +344,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cameraNotAllowedTitle => 'The camera is not allowed';
 
   @override
-  String get cameraNotAllowedBody => 'To take photos of your papers, this app needs to use the camera. Open the settings, choose Permissions, then allow the Camera. Photos stay on this phone.';
+  String get cameraNotAllowedBody =>
+      'To take photos of your papers, this app needs to use the camera. Open the settings, choose Permissions, then allow the Camera. Photos stay on this phone.';
 
   @override
   String get openSettings => 'Open settings';
 
   @override
-  String get cameraError => 'The camera could not start. Please close it and try again.';
+  String get cameraError =>
+      'The camera could not start. Please close it and try again.';
 
   @override
-  String get photoUnreadable => 'This photo could not be read. Please take it again.';
+  String get photoUnreadable =>
+      'This photo could not be read. Please take it again.';
 
   @override
   String discardPhotosTitle(int count) {
@@ -363,10 +382,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveCorners => 'Save corners';
 
   @override
-  String get notSavedLocked => 'The app locked, so nothing was saved. Please unlock and try again.';
+  String get notSavedLocked =>
+      'The app locked, so nothing was saved. Please unlock and try again.';
 
   @override
-  String get couldNotProcessPage => 'The clean copy of this page could not be made. Your original photo is safe.';
+  String get couldNotProcessPage =>
+      'The clean copy of this page could not be made. Your original photo is safe.';
 
   @override
   String get documentGone => 'This document is no longer there.';
@@ -430,7 +451,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emptyTitle => 'No documents yet';
 
   @override
-  String get emptyBody => 'Take a photo of a receipt or choose one from your phone.';
+  String get emptyBody =>
+      'Take a photo of a receipt or choose one from your phone.';
 
   @override
   String get nothingMatches => 'Nothing matches';
@@ -556,7 +578,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addDetails => 'Add details';
 
   @override
-  String get detailsIntroOne => 'Your document is saved. Fill in what you know now, or skip this and do it later.';
+  String get detailsIntroOne =>
+      'Your document is saved. Fill in what you know now, or skip this and do it later.';
 
   @override
   String detailsIntroMany(int count) {
@@ -573,10 +596,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pickDate => 'Pick a date';
 
   @override
-  String get detailsReading => 'Still reading the paper. A date found on it will show here.';
+  String get detailsReading =>
+      'Still reading the paper. A date found on it will show here.';
 
   @override
-  String get detailsNotSaved => 'The details could not be saved. Please try again.';
+  String get detailsNotSaved =>
+      'The details could not be saved. Please try again.';
 
   @override
   String get wordsFound => 'Words found on it';
@@ -597,13 +622,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trashConfirmTitle => 'Move to trash?';
 
   @override
-  String get trashConfirmBody => 'You can bring it back from Trash in Settings.';
+  String get trashConfirmBody =>
+      'You can bring it back from Trash in Settings.';
 
   @override
-  String get dateTwoReadings => 'This can be read two ways. Which one is right?';
+  String get dateTwoReadings =>
+      'This can be read two ways. Which one is right?';
 
   @override
-  String get dateSuggestNoText => 'A date was read on the paper. Is this the date?';
+  String get dateSuggestNoText =>
+      'A date was read on the paper. Is this the date?';
 
   @override
   String get save => 'Save';
@@ -618,7 +646,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noWordsFound => 'No words were found on it.';
 
   @override
-  String get copiedNote => 'Copied. It is removed from the clipboard after 1 minute.';
+  String get copiedNote =>
+      'Copied. It is removed from the clipboard after 1 minute.';
 
   @override
   String get adjustCorners => 'Adjust corners';
@@ -656,10 +685,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get removePageBody => 'Its photo and cleaned copy are deleted from the app. This can\'t be undone.';
+  String get removePageBody =>
+      'Its photo and cleaned copy are deleted from the app. This can\'t be undone.';
 
   @override
-  String get addPagesOnlyPhotos => 'Only photos can be added as pages. Nothing was added.';
+  String get addPagesOnlyPhotos =>
+      'Only photos can be added as pages. Nothing was added.';
 
   @override
   String pagesAdded(int count) {
@@ -702,7 +733,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteForeverTitle => 'Delete forever?';
 
   @override
-  String get deleteForeverBody => 'It is removed from this phone for good. Nobody can bring it back.';
+  String get deleteForeverBody =>
+      'It is removed from this phone for good. Nobody can bring it back.';
 
   @override
   String get broughtBack => 'It is back in Documents.';

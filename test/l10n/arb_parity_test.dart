@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Locale;
 
+import 'package:dockeeper/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> _load(String path) =>
@@ -22,6 +24,38 @@ void main() {
       final value = tl[key];
       expect(value, isA<String>(), reason: 'tl "$key" is not a string');
       expect((value as String).trim(), isNotEmpty, reason: 'tl "$key" empty');
+    }
+  });
+
+  test('no Tagalog string uses ICU plural (avoids _ceb_rule bug for 2,3,5...)', () {
+    for (final key in _messageKeys(tl)) {
+      final value = tl[key] as String;
+      expect(
+        value,
+        isNot(contains(', plural,')),
+        reason: 'tl "$key" must not use ICU plural syntax',
+      );
+    }
+  });
+
+  test('Tagalog count strings show the exact count for 1, 2, 3, 4, 5, 10', () {
+    final l = lookupAppLocalizations(const Locale('tl'));
+    for (final n in [1, 2, 3, 4, 5, 10]) {
+      expect(l.importDoneCount(n), 'Na-save ang $n dokumento.');
+      expect(
+        l.importSkippedTooBig(n),
+        'Lampas 100 MB ang $n file kaya nilaktawan.',
+      );
+      expect(l.discardPhotosTitle(n), 'Itatapon ba ang mga litrato?');
+      expect(
+        l.tooManyTries(n),
+        'Masyadong maraming subok. Maghintay ng $n segundo.',
+      );
+      expect(l.docCount(n), '$n dokumento');
+      expect(l.showNDocs(n), 'Ipakita ang $n dokumento');
+      expect(l.pagesAdded(n), 'Naidagdag ang $n pahina.');
+      expect(l.daysLeft(n), '$n araw pa');
+      expect(l.pageCount(n), '$n pahina');
     }
   });
 }

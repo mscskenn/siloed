@@ -119,13 +119,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String tooManyTries(int seconds) {
-    String _temp0 = intl.Intl.pluralLogic(
-      seconds,
-      locale: localeName,
-      other: 'Masyadong maraming subok. Maghintay ng $seconds segundo.',
-      one: 'Masyadong maraming subok. Maghintay ng $seconds segundo.',
-    );
-    return '$_temp0';
+    return 'Masyadong maraming subok. Maghintay ng $seconds segundo.';
   }
 
   @override
@@ -246,13 +240,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String importDoneCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Na-save ang $count dokumento.',
-      one: 'Na-save ang 1 dokumento.',
-    );
-    return '$_temp0';
+    return 'Na-save ang $count dokumento.';
   }
 
   @override
@@ -261,13 +249,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String importSkippedTooBig(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Lampas 100 MB ang $count file kaya nilaktawan ang mga ito.',
-      one: 'Lampas 100 MB ang 1 file kaya nilaktawan ito.',
-    );
-    return '$_temp0';
+    return 'Lampas 100 MB ang $count file kaya nilaktawan.';
   }
 
   @override
@@ -363,13 +345,7 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String discardPhotosTitle(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Itatapon ba ang mga litratong ito?',
-      one: 'Itatapon ba ang litratong ito?',
-    );
-    return '$_temp0';
+    return 'Itatapon ba ang mga litrato?';
   }
 
   @override
