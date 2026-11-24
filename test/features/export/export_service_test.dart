@@ -314,6 +314,10 @@ void main() {
           expect(files, hasLength(1));
           expect(files.single.path, startsWith(shareCacheDir(tmp).path));
           expect(File(files.single.path).existsSync(), isTrue);
+          // Simulate share_plus copying the shared file into <cache>/share_plus/.
+          final sp = sharePlusCacheDir(tmp)..createSync(recursive: true);
+          File('${sp.path}${Platform.pathSeparator}${sample.name}')
+              .writeAsBytesSync(sample.bytes);
           sawFilesDuringShare = countShareCacheFiles(tmp);
         },
       );
@@ -326,7 +330,7 @@ void main() {
         },
       );
       expect(externalCalled, isTrue);
-      expect(sawFilesDuringShare, 1);
+      expect(sawFilesDuringShare, 2);
       expect(countShareCacheFiles(tmp), 0);
 
       // Failure path: temp files still deleted in finally.

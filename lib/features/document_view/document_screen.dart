@@ -568,7 +568,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
         border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -578,7 +578,9 @@ class _DocumentScreenState extends State<DocumentScreen> {
                   child: PrimaryButton(
                     label: _printing ? l10n.pleaseWait : l10n.print,
                     icon: Icons.print_outlined,
-                    height: 56,
+                    height: 48,
+                    fontSize: 15,
+                    iconSize: 18,
                     onPressed: _exporting ? null : () => unawaited(_printDoc()),
                   ),
                 ),
@@ -588,8 +590,10 @@ class _DocumentScreenState extends State<DocumentScreen> {
                 child: SecondaryButton(
                   label: _sharing ? l10n.pleaseWait : l10n.shareCopy,
                   icon: Icons.ios_share_rounded,
-                  height: 56,
+                  height: 48,
                   radius: 14,
+                  fontSize: 15,
+                  iconSize: 18,
                   onPressed: _exporting ? null : () => unawaited(_shareDoc()),
                 ),
               ),

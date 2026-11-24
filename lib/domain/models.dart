@@ -92,6 +92,7 @@ class KeeperDocument {
   final String id;
   List<DocPage> pages;
   String? sourcePdfBlobId;
+  int? pdfPageCount;
   String source;
   String category;
   String total;
@@ -110,6 +111,7 @@ class KeeperDocument {
     required this.id,
     required this.pages,
     this.sourcePdfBlobId,
+    this.pdfPageCount,
     required this.source,
     required this.category,
     required this.total,
@@ -128,6 +130,7 @@ class KeeperDocument {
         'id': id,
         'pages': [for (final p in pages) p.toJson()],
         'sourcePdfBlobId': sourcePdfBlobId,
+        if (pdfPageCount != null) 'pdfPageCount': pdfPageCount,
         'source': source,
         'category': category,
         'total': total,
@@ -153,6 +156,7 @@ class KeeperDocument {
             throw const FormatException('page must be an object')
       ],
       sourcePdfBlobId: optString(j, 'sourcePdfBlobId'),
+      pdfPageCount: optInt(j, 'pdfPageCount'),
       source: reqString(j, 'source'),
       category: reqString(j, 'category'),
       total: reqString(j, 'total'),

@@ -117,6 +117,7 @@ class _PageResult {
     this.needsCornerCheck = false,
     this.quarterTurns = 0,
     required this.isPdf,
+    this.pdfPageCount,
   });
   final int quarterTurns;
   final String? cleanedBlobId;
@@ -125,6 +126,7 @@ class _PageResult {
   final List<double>? corners;
   final bool needsCornerCheck;
   final bool isPdf;
+  final int? pdfPageCount;
 }
 
 class ProcessingQueue {
@@ -455,8 +457,13 @@ class ProcessingQueue {
     final thumb = await _thumbs.fromPdf(pdf);
     final thumbId = await _vault.blobs.put(thumb);
     created.add(thumbId);
-    final text = (await _ocr.readPdf(pdf)).text;
-    return _PageResult(thumbBlobId: thumbId, ocrText: text, isPdf: true);
+    final ocr = await _ocr.readPdf(pdf);
+    return _PageResult(
+      thumbBlobId: thumbId,
+      ocrText: ocr.text,
+      isPdf: true,
+      pdfPageCount: ocr.pageCount,
+    );
   }
 
   /// Applies only this queue's fields to the page found by its original blob.
@@ -478,6 +485,8 @@ class ProcessingQueue {
         p.corners = r.corners;
         p.needsCornerCheck = r.needsCornerCheck;
         p.quarterTurns = r.quarterTurns;
+      } else if (r.pdfPageCount != null && r.pdfPageCount! > 0) {
+        d.pdfPageCount = r.pdfPageCount;
       }
       p.thumbBlobId = r.thumbBlobId;
       p.ocrText = r.ocrText;

@@ -13,6 +13,8 @@ class SecondaryButton extends StatelessWidget {
     this.icon,
     this.height = 52,
     this.radius = 12,
+    this.fontSize = 18,
+    this.iconSize = 22,
   });
 
   final String label;
@@ -22,6 +24,8 @@ class SecondaryButton extends StatelessWidget {
   final IconData? icon;
   final double height;
   final double radius;
+  final double fontSize;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +38,7 @@ class SecondaryButton extends StatelessWidget {
           foregroundColor: AppColors.green,
           disabledForegroundColor: AppColors.inkMuted,
           minimumSize: Size(64, height),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radius),
           ),
@@ -42,9 +46,9 @@ class SecondaryButton extends StatelessWidget {
             color: onPressed == null ? AppColors.borderStrong : AppColors.green,
             width: 1.5,
           ),
-          textStyle: AppText.button.copyWith(fontSize: 18),
+          textStyle: AppText.button.copyWith(fontSize: fontSize),
         ),
-        child: ButtonContent(label: label, icon: icon),
+        child: ButtonContent(label: label, icon: icon, iconSize: iconSize),
       ),
     );
   }

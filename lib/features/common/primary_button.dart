@@ -12,6 +12,8 @@ class PrimaryButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.height = 58,
+    this.fontSize,
+    this.iconSize = 22,
   });
 
   final String label;
@@ -20,8 +22,10 @@ class PrimaryButton extends StatelessWidget {
   /// Decorative icon before the label. The label carries the meaning.
   final IconData? icon;
 
-  /// 58 normally; 56 inside dialogs and the document bar.
+  /// 58 normally; 56 inside dialogs; 48 in compact rows.
   final double height;
+  final double? fontSize;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -33,11 +37,13 @@ class PrimaryButton extends StatelessWidget {
           foregroundColor: AppColors.onGreen,
           disabledForegroundColor: AppColors.inkMuted,
           minimumSize: Size(64, height),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: AppText.button,
+          textStyle: fontSize == null
+              ? AppText.button
+              : AppText.button.copyWith(fontSize: fontSize),
         ).copyWith(
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.disabled)) return AppColors.border;
@@ -47,7 +53,7 @@ class PrimaryButton extends StatelessWidget {
             return AppColors.green;
           }),
         ),
-        child: ButtonContent(label: label, icon: icon),
+        child: ButtonContent(label: label, icon: icon, iconSize: iconSize),
       ),
     );
   }

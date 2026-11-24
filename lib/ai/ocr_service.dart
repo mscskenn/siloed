@@ -24,8 +24,11 @@ import 'cleanup_engine.dart' show UnsupportedImageException;
 const pdfRenderLongSide = 2000.0;
 
 class OcrResult {
-  const OcrResult({required this.text});
+  const OcrResult({required this.text, this.pageCount});
   final String text;
+
+  /// Page count of a PDF read by [OcrService.readPdf]; null for single images.
+  final int? pageCount;
 }
 
 abstract class OcrService {
@@ -120,7 +123,7 @@ class MlKitOcrService implements OcrService {
       for (final page in doc.pages) {
         pages.add(await _readPage(page));
       }
-      return OcrResult(text: pages.join('\n\n'));
+      return OcrResult(text: pages.join('\n\n'), pageCount: doc.pages.length);
     } catch (e, st) {
       debugPrint('The PDF could not be read, returning no text: $e\n$st');
       return const OcrResult(text: '');

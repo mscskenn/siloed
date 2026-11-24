@@ -756,7 +756,7 @@ void main() {
                 source: 'A PDF',
                 date: ms(2025, 8, 3),
                 mime: 'application/pdf',
-              ),
+              )..pdfPageCount = 3,
               doc(
                 'other',
                 source: 'A Word Doc',
@@ -767,14 +767,16 @@ void main() {
           },
         );
         final oneLabel = lang == 'en' ? '1 page' : '1 pahina';
+        final threeLabel = lang == 'en' ? '3 pages' : '3 pahina';
         final fiveLabel = lang == 'en' ? '5 pages' : '5 pahina';
         expect(find.text(oneLabel), findsOneWidget);
+        expect(find.text(threeLabel), findsOneWidget);
         expect(find.text(fiveLabel), findsOneWidget);
-        // Semantics of the 5-page card includes the page count; PDF card does not.
+        // Semantics of photo & PDF cards include their page count; other file omits it.
         final fiveSem = tester.getSemantics(find.byKey(const ValueKey('five')));
         expect(fiveSem.label, contains(fiveLabel));
         final pdfSem = tester.getSemantics(find.byKey(const ValueKey('pdf')));
-        expect(pdfSem.label, isNot(contains(oneLabel)));
+        expect(pdfSem.label, contains(threeLabel));
         final otherSem = tester.getSemantics(
           find.byKey(const ValueKey('other')),
         );

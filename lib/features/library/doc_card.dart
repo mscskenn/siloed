@@ -52,7 +52,12 @@ class _DocCardState extends State<DocCard> {
     final total = formatTotal(d.total);
     final isPhotoDoc =
         d.pages.isNotEmpty && d.pages.every((p) => isImageMime(p.originalMime));
-    final pagesText = isPhotoDoc ? l10n.pageCount(d.pages.length) : null;
+    final int? pageTotal = isPhotoDoc
+        ? d.pages.length
+        : (d.pdfPageCount != null && d.pdfPageCount! > 0
+              ? d.pdfPageCount
+              : null);
+    final pagesText = pageTotal != null ? l10n.pageCount(pageTotal) : null;
     final needs = DocCard.needsChecking(d);
     final spoken = [
       name,

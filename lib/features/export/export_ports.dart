@@ -18,10 +18,13 @@ typedef ExternalActivityRunner =
 Directory shareCacheDir(Directory cache) =>
     Directory('${cache.path}${Platform.pathSeparator}share_export');
 
-/// How many files exist inside `<cache>/share_export`. Logs only the count,
-/// never a document or file name.
-int countShareCacheFiles(Directory cache) {
-  final dir = shareCacheDir(cache);
+/// Folder where `share_plus` copies shared files on Android before handing them
+/// to the system share sheet (measured on emulator in Task 19, deviation D1):
+/// `<cache>/share_plus`.
+Directory sharePlusCacheDir(Directory cache) =>
+    Directory('${cache.path}${Platform.pathSeparator}share_plus');
+
+int _countFilesIn(Directory dir) {
   try {
     if (!dir.existsSync()) return 0;
     return dir
@@ -33,19 +36,30 @@ int countShareCacheFiles(Directory cache) {
   }
 }
 
-/// Deletes every leftover file inside `<cache>/share_export`. Called during
-/// unlock housekeeping so a crash mid-share never leaves decrypted copies.
-int sweepShareCache(Directory cache) {
-  final dir = shareCacheDir(cache);
-  final n = countShareCacheFiles(cache);
+void _clearDir(Directory dir) {
   try {
-    if (!dir.existsSync()) return 0;
+    if (!dir.existsSync()) return;
     for (final e in dir.listSync(followLinks: false)) {
       try {
         e.deleteSync(recursive: true);
       } catch (_) {}
     }
   } catch (_) {}
+}
+
+/// How many files exist inside `<cache>/share_export` and `<cache>/share_plus`.
+/// Logs only the count, never a document or file name.
+int countShareCacheFiles(Directory cache) =>
+    _countFilesIn(shareCacheDir(cache)) +
+    _countFilesIn(sharePlusCacheDir(cache));
+
+/// Deletes every leftover file inside `<cache>/share_export` and
+/// `<cache>/share_plus`. Called during unlock housekeeping so a crash mid-share
+/// never leaves decrypted copies.
+int sweepShareCache(Directory cache) {
+  final n = countShareCacheFiles(cache);
+  _clearDir(shareCacheDir(cache));
+  _clearDir(sharePlusCacheDir(cache));
   return n;
 }
 
@@ -113,6 +127,9 @@ class PluginSharePort implements SharePort {
       } catch (e) {
         debugPrint('Could not delete share temp folder (${e.runtimeType})');
       }
+      // share_plus on Android copies shared files into <cache>/share_plus and
+      // does not remove them after the sheet closes. Clear them right away.
+      _clearDir(sharePlusCacheDir(cacheDir));
       debugPrint(
         'share_export cache files after share: '
         '${countShareCacheFiles(cacheDir)}',
