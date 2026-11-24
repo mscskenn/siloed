@@ -185,6 +185,18 @@ void main() {
       expectDate(s('15 Enero 2024'), 2024, 1, 15, ambiguous: false);
     });
 
+    test('set and dis need a 4-digit year (John 2026-11-24)', () {
+      expectDate(s('1 SET 20.00\nDate 8/15/2024'), 2024, 8, 15, ambiguous: false);
+      expect(s('1 SET 20.00'), isNull);
+      expect(s('Dis 1 25'), isNull);
+      expect(s('Set 4 24'), isNull);
+      expectDate(s('Set 4, 2024'), 2024, 9, 4, ambiguous: false);
+      expectDate(s('Dis 1 2025'), 2025, 12, 1, ambiguous: false);
+      expectDate(s('1 set 2024'), 2024, 9, 1, ambiguous: false);
+      // other short names still take a 2-digit year
+      expectDate(s('15 Ago 24'), 2024, 8, 15, ambiguous: false);
+    });
+
     test('i: Tagalog names need word boundaries', () {
       expect(s('Settle 4, 2024'), isNull);
       expect(s('Disco 4, 2024'), isNull);

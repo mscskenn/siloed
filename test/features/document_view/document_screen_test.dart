@@ -7,6 +7,7 @@ import 'package:dockeeper/ai/processing_queue.dart' show QueueStatus;
 import 'package:dockeeper/core/security/clipboard_guard.dart';
 import 'package:dockeeper/domain/models.dart';
 import 'package:dockeeper/features/document_view/page_viewer.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -711,6 +712,30 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('a day after today is disabled in the picker (no future date)', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, () => rig.addDoc('d1', pages: 1));
+      await tapSemantics(tester, 'Edit Date on document');
+      await settleView(tester);
+      // The picker opens on today (24 November). 28 November is later: tapping
+      // it must leave 24 selected, so OK saves today and never the 28th.
+      await tester.tap(find.text('28'));
+      await tester.pump();
+      await tester.tap(find.text('OK'));
+      await settleView(tester);
+      await waitFor(
+        tester,
+        () => find.text('Nov 24, 2026').evaluate().isNotEmpty,
+      );
+      expect(
+        (await stored(tester, 'd1')).documentDateMs,
+        DateTime(2026, 11, 24).millisecondsSinceEpoch,
+      );
+      handle.dispose();
+    });
+
     testWidgets(
       'an edit is kept when a job saves its own fields, and the job result is kept',
       (tester) async {
@@ -857,6 +882,38 @@ void main() {
         expect(guard.pending, isFalse);
       },
     );
+
+    testWidgets('a failing clipboard says "Something went wrong", no crash', (
+      tester,
+    ) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              throw PlatformException(code: 'unavailable');
+            }
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      final guard = ClipboardGuard();
+      await open(
+        tester,
+        () => rig.addDoc('d1', pages: 1, ocr: ['One line']),
+        clipboard: guard,
+      );
+      await tapLabel(tester, 'Copy');
+      await tester.pump();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
+      expect(
+        find.text('Copied. It is removed from the clipboard after 1 minute.'),
+        findsNothing,
+      );
+      expect(guard.pending, isFalse);
+    });
   });
 
   group('move to trash', () {
@@ -1020,7 +1077,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     // A pending reload timer would fail the test at its end.
     await tester.pump(const Duration(seconds: 1));
-    unawaited(Future<void>.value());
   });
 }
 

@@ -7,8 +7,8 @@ import 'package:dockeeper/core/vault/blob_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdfrx/pdfrx.dart' show pdfrxFlutterInitialize;
+import 'package:pdf/pdf.dart' hide PdfException;
+import 'package:pdfrx/pdfrx.dart' show PdfException, pdfrxFlutterInitialize;
 import 'package:pdf/widgets.dart' as pw;
 
 import 'package:dockeeper/features/document_view/page_pictures.dart';
@@ -92,7 +92,7 @@ void main() {
       blobs: rig.vault.blobs,
       heic: FakeHeic(Uint8List(0)),
     );
-    await expectLater(pictures.pdfPageCount(blob), throwsA(anything));
+    await expectLater(pictures.pdfPageCount(blob), throwsA(isA<PdfException>()));
     await expectLater(
       pictures.pdfPageCount(blob),
       throwsA(isA<StateError>()),

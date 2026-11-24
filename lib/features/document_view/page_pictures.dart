@@ -78,13 +78,16 @@ class PagePictures {
   Future<Uint8List>? _pdfLoading;
 
   /// The cleaned copy, decrypted. Null when it cannot be read.
-  Future<Uint8List?> cleaned(String blobId) =>
-      _bytes.get('c:$blobId', () => blobs.get(blobId));
+  Future<Uint8List?> cleaned(String blobId) {
+    if (_disposed) return Future.value(null);
+    return _bytes.get('c:$blobId', () => blobs.get(blobId));
+  }
 
   /// The original as an upright JPEG (HEIC goes through [heic] first), no
   /// longer than [full] ? 4096 : 1400 on its long side. Null when it cannot
   /// be made. The stored original is never touched.
   Future<Uint8List?> originalPreview(DocPage page, {required bool full}) {
+    if (_disposed) return Future.value(null);
     final longEdge = full ? originalFullLongEdge : originalBoxLongEdge;
     return _bytes.get('o:${page.originalBlobId}:$longEdge', () async {
       var bytes = await blobs.get(page.originalBlobId);

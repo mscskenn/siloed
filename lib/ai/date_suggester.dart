@@ -96,10 +96,12 @@ DateSuggestion? suggestDate(String ocrText, {required DateTime today}) {
     if (d != null) found.add(_Candidate(m.start, d, ambiguous, _words(m)));
   }
   for (final m in _monthFirst.allMatches(ocrText)) {
+    if (!_yearFitsName(m.group(1)!, m.group(3)!)) continue;
     final d = _build(m.group(3)!, _monthNames[m.group(1)!.toLowerCase()]!, int.parse(m.group(2)!));
     if (d != null) found.add(_Candidate(m.start, d, false, _words(m)));
   }
   for (final m in _dayFirst.allMatches(ocrText)) {
+    if (!_yearFitsName(m.group(2)!, m.group(3)!)) continue;
     final d = _build(m.group(3)!, _monthNames[m.group(2)!.toLowerCase()]!, int.parse(m.group(1)!));
     if (d != null) found.add(_Candidate(m.start, d, false, _words(m)));
   }
@@ -109,6 +111,14 @@ DateSuggestion? suggestDate(String ocrText, {required DateTime today}) {
     if (!c.date.isAfter(limit)) return DateSuggestion(c.date, c.ambiguous, c.text);
   }
   return null;
+}
+
+/// The Tagalog short names "set" and "dis" are also common words and prices
+/// ("1 SET 20.00"): they count as months only before a 4-digit year (John,
+/// 2026-11-24). Every other name takes a 2- or 4-digit year.
+bool _yearFitsName(String name, String yearText) {
+  final n = name.toLowerCase();
+  return (n != 'set' && n != 'dis') || yearText.length == 4;
 }
 
 /// A real calendar date, or null. Two-digit years are 20xx; four-digit years

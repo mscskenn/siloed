@@ -5,7 +5,7 @@ import 'button_content.dart';
 
 /// Full-width outlined button for something that removes data: white fill,
 /// 1.5 dp [AppColors.danger] border, danger text and icon (a trash can by
-/// default), radius 12, 52 dp tall by default.
+/// default), radius 14 (like PrimaryButton), 52 dp tall by default.
 class DangerButton extends StatelessWidget {
   const DangerButton({
     super.key,
@@ -35,7 +35,7 @@ class DangerButton extends StatelessWidget {
           minimumSize: Size(64, height),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
           ),
           side: BorderSide(
             color: onPressed == null

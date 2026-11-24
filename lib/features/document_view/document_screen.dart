@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../ai/date_suggester.dart';
 import '../../ai/heic_decoder.dart';
 import '../../ai/processing_queue.dart';
 import '../../core/security/clipboard_guard.dart';
@@ -17,18 +16,18 @@ import '../common/app_dialog.dart';
 import '../common/back_button_labeled.dart';
 import '../common/category_label.dart';
 import '../common/danger_button.dart';
-import '../common/info_box.dart';
 import '../common/plain_text_button.dart';
 import '../common/segmented_choice.dart';
 import '../common/settings_list.dart';
-import '../common/warn_box.dart';
 import '../import/file_picker_port.dart';
 import '../library/library_format.dart';
 import '../unlock/session_controller.dart';
 import '../unlock/unlocked_services.dart';
+import 'date_suggestion_box.dart';
 import 'label_editor.dart';
 import 'page_pictures.dart';
 import 'page_viewer.dart';
+import 'words_box.dart';
 
 /// One document (handoff 6.7): the cleaned copy or the original photo, the
 /// date suggestion, the details, the words found on it and "Move to trash".
@@ -215,6 +214,8 @@ class _DocumentScreenState extends State<DocumentScreen> {
         _gone();
         return;
       }
+      // A reload that started before this save must not show the old value.
+      _loadSeq++;
       setState(() => _doc = saved);
     } catch (e) {
       debugPrint('Saving the change failed (${e.runtimeType})');
@@ -333,7 +334,13 @@ class _DocumentScreenState extends State<DocumentScreen> {
 
   Future<void> _copyWords(String text) async {
     final l10n = AppLocalizations.of(context);
-    await _clipboard.copy(text);
+    try {
+      await _clipboard.copy(text);
+    } catch (e) {
+      debugPrint('Copying the words failed (${e.runtimeType})');
+      if (mounted && _alive) _say(l10n.somethingWrong);
+      return;
+    }
     if (_alive) _say(l10n.copiedNote);
   }
 
@@ -464,13 +471,18 @@ class _DocumentScreenState extends State<DocumentScreen> {
         ],
         const SizedBox(height: 14),
         if (d.documentDateMs == null && d.suggestedDateIso != null) ...[
-          _dateBox(context, d),
+          DateSuggestionBox(
+            doc: d,
+            today: _today(),
+            onUse: _setDate,
+            onPickAnother: (start) => _pickDate(d, start: start),
+          ),
           const SizedBox(height: 14),
         ],
         _details(context, d, l10n, locale),
         if (kind != DocumentKind.other) ...[
           const SizedBox(height: 14),
-          _WordsBox(
+          WordsBox(
             doc: d,
             onCopy: _copyWords,
             showAll: _showAllWords,
@@ -525,78 +537,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
           minHeight: 56,
         ),
       ],
-    );
-  }
-
-  Widget _dateBox(BuildContext context, KeeperDocument d) {
-    final l10n = AppLocalizations.of(context);
-    final locale = Localizations.localeOf(context);
-    final suggested = DateTime.tryParse(d.suggestedDateIso!);
-    if (suggested == null) return const SizedBox.shrink();
-    final day = DateTime(suggested.year, suggested.month, suggested.day);
-    final other = d.suggestedDateAmbiguous
-        ? otherReading(day, today: _today())
-        : null;
-    final raw = d.suggestedDateText;
-    final style = AppText.body.copyWith(fontSize: 16, color: AppColors.warnInk);
-    String show(DateTime x) => formatDocDate(locale, x.millisecondsSinceEpoch);
-
-    Widget sentence() {
-      if (raw == null || raw.isEmpty) {
-        return Text(l10n.dateSuggestNoText, style: style);
-      }
-      final full = l10n.dateSuggest(raw);
-      final at = full.indexOf(raw);
-      if (at < 0) return Text(full, style: style);
-      return Text.rich(
-        TextSpan(
-          style: style,
-          children: [
-            TextSpan(text: full.substring(0, at)),
-            TextSpan(
-              text: raw,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            TextSpan(text: full.substring(at + raw.length)),
-          ],
-        ),
-      );
-    }
-
-    return WarnBox(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          sentence(),
-          if (other != null) ...[
-            const SizedBox(height: 10),
-            Text(l10n.dateTwoReadings, style: style),
-          ],
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _DateBoxButton(
-                label: l10n.useDate(show(day)),
-                filled: true,
-                onPressed: () => _setDate(day),
-              ),
-              if (other != null)
-                _DateBoxButton(
-                  label: l10n.useDate(show(other)),
-                  filled: false,
-                  onPressed: () => _setDate(other),
-                ),
-              _DateBoxButton(
-                label: l10n.pickAnotherDate,
-                filled: false,
-                onPressed: () => _pickDate(d, start: day),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }
@@ -655,127 +595,6 @@ class _DetailRow extends StatelessWidget {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _DateBoxButton extends StatelessWidget {
-  const _DateBoxButton({
-    required this.label,
-    required this.filled,
-    required this.onPressed,
-  });
-
-  final String label;
-  final bool filled;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-    );
-    final text = AppText.button.copyWith(fontSize: 17);
-    const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
-    final child = Text(label, textAlign: TextAlign.center);
-    return filled
-        ? FilledButton(
-            onPressed: onPressed,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.green,
-              foregroundColor: AppColors.onGreen,
-              minimumSize: const Size(48, 48),
-              padding: padding,
-              shape: shape,
-              textStyle: text,
-            ),
-            child: child,
-          )
-        : OutlinedButton(
-            onPressed: onPressed,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.warnInk,
-              minimumSize: const Size(48, 48),
-              padding: padding,
-              shape: shape,
-              side: const BorderSide(color: AppColors.warnInk, width: 1.5),
-              textStyle: text,
-            ),
-            child: child,
-          );
-  }
-}
-
-/// "Words found on it" (handoff 6.7.2.5).
-class _WordsBox extends StatelessWidget {
-  const _WordsBox({
-    required this.doc,
-    required this.onCopy,
-    required this.showAll,
-    required this.onShowAll,
-  });
-
-  final KeeperDocument doc;
-  final Future<void> Function(String text) onCopy;
-  final bool showAll;
-  final VoidCallback onShowAll;
-
-  static const int _previewLines = 6;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final reading = doc.pages.any(
-      (p) => p.thumbBlobId == null && p.processingError == null,
-    );
-    final text = [
-      for (final p in doc.pages)
-        if (p.ocrText.trim().isNotEmpty) p.ocrText.trimRight(),
-    ].join('\n\n');
-    final lines = text.split('\n');
-    final cut = !showAll && lines.length > _previewLines;
-    final shown = cut ? lines.take(_previewLines).join('\n') : text;
-    final canCopy = !reading && text.isNotEmpty;
-    return InfoBox(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(l10n.wordsFound, style: AppText.section),
-                ),
-              ),
-              if (canCopy)
-                PlainTextButton(
-                  label: l10n.copy,
-                  icon: Icons.content_copy_rounded,
-                  fontSize: 16,
-                  onPressed: () => unawaited(onCopy(text)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (reading)
-            Text(l10n.stillReading, style: AppText.body)
-          else if (text.isEmpty)
-            Text(l10n.noWordsFound, style: AppText.body)
-          else ...[
-            Text(shown, style: AppText.mono),
-            if (cut)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: PlainTextButton(
-                  label: l10n.showAll,
-                  fontSize: 16,
-                  onPressed: onShowAll,
-                ),
-              ),
-          ],
-        ],
       ),
     );
   }

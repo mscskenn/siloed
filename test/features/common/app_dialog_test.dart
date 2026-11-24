@@ -128,7 +128,7 @@ void main() {
   });
 
   testWidgets(
-    'DangerButton: danger border and text, 52 dp, full width, disabled grey',
+    'DangerButton: danger border and text, radius 14, 52 dp, full width, disabled grey',
     (tester) async {
       await pumpScreen(
         tester,
@@ -151,7 +151,7 @@ void main() {
         isA<RoundedRectangleBorder>().having(
           (s) => s.borderRadius,
           'radius',
-          BorderRadius.circular(12),
+          BorderRadius.circular(14),
         ),
       );
       expect(find.byIcon(Icons.delete_outline), findsNWidgets(2));
