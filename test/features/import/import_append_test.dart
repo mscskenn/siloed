@@ -233,11 +233,15 @@ void main() {
     test('a failing record update deletes the new blobs', () async {
       final id = await twoPageDoc();
       final before = await blobIds();
-      final svc = ImportService(vault, _FailingUpdateDocs(vault), queue, nowMs: () => now);
-      // The failing repository must still find the document for the first check.
+      // A counting (never failing) blob store: the blobs really were written
+      // before the record update failed, so the equal listing below proves the
+      // rollback and not just that nothing happened.
+      final fv = FlakyVault(vault, blobsDir, key);
+      final svc = ImportService(fv, _FailingUpdateDocs(vault), queue, nowMs: () => now);
       await expectLater(
           svc.appendPages(id, [pick('c.jpg', _jpeg(3)), pick('d.jpg', _jpeg(4))]),
-          throwsA(anything));
+          throwsA(isA<FileSystemException>()));
+      expect(fv.blobs.puts, greaterThanOrEqualTo(1), reason: 'blobs were written first');
       expect(await blobIds(), before);
       expect(queue.enqueued, isEmpty);
     });

@@ -20,14 +20,29 @@ class ClipboardGuard {
 
   Timer? _timer;
 
-  /// A copy is waiting to be cleared.
-  bool get pending => _timer != null;
+  // A copy whose write was sent but is not confirmed yet counts as pending: a
+  // lock in that moment must still clear it. [_generation] says which copy may
+  // start the timer: a clear or a newer copy makes older ones stand down.
+  int _generation = 0;
+  int _writing = 0;
+
+  /// A copy is waiting to be cleared (its timer runs, or its write is still
+  /// on the way).
+  bool get pending => _timer != null || _writing > 0;
 
   /// Copies [text] and (re)starts the timer.
   Future<void> copy(String text) async {
     _timer?.cancel();
     _timer = null;
-    await Clipboard.setData(ClipboardData(text: text));
+    final mine = ++_generation;
+    _writing++;
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+    } finally {
+      _writing--;
+    }
+    // Cleared or replaced while the write was on the way: no timer for this one.
+    if (mine != _generation) return;
     _timer = Timer(clearAfter, () {
       _timer = null;
       unawaited(_write(''));
@@ -36,9 +51,10 @@ class ClipboardGuard {
 
   /// Clears the clipboard now, only if a copy is waiting to be cleared.
   Future<void> clearNow() async {
-    if (_timer == null) return;
-    _timer!.cancel();
+    if (!pending) return;
+    _timer?.cancel();
     _timer = null;
+    _generation++;
     await _write('');
   }
 
