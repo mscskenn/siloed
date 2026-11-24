@@ -113,6 +113,7 @@
   "filtersCount": "Salain · {count}",
   "removeFilter": "Alisin ang {name}",
   "docCount": "{count} dokumento",
+  "pageCount": "{count} pahina",
   "byDateOnDoc": "ayon sa petsa sa dokumento",
   "byDateAdded": "ayon sa petsa ng pagdagdag",
   "readingDocs": "Binabasa ang mga dokumento… ({count} pa)",

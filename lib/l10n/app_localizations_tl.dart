@@ -420,6 +420,11 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
+  String pageCount(int count) {
+    return '$count pahina';
+  }
+
+  @override
   String get byDateOnDoc => 'ayon sa petsa sa dokumento';
 
   @override

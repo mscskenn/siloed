@@ -776,6 +776,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 document} other{{count} documents}}'**
   String docCount(int count);
 
+  /// How many pages a photo document has, shown on its card in the library.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 page} other{{count} pages}}'**
+  String pageCount(int count);
+
   /// Library result line: the list is sorted by the date written on each document.
   ///
   /// In en, this message translates to:

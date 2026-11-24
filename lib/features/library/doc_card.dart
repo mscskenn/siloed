@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../import/import_service.dart' show isImageMime;
 import 'library_format.dart';
 
 /// The picture of a card for [blobId], or null when it is not there.
@@ -49,11 +50,15 @@ class _DocCardState extends State<DocCard> {
     final name = d.source.trim().isEmpty ? l10n.unnamedSource : d.source;
     final date = cardDate(locale, d, widget.basis);
     final total = formatTotal(d.total);
+    final isPhotoDoc =
+        d.pages.isNotEmpty && d.pages.every((p) => isImageMime(p.originalMime));
+    final pagesText = isPhotoDoc ? l10n.pageCount(d.pages.length) : null;
     final needs = DocCard.needsChecking(d);
     final spoken = [
       name,
       date,
       ?total,
+      ?pagesText,
       if (needs) l10n.needsChecking,
     ].join(', ');
 
@@ -133,6 +138,10 @@ class _DocCardState extends State<DocCard> {
                 if (total != null) ...[
                   const SizedBox(height: 4),
                   Text(total, style: AppText.caption),
+                ],
+                if (pagesText != null) ...[
+                  const SizedBox(height: 4),
+                  Text(pagesText, style: AppText.caption),
                 ],
               ],
             ),

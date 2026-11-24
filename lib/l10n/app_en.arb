@@ -434,6 +434,11 @@
     "description": "How many documents the library shows.",
     "placeholders": { "count": { "type": "int" } }
   },
+  "pageCount": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@pageCount": {
+    "description": "How many pages a photo document has, shown on its card in the library.",
+    "placeholders": { "count": { "type": "int" } }
+  },
   "byDateOnDoc": "by date on document",
   "@byDateOnDoc": { "description": "Library result line: the list is sorted by the date written on each document." },
   "byDateAdded": "by date added",

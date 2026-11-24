@@ -728,4 +728,58 @@ void main() {
     expect(inSheet(find.text('Ipakita ang 5 dokumento')), findsOneWidget);
     expect(inSheet(find.text('Alisin lahat')), findsOneWidget);
   });
+
+  for (final lang in ['en', 'tl']) {
+    testWidgets(
+      'photo cards show page count; PDF and other files omit it ($lang)',
+      (tester) async {
+        await open(
+          tester,
+          lang: lang,
+          seed: () async {
+            await rig.save([
+              doc('one', source: 'One Photo', date: ms(2025, 8, 5)),
+              doc(
+                'five',
+                source: 'Five Photos',
+                date: ms(2025, 8, 4),
+                pages: [
+                  for (var i = 0; i < 5; i++)
+                    DocPage(
+                      originalBlobId: 'orig-five-$i',
+                      originalMime: 'image/jpeg',
+                    ),
+                ],
+              ),
+              doc(
+                'pdf',
+                source: 'A PDF',
+                date: ms(2025, 8, 3),
+                mime: 'application/pdf',
+              ),
+              doc(
+                'other',
+                source: 'A Word Doc',
+                date: ms(2025, 8, 2),
+                mime: 'application/octet-stream',
+              ),
+            ]);
+          },
+        );
+        final oneLabel = lang == 'en' ? '1 page' : '1 pahina';
+        final fiveLabel = lang == 'en' ? '5 pages' : '5 pahina';
+        expect(find.text(oneLabel), findsOneWidget);
+        expect(find.text(fiveLabel), findsOneWidget);
+        // Semantics of the 5-page card includes the page count; PDF card does not.
+        final fiveSem = tester.getSemantics(find.byKey(const ValueKey('five')));
+        expect(fiveSem.label, contains(fiveLabel));
+        final pdfSem = tester.getSemantics(find.byKey(const ValueKey('pdf')));
+        expect(pdfSem.label, isNot(contains(oneLabel)));
+        final otherSem = tester.getSemantics(
+          find.byKey(const ValueKey('other')),
+        );
+        expect(otherSem.label, isNot(contains(oneLabel)));
+      },
+    );
+  }
 }
