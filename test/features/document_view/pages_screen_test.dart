@@ -165,7 +165,7 @@ void main() {
     });
 
     testWidgets(
-      'it moves the page by its id: a stale screen cannot move the wrong page',
+      'a stale screen does nothing: the page is not where this screen thinks it is',
       (tester) async {
         await open(tester, 3);
         final a = await order(tester, 'd1');
@@ -178,10 +178,11 @@ void main() {
           }),
         );
         expect(await order(tester, 'd1'), [a[1], a[0], a[2]]);
-        // The screen still shows [A, B, C]. "Move down" on A moves A (now
-        // second) to the end: [B, C, A]. By index it would have been [A, B, C].
+        // The screen still shows [A, B, C]. "Move down" on its first card says
+        // "page A is at position 0" - but position 0 is B now, so (ruling 30)
+        // nothing moves. Moving A from where it is now would give [B, C, A].
         await tapCard(tester, 0, 'Move down');
-        await waitOrder(tester, [a[1], a[2], a[0]]);
+        await waitOrder(tester, [a[1], a[0], a[2]]);
       },
     );
 

@@ -27,9 +27,9 @@ import 'page_pictures.dart';
 /// 29-32). Every change is saved at once; the document view reads the
 /// document again when this screen closes.
 ///
-/// A page is always found by its original blob id, never by its position on
-/// this screen, so a job or another screen that changed the document a moment
-/// ago can never make a tap act on the wrong page.
+/// A move names both the position and the original blob id the screen shows;
+/// if the stored order differs, nothing moves (ruling 30). Remove finds its
+/// page by blob id.
 class PagesScreen extends StatefulWidget {
   const PagesScreen({
     super.key,
@@ -173,11 +173,14 @@ class _PagesScreenState extends State<PagesScreen> {
 
   // ---- Changes ------------------------------------------------------------
 
-  Future<void> _move(String blobId, int by) => _guarded(() async {
+  // Ruling 30: the page must still be at [from] with [blobId]; if the stored
+  // order differs from what this screen shows, nothing moves.
+  Future<void> _move(int from, String blobId, int by) => _guarded(() async {
     final services = _services!;
     try {
       final saved = await services.docs.update(widget.documentId, (d) {
-        final from = d.pages.indexWhere((p) => p.originalBlobId == blobId);
+        if (from < 0 || from >= d.pages.length) return;
+        if (d.pages[from].originalBlobId != blobId) return;
         final to = from + by;
         if (from < 0 || to < 0 || to >= d.pages.length) return;
         d.pages.insert(to, d.pages.removeAt(from));
@@ -316,8 +319,8 @@ class _PagesScreenState extends State<PagesScreen> {
                               canMoveDown: i < d.pages.length - 1,
                               canRemove: d.pages.length > 1,
                               busy: _busy,
-                              onUp: () => _move(d.pages[i].originalBlobId, -1),
-                              onDown: () => _move(d.pages[i].originalBlobId, 1),
+                              onUp: () => _move(i, d.pages[i].originalBlobId, -1),
+                              onDown: () => _move(i, d.pages[i].originalBlobId, 1),
                               onRemove: () => _remove(i + 1, d.pages[i]),
                             ),
                             const SizedBox(height: 10),
