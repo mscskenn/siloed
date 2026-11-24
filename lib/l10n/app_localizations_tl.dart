@@ -323,7 +323,7 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
-  String get addPage => 'Magdagdag ng pahina';
+  String get addPage => 'Magdagdag';
 
   @override
   String get useWholePhoto => 'Gamitin ang buong litrato';

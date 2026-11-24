@@ -261,6 +261,36 @@ void main() {
       await waitFor(tester, () => boxTurns().evaluate().isEmpty);
     });
 
+    testWidgets('switching Cleaned -> Original on a rotated page never turns the old cleaned copy while loading', (tester) async {
+      await tester.runAsync(() async {
+        await rig.unlock();
+        await rig.addDoc('d1', pages: 1);
+        await rig.docs.update('d1', (d) => d.pages[0].quarterTurns = 2);
+      });
+      await pumpDocument(tester, rig, 'd1');
+      await waitForPicture(tester);
+      final cleanedShown = shownPictures(tester).single;
+      expect(boxTurns(), findsNothing);
+
+      // Tap Original photo: before the async originalPreview finishes, the
+      // viewer still holds the cleaned bytes and must NOT rotate them.
+      await tester.tap(find.text('Original photo'));
+      await tester.pump();
+      if (shownPictures(tester).isNotEmpty &&
+          sameBytes(shownPictures(tester).single, cleanedShown)) {
+        expect(
+          boxTurns(),
+          findsNothing,
+          reason: 'cleaned copy bytes already have the turn baked in',
+        );
+      }
+
+      // Once originalPreview resolves, it renders inside RotatedBox(2).
+      await waitFor(tester, () => boxTurns().evaluate().isNotEmpty);
+      expect(tester.widget<RotatedBox>(boxTurns()).quarterTurns, 2);
+      expect(sameBytes(shownPictures(tester).single, cleanedShown), isFalse);
+    });
+
     for (final q in [0, 2, 3]) {
       testWidgets('turn $q is drawn with that many quarter turns', (tester) async {
         await tester.runAsync(() async {

@@ -152,6 +152,60 @@ void main() {
     expect(f.center.dy, closeTo(search.center.dy, 1));
   });
 
+  testWidgets('multiple active filter chips stay on one horizontal row at 360 dp 1.3x', (
+    tester,
+  ) async {
+    await open(tester, width: 360, scale: 1.3, lang: 'tl');
+    await tapLabel(tester, 'Salain');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2025 · 3').last);
+    await tester.pump();
+    await tester.tap(find.text('Ago · 1').last);
+    await tester.pump();
+    final place = find.text("Fung's Garment").last;
+    await tester.ensureVisible(place);
+    await tester.pump();
+    await tester.tap(place);
+    await tester.pump();
+    await tester.tapAt(const Offset(180, 20));
+    await tester.pumpAndSettle();
+
+    final chips = find.byType(ActiveFilterChip).evaluate().toList();
+    expect(chips.length, 3);
+    final firstY = tester.getRect(find.byType(ActiveFilterChip).first).center.dy;
+    for (var i = 1; i < chips.length; i++) {
+      final y = tester.getRect(find.byType(ActiveFilterChip).at(i)).center.dy;
+      expect(y, closeTo(firstY, 0.5), reason: 'chips stay on one horizontal row');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('search box unfocuses on tap outside and does not re-focus after returning from Settings', (
+    tester,
+  ) async {
+    await open(tester);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    final focus = field.focusNode!;
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(focus.hasFocus, isTrue);
+
+    // Tapping outside dismisses focus.
+    await tester.tap(find.text('Documents'));
+    await tester.pump();
+    expect(focus.hasFocus, isFalse);
+
+    // Focusing search, opening Settings, and returning leaves search unfocused.
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(focus.hasFocus, isTrue);
+    await tapLabel(tester, 'Settings');
+    await tester.pumpAndSettle();
+    await tapLabel(tester, 'Back');
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isFalse);
+  });
+
   testWidgets('wide window: no Filters button, search alone', (tester) async {
     await open(tester, width: 900, height: 900);
     expect(filtersBtn('Filters'), findsNothing);

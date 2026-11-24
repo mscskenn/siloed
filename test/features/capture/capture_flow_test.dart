@@ -675,6 +675,13 @@ void main() {
         await pumpApp(tester, lang: lang);
         await openCamera(tester, lang);
         await shoot(tester, lang);
+        // Page 1 thumbnail must never overlap the Add page tile at 360 dp 1.3x.
+        final thumb1 = tester.getRect(find.text(l.pageN(1)));
+        final addTile = tester.getRect(find.text(l.addPage));
+        expect(thumb1.right, lessThanOrEqualTo(addTile.left));
+        if (lang == 'tl') {
+          expect(l.addPage, 'Magdagdag');
+        }
         await tapLabel(tester, l.addPage);
         await waitFor(tester, () => find.byKey(const ValueKey('fake-preview')).evaluate().isNotEmpty);
         await shoot(tester, lang);

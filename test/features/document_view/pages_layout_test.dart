@@ -39,7 +39,7 @@ void main() {
         await waitFor(tester, () => find.byType(Image).evaluate().length == 3);
         expectFits(tester);
 
-        final add = lang == 'en' ? 'Add page' : 'Magdagdag ng pahina';
+        final add = lang == 'en' ? 'Add page' : 'Magdagdag';
         final remove = lang == 'en' ? 'Remove page' : 'Alisin ang pahina';
         await tester.ensureVisible(find.text(add));
         await tester.pump();

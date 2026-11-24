@@ -96,18 +96,31 @@ class CaptureReview extends StatelessWidget {
         children: [
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: RotateButton(
-              onPressed: busy ? null : onRotate,
-              color: AppColors.cameraLink,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                RotateButton(
+                  onPressed: busy ? null : onRotate,
+                  color: AppColors.cameraLink,
+                ),
+                PlainTextButton(
+                  label: l10n.useWholePhoto,
+                  onPressed: busy ? null : onWholePhoto,
+                  color: AppColors.cameraLink,
+                  fontSize: 16,
+                ),
+              ],
             ),
           ),
+          const SizedBox(height: 4),
           _PagesRow(
             pages: pages,
             current: current,
             busy: busy,
             onSelect: onSelect,
             onAddPage: onAddPage,
-            onWholePhoto: onWholePhoto,
           ),
         ],
       ),
@@ -132,7 +145,6 @@ class _PagesRow extends StatelessWidget {
     required this.busy,
     required this.onSelect,
     required this.onAddPage,
-    required this.onWholePhoto,
   });
 
   final List<ReviewPage> pages;
@@ -140,53 +152,35 @@ class _PagesRow extends StatelessWidget {
   final bool busy;
   final ValueChanged<int> onSelect;
   final VoidCallback onAddPage;
-  final VoidCallback onWholePhoto;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // The thumbnails scroll when there are many; "Add page" always stays
+    // in reach, right after them, with the full row width available.
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        // The thumbnails scroll when there are many; "Add page" always stays
-        // in reach, right after them.
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Flexible(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (var i = 0; i < pages.length; i++) ...[
-                        _Thumb(
-                          page: pages[i],
-                          label: l10n.pageN(i + 1),
-                          selected: i == current,
-                          onTap: busy ? null : () => onSelect(i),
-                        ),
-                        const SizedBox(width: 10),
-                      ],
-                    ],
+        Flexible(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < pages.length; i++) ...[
+                  _Thumb(
+                    page: pages[i],
+                    label: l10n.pageN(i + 1),
+                    selected: i == current,
+                    onTap: busy ? null : () => onSelect(i),
                   ),
-                ),
-              ),
-              _AddTile(label: l10n.addPage, onTap: busy ? null : onAddPage),
-            ],
+                  const SizedBox(width: 10),
+                ],
+              ],
+            ),
           ),
         ),
-        const SizedBox(width: 6),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 150),
-          child: PlainTextButton(
-            label: l10n.useWholePhoto,
-            onPressed: busy ? null : onWholePhoto,
-            color: AppColors.cameraLink,
-            fontSize: 16,
-          ),
-        ),
+        _AddTile(label: l10n.addPage, onTap: busy ? null : onAddPage),
       ],
     );
   }
@@ -273,7 +267,7 @@ class _AddTile extends StatelessWidget {
       child: CustomPaint(
         painter: _DashedBorder(),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 76, maxWidth: 112, minHeight: 82),
+          constraints: const BoxConstraints(minWidth: 76, maxWidth: 120, minHeight: 82),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             child: Column(

@@ -58,6 +58,7 @@ class LibraryScreen extends StatefulWidget {
 class _LibraryScreenState extends State<LibraryScreen> {
   late final LibraryController _controller;
   final TextEditingController _search = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
 
   @override
   void initState() {
@@ -80,10 +81,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
   void dispose() {
     _controller.dispose();
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
   Future<void> _add() async {
+    _searchFocus.unfocus();
     final choice = await showAddDocumentSheet(context);
     if (choice == null || !mounted) return;
     switch (choice) {
@@ -130,6 +133,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   // Settings holds the Trash: a document brought back there must show again.
   Future<void> _openSettings() async {
+    _searchFocus.unfocus();
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => TemporarySettingsScreen(session: widget.session),
@@ -139,6 +143,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   Future<void> _open(KeeperDocument d) async {
+    _searchFocus.unfocus();
     final i = d.pages.indexWhere((p) => p.needsCornerCheck);
     if (i >= 0) {
       await checkPageCorners(
@@ -174,7 +179,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
               children: [
                 _Header(
                   onSettings: _openSettings,
-                  onLock: () => widget.session.lock(),
+                  onLock: () {
+                    _searchFocus.unfocus();
+                    widget.session.lock();
+                  },
                 ),
                 Expanded(
                   child: wide && showFilters
@@ -252,7 +260,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     builder: (context) {
                       final filters = _FiltersButton(
                         count: c.activeFilterCount,
-                        onPressed: () => showFilterSheet(context, c),
+                        onPressed: () {
+                          _searchFocus.unfocus();
+                          unawaited(showFilterSheet(context, c));
+                        },
                       );
                       // The button shares the search row when the search box
                       // keeps at least 140 dp beside it; from about 1.6x text it
@@ -274,6 +285,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                 Expanded(
                                   child: _SearchBox(
                                     controller: _search,
+                                    focusNode: _searchFocus,
                                     onChanged: c.setText,
                                   ),
                                 ),
@@ -284,18 +296,27 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           else
                             _SearchBox(
                               controller: _search,
+                              focusNode: _searchFocus,
                               onChanged: c.setText,
                             ),
                           if (!beside && !wide || chips.isNotEmpty) ...[
                             const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                if (!beside && !wide) filters,
-                                ...chips,
-                              ],
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  if (!beside && !wide) ...[
+                                    filters,
+                                    if (chips.isNotEmpty)
+                                      const SizedBox(width: 8),
+                                  ],
+                                  for (var i = 0; i < chips.length; i++) ...[
+                                    if (i > 0) const SizedBox(width: 8),
+                                    chips[i],
+                                  ],
+                                ],
+                              ),
                             ),
                           ],
                         ],
@@ -406,9 +427,14 @@ class _HeaderButton extends StatelessWidget {
 }
 
 class _SearchBox extends StatelessWidget {
-  const _SearchBox({required this.controller, required this.onChanged});
+  const _SearchBox({
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+  });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final ValueChanged<String> onChanged;
 
   @override
@@ -420,7 +446,10 @@ class _SearchBox extends StatelessWidget {
     );
     return TextField(
       controller: controller,
+      focusNode: focusNode,
       onChanged: onChanged,
+      onSubmitted: (_) => focusNode.unfocus(),
+      onTapOutside: (_) => focusNode.unfocus(),
       textInputAction: TextInputAction.search,
       // The words typed here are about encrypted documents: the keyboard must
       // not learn them (it keeps its own unencrypted dictionary).
@@ -650,7 +679,7 @@ class _AddBar extends StatelessWidget {
         border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
         child: PrimaryButton(
           label: l10n.addDocument,
           icon: Icons.add_rounded,

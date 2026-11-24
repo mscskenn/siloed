@@ -145,6 +145,7 @@ class PageSlotView extends StatefulWidget {
 
 class _PageSlotViewState extends State<PageSlotView> {
   Uint8List? _bytes;
+  bool _bytesOriginal = false;
   ui.Image? _image;
   _Message? _message;
   bool _loading = true;
@@ -216,7 +217,12 @@ class _PageSlotViewState extends State<PageSlotView> {
     if (p != null) unawaited(p.evict());
   }
 
-  void _show({Uint8List? bytes, ui.Image? image, _Message? message}) {
+  void _show({
+    Uint8List? bytes,
+    bool bytesOriginal = false,
+    ui.Image? image,
+    _Message? message,
+  }) {
     final oldImage = _image;
     if (!mounted) {
       image?.dispose();
@@ -224,6 +230,7 @@ class _PageSlotViewState extends State<PageSlotView> {
     }
     setState(() {
       _bytes = bytes;
+      _bytesOriginal = bytes != null && bytesOriginal;
       _image = image;
       _message = message;
       _loading = false;
@@ -250,6 +257,7 @@ class _PageSlotViewState extends State<PageSlotView> {
           if (stale()) return;
           _show(
             bytes: bytes,
+            bytesOriginal: true,
             message: bytes == null ? _Message.noPreview : null,
           );
         } else if (page.cleanedBlobId == null) {
@@ -263,6 +271,7 @@ class _PageSlotViewState extends State<PageSlotView> {
           if (stale()) return;
           _show(
             bytes: bytes,
+            bytesOriginal: false,
             message: bytes == null ? _Message.noPreview : null,
           );
         }
@@ -316,9 +325,11 @@ class _PageSlotViewState extends State<PageSlotView> {
           : (boxWidth * MediaQuery.devicePixelRatioOf(context)).round();
       // The ORIGINAL is shown turned like the cleaned copy (display only: the
       // preview bytes are the upright original, nothing is re-encoded). The
-      // cleaned copy already has the turn in its pixels. For an odd turn the
-      // picture's HEIGHT is what becomes the shown width.
-      final turns = widget.original ? (_page?.quarterTurns ?? 0) % 4 : 0;
+      // cleaned copy already has the turn in its pixels. Gate on _bytesOriginal
+      // (not widget.original) so while switching modes asynchronously we never
+      // apply the new mode's turn to the previous mode's bytes. For an odd turn
+      // the picture's HEIGHT is what becomes the shown width.
+      final turns = _bytesOriginal ? (_page?.quarterTurns ?? 0) % 4 : 0;
       final odd = turns.isOdd;
       final picture = Image(
         image: _providerFor(bytes, odd ? null : cache, odd ? cache : null),

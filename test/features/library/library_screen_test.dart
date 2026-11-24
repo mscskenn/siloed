@@ -317,9 +317,12 @@ void main() {
     expect(find.text('2025'), findsOneWidget);
     expect(find.text('Aug 2025'), findsOneWidget);
 
-    // The x of the month chip: only the month goes.
+    // The x of the month chip: only the month goes (scroll the horizontal row if needed).
     final handle = tester.ensureSemantics();
-    await tester.tap(find.bySemanticsLabel('Remove Aug 2025'));
+    final monthChip = find.bySemanticsLabel('Remove Aug 2025');
+    await tester.ensureVisible(monthChip);
+    await tester.pump();
+    await tester.tap(monthChip);
     await tester.pump();
     expect(find.text('Filters · 2'), findsOneWidget);
     expect(find.text('Aug 2025'), findsNothing);
