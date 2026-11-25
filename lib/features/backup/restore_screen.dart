@@ -45,6 +45,7 @@ class RestoreScreen extends StatefulWidget {
 
 class _RestoreScreenState extends State<RestoreScreen> {
   final _secret = TextEditingController();
+  final _secretFocus = FocusNode();
   PickedBackupFile? _picked;
   bool _busy = false;
   double? _progress;
@@ -56,6 +57,7 @@ class _RestoreScreenState extends State<RestoreScreen> {
   @override
   void dispose() {
     _secret.dispose();
+    _secretFocus.dispose();
     final p = _picked;
     _picked = null;
     if (p != null) unawaited(p.cleanup());
@@ -64,6 +66,7 @@ class _RestoreScreenState extends State<RestoreScreen> {
 
   Future<void> _pickFile() async {
     if (_busy) return;
+    _secretFocus.unfocus();
     try {
       final picked = await widget.backupPort.pickBackupFile(
         runExternal: widget.session.duringExternalActivity,
@@ -87,6 +90,8 @@ class _RestoreScreenState extends State<RestoreScreen> {
 
   Future<void> _restore() async {
     if (!_canRestore) return;
+    _secretFocus.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     final picked = _picked!;
     final l10n = AppLocalizations.of(context);
 
@@ -100,6 +105,15 @@ class _RestoreScreenState extends State<RestoreScreen> {
         danger: true,
       );
       if (!confirmed || !mounted) return;
+      // Ensure closing the dialog never restores focus / reopens the keyboard.
+      _secretFocus.unfocus();
+      FocusManager.instance.primaryFocus?.unfocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _secretFocus.unfocus();
+          FocusManager.instance.primaryFocus?.unfocus();
+        }
+      });
     }
 
     setState(() {
@@ -221,6 +235,7 @@ class _RestoreScreenState extends State<RestoreScreen> {
                     LabeledInput(
                       label: l10n.restoreSecretLabel,
                       controller: _secret,
+                      focusNode: _secretFocus,
                       obscure: true,
                       helper: l10n.restoreSecretHelper,
                       textInputAction: TextInputAction.done,

@@ -173,15 +173,13 @@ class _TemporarySettingsScreenState extends State<TemporarySettingsScreen> {
                                       ),
                                     ),
                                     if (countText != null) ...[
-                                      const SizedBox(width: 10),
-                                      Flexible(
-                                        child: Text(
-                                          countText,
-                                          style: AppText.body.copyWith(
-                                            color: AppColors.inkMuted,
-                                          ),
-                                          textAlign: TextAlign.end,
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        countText,
+                                        style: AppText.caption.copyWith(
+                                          color: AppColors.inkMuted,
                                         ),
+                                        textAlign: TextAlign.end,
                                       ),
                                     ],
                                     const SizedBox(width: 6),

@@ -102,4 +102,14 @@ void main() {
     expect(tester.getSize(row.first).height, greaterThanOrEqualTo(60));
     handle.dispose();
   });
+
+  testWidgets('Tagalog trash count stays on a single line at 360 dp and 1.3x', (
+    tester,
+  ) async {
+    await open(tester, trashed: 0, lang: 'tl', textScale: 1.3);
+    expect(tester.takeException(), isNull);
+    final countSize = tester.getSize(find.text('0 dokumento'));
+    // A single line at 15 sp * 1.3x * 1.4 line-height is ~27 dp; 2 lines would be > 50 dp.
+    expect(countSize.height, lessThan(40));
+  });
 }
