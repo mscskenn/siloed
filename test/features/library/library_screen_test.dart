@@ -130,7 +130,13 @@ void main() {
 
   testWidgets('a card shows the place, the date in the active basis and the '
       'total (ruling 7)', (tester) async {
-    await open(tester);
+    await open(
+      tester,
+      seed: () async {
+        await rig.saveSettings(AppSettings(lastBackupMs: rig.h.now));
+        await rig.seedSample();
+      },
+    );
     expect(find.text('Aug 1, 2025'), findsOneWidget);
     expect(find.text('₱1,450.00'), findsOneWidget);
     expect(find.text('₱980.00'), findsOneWidget);
@@ -246,6 +252,7 @@ void main() {
           tester,
           lang: lang,
           seed: () async {
+            await rig.saveSettings(AppSettings(lastBackupMs: rig.h.now));
             await rig.save([
               doc('a', source: 'Alpha Shop', date: ms(2025, 8, 1)),
               doc('b', source: 'Beta Shop', date: ms(2025, 7, 1))
@@ -676,6 +683,7 @@ void main() {
           lang: lang,
           scale: scale,
           seed: () async {
+            await rig.saveSettings(AppSettings(lastBackupMs: rig.h.now));
             await rig.save([
               doc(
                 'a',
@@ -737,6 +745,7 @@ void main() {
           tester,
           lang: lang,
           seed: () async {
+            await rig.saveSettings(AppSettings(lastBackupMs: rig.h.now));
             await rig.save([
               doc('one', source: 'One Photo', date: ms(2025, 8, 5)),
               doc(

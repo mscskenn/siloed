@@ -806,4 +806,112 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get continueToPrint => 'Continue to print';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get backupBody =>
+      'One locked file with every document. Keep it on a USB drive or another computer. It opens only with your master password.';
+
+  @override
+  String get lastBackupNever => 'Last backup: never';
+
+  @override
+  String lastBackupOn(String date) {
+    return 'Last backup: $date';
+  }
+
+  @override
+  String get makeBackup => 'Make a backup now';
+
+  @override
+  String get restoreBackup => 'Restore from a backup';
+
+  @override
+  String get backupTitle => 'Back up your documents';
+
+  @override
+  String get backupSaveToFiles => 'Save to phone or USB';
+
+  @override
+  String get backupShareFile => 'Share backup file';
+
+  @override
+  String get backupWorking => 'Making backup…';
+
+  @override
+  String get backupSaved =>
+      'Backup saved. Keep this file somewhere safe, away from this phone.';
+
+  @override
+  String get backupCancelled => 'No backup was saved.';
+
+  @override
+  String get backupFailed => 'Could not make a backup. Please try again.';
+
+  @override
+  String get backupReminderTitle => 'Time to back up your documents';
+
+  @override
+  String get backupReminderNever =>
+      'You haven\'t made a backup yet. Save a locked copy in case this phone is lost.';
+
+  @override
+  String get backupReminderOverdue =>
+      'It has been over 30 days since your last backup.';
+
+  @override
+  String get backupNow => 'Back up now';
+
+  @override
+  String get backupLater => 'Later';
+
+  @override
+  String get restoreTitle => 'Restore from a backup';
+
+  @override
+  String get restoreIntro =>
+      'Pick a .siloed backup file, then enter the master password or recovery key from that backup.';
+
+  @override
+  String get restorePickFile => 'Choose backup file';
+
+  @override
+  String get restoreChangeFile => 'Choose another file';
+
+  @override
+  String restorePickedFile(String name) {
+    return 'File: $name';
+  }
+
+  @override
+  String get restoreSecretLabel => 'Master password or recovery key';
+
+  @override
+  String get restoreSecretHelper =>
+      'Use the password or recovery key that locked this backup.';
+
+  @override
+  String get restoreAction => 'Restore documents';
+
+  @override
+  String get restoreWorking => 'Restoring documents…';
+
+  @override
+  String get restoreWrongSecret =>
+      'That password or recovery key didn\'t unlock this backup.';
+
+  @override
+  String get restoreCorrupt => 'This file is damaged or not a Siloed backup.';
+
+  @override
+  String get restoreReplaceTitle => 'Replace current documents?';
+
+  @override
+  String get restoreReplaceBody =>
+      'Restoring a backup replaces every document currently on this phone. Documents added after that backup will be lost.';
+
+  @override
+  String get restoreReplaceConfirm => 'Replace and restore';
 }

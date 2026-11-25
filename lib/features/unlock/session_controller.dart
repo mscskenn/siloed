@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/crypto/aead.dart';
 import '../../core/crypto/kdf.dart';
 import '../../core/crypto/key_hierarchy.dart';
+import '../../core/crypto/secure_random.dart';
 import '../../core/crypto/vault_header.dart';
 import '../../core/security/app_lock_controller.dart';
 import '../../core/security/biometric_unlock.dart';
@@ -18,6 +19,8 @@ import '../../core/vault/vault_files.dart';
 import '../../domain/document_repository.dart';
 import '../../domain/models.dart';
 import '../../domain/settings_repository.dart';
+import '../backup/backup_ports.dart' show sweepBackupCache;
+import '../backup/backup_service.dart';
 import '../export/export_ports.dart' show sweepShareCache;
 import '../import/picker_cache.dart';
 import 'unlocked_services.dart';
@@ -163,6 +166,170 @@ class SessionController extends ChangeNotifier {
 
   /// The private cache folder plugins leave short-lived files in (D1).
   Directory get cacheDir => _cacheDir;
+
+  /// Creates a [BackupService] bound to the current unlocked vault, or null
+  /// while locked.
+  BackupService? newBackupService() {
+    final v = vault;
+    final k = dataKey;
+    if (v == null || k == null) return null;
+    return BackupService(
+      vaultRoot: _root,
+      dataKey: k,
+      vault: v,
+      nowMs: _nowMs,
+      runKdf: _runKdf,
+    );
+  }
+
+  /// Restores an encrypted `.siloed` backup file into this app's vault.
+  ///
+  /// - When no vault exists yet (first-run Setup / reinstall), populates the
+  ///   empty vault root and unlocks it.
+  /// - When a vault already exists, requires the current session to be
+  ///   unlocked; verifies the entire backup in a staging folder BEFORE
+  ///   touching the existing vault (so a wrong password or damaged file leaves
+  ///   the current vault and session untouched), then swaps atomically, turns
+  ///   off fingerprint unlock, and opens the restored vault.
+  ///
+  /// Throws [AuthFailure] for a wrong password/recovery key and
+  /// [BackupCorruptException] for a damaged or invalid backup file.
+  Future<void> restoreFromBackup(
+    File backupFile,
+    String masterPasswordOrRecoveryKey, {
+    void Function(double progress)? onProgress,
+  }) => _exclusive(() async {
+    final replacing = hasVault;
+    if (replacing) _requireUnlocked();
+    final epoch = _epoch;
+
+    final sep = Platform.pathSeparator;
+    await _root.parent.create(recursive: true);
+    final hex = secureRandomBytes(8)
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join();
+    final staging = Directory('${_root.parent.path}$sep.siloed_swap_$hex');
+    Directory? backupOld;
+
+    try {
+      // 1. Fully verify and unpack into staging BEFORE modifying _root.
+      final restored = await BackupService.restoreFile(
+        backupFile,
+        masterPasswordOrRecoveryKey,
+        staging,
+        onProgress: onProgress,
+        runKdf: _runKdf,
+      );
+      if (_disposed || epoch != _epoch) return;
+
+      // 2. If replacing an existing vault, stop its background services first.
+      if (replacing) {
+        final oldServices = _services;
+        _services = null;
+        _vault = null;
+        _dataKey = null;
+        _unlockedBy = null;
+        _released = false;
+        if (oldServices != null) {
+          try {
+            await oldServices.close();
+          } catch (e) {
+            debugPrint(
+              'Could not close services before restore (${e.runtimeType})',
+            );
+          }
+        }
+      }
+
+      // 3. Fingerprint keys are device-bound and excluded from backups.
+      await _removeStoredKey();
+      _prefs = _prefs.copyWith(fingerprintEnabled: false);
+      try {
+        await _writePrefs();
+      } catch (e) {
+        debugPrint(
+          'Could not save prefs after restore (${e.runtimeType})',
+        );
+      }
+
+      // 4. Swap staging into _root (with rollback if replacing).
+      await _root.create(recursive: true);
+      if (replacing) {
+        backupOld = Directory('${_root.parent.path}$sep.siloed_old_$hex')
+          ..createSync(recursive: true);
+        _moveVaultParts(_root, backupOld);
+      }
+      try {
+        _moveVaultParts(staging, _root);
+      } catch (_) {
+        if (backupOld != null) {
+          _clearVaultParts(_root);
+          _moveVaultParts(backupOld, _root);
+        }
+        rethrow;
+      }
+
+      if (backupOld != null) {
+        try {
+          backupOld.deleteSync(recursive: true);
+        } catch (_) {}
+        backupOld = null;
+      }
+      try {
+        if (staging.existsSync()) staging.deleteSync(recursive: true);
+      } catch (_) {}
+
+      // 5. Open the restored vault and run standard unlock housekeeping.
+      await _finishUnlock(
+        restored.header,
+        SecretKey(restored.keyBytes),
+        _UnlockedBy.password,
+        epoch,
+      );
+    } finally {
+      try {
+        if (staging.existsSync()) staging.deleteSync(recursive: true);
+      } catch (_) {}
+      if (backupOld != null) {
+        try {
+          if (backupOld.existsSync()) backupOld.deleteSync(recursive: true);
+        } catch (_) {}
+      }
+    }
+  });
+
+  static void _moveVaultParts(Directory from, Directory to) {
+    final sep = Platform.pathSeparator;
+    // Move records and blobs before vault.json so hasVault only flips true
+    // once all encrypted data is in place.
+    for (final name in ['records', 'blobs']) {
+      final src = Directory('${from.path}$sep$name');
+      if (src.existsSync()) {
+        src.renameSync('${to.path}$sep$name');
+      }
+    }
+    final hdr = File('${from.path}${sep}vault.json');
+    if (hdr.existsSync()) {
+      hdr.renameSync('${to.path}${sep}vault.json');
+    }
+  }
+
+  static void _clearVaultParts(Directory dir) {
+    final sep = Platform.pathSeparator;
+    for (final name in ['vault.json', 'records', 'blobs']) {
+      final path = '${dir.path}$sep$name';
+      final type = FileSystemEntity.typeSync(path, followLinks: false);
+      if (type == FileSystemEntityType.file) {
+        try {
+          File(path).deleteSync();
+        } catch (_) {}
+      } else if (type == FileSystemEntityType.directory) {
+        try {
+          Directory(path).deleteSync(recursive: true);
+        } catch (_) {}
+      }
+    }
+  }
 
   /// Runs the file picker (or the camera) without the auto-lock counting the
   /// time spent outside the app. See [AppLockController.duringExternalActivity].
@@ -574,10 +741,11 @@ class SessionController extends ChangeNotifier {
 
   void _clearCache() {
     if (!_cacheDir.existsSync()) return;
-    // Everything the file picker or share sheet left (any file type), then the
+    // Everything the file picker, share sheet, or backup export left, then the
     // extension rule for the rest of the cache.
     sweepPickerCache(_cacheDir);
     sweepShareCache(_cacheDir);
+    sweepBackupCache(_cacheDir);
     for (final e in _cacheDir.listSync(recursive: true, followLinks: false)) {
       if (e is! File) continue;
       final name = e.uri.pathSegments.last;

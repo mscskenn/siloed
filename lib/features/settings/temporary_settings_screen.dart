@@ -2,8 +2,13 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/settings_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../backup/backup_box.dart';
+import '../backup/backup_ports.dart';
+import '../backup/backup_screen.dart';
+import '../backup/restore_screen.dart';
 import '../common/back_button_labeled.dart';
 import '../common/settings_list.dart';
 import '../document_view/trash_screen.dart';
@@ -11,12 +16,17 @@ import '../unlock/session_controller.dart';
 import 'fingerprint_setting.dart';
 
 /// TEMPORARY settings screen (Task 17): the app bar of the final design, the
-/// fingerprint row and, from Task 18, the Trash row. Task 21 replaces it with
-/// the real Settings screen and moves the Trash row there.
+/// fingerprint row, the Backup box (Task 20), and the Trash row (Task 18).
+/// Task 21 replaces it with the real Settings screen and moves these there.
 class TemporarySettingsScreen extends StatefulWidget {
-  const TemporarySettingsScreen({super.key, required this.session});
+  const TemporarySettingsScreen({
+    super.key,
+    required this.session,
+    this.backupPort = const PluginBackupFilePort(),
+  });
 
   final SessionController session;
+  final BackupFilePort backupPort;
 
   @override
   State<TemporarySettingsScreen> createState() =>
@@ -26,6 +36,7 @@ class TemporarySettingsScreen extends StatefulWidget {
 class _TemporarySettingsScreenState extends State<TemporarySettingsScreen> {
   /// How many documents are in the trash, or null until it is read.
   int? _trashCount;
+  int? _lastBackupMs;
 
   bool _alive(Object? services) =>
       mounted &&
@@ -40,14 +51,44 @@ class _TemporarySettingsScreenState extends State<TemporarySettingsScreen> {
 
   Future<void> _readCount() async {
     final services = widget.session.services;
-    if (services == null) return;
+    final vault = widget.session.vault;
+    if (services == null || vault == null) return;
     try {
       final all = await services.docs.loadAll();
+      final settings = await SettingsRepository(vault).load();
       if (!_alive(services)) return;
-      setState(() => _trashCount = all.where((d) => d.isTrashed).length);
+      setState(() {
+        _trashCount = all.where((d) => d.isTrashed).length;
+        _lastBackupMs = settings.lastBackupMs;
+      });
     } catch (e) {
-      debugPrint('Counting the trash failed (${e.runtimeType})');
+      debugPrint('Reading settings summary failed (${e.runtimeType})');
     }
+  }
+
+  Future<void> _openBackup() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => BackupScreen(
+          session: widget.session,
+          backupPort: widget.backupPort,
+        ),
+      ),
+    );
+    if (mounted) await _readCount();
+  }
+
+  Future<void> _openRestore() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => RestoreScreen(
+          session: widget.session,
+          backupPort: widget.backupPort,
+          replacingExisting: true,
+        ),
+      ),
+    );
+    if (mounted) await _readCount();
   }
 
   Future<void> _openTrash() async {
@@ -98,7 +139,13 @@ class _TemporarySettingsScreenState extends State<TemporarySettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     FingerprintSetting(session: widget.session),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 22),
+                    BackupBox(
+                      lastBackupMs: _lastBackupMs,
+                      onMakeBackup: _openBackup,
+                      onRestoreBackup: _openRestore,
+                    ),
+                    const SizedBox(height: 22),
                     SettingsList(
                       children: [
                         Semantics(

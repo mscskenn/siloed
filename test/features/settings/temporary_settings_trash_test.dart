@@ -34,12 +34,12 @@ void main() {
       lang: lang,
       textScale: textScale,
     );
+    final expectedCount = lang == 'en'
+        ? (trashed == 1 ? '1 document' : '$trashed documents')
+        : '$trashed dokumento';
     await waitFor(
       tester,
-      () => find
-          .textContaining(lang == 'en' ? 'document' : 'dokumento')
-          .evaluate()
-          .isNotEmpty,
+      () => find.text(expectedCount).evaluate().isNotEmpty,
     );
     await tester.pumpAndSettle();
   }

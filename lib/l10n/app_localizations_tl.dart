@@ -750,4 +750,113 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get continueToPrint => 'Magpatuloy sa pag-print';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get backupBody =>
+      'Isang naka-lock na file na may lahat ng dokumento. Itago ito sa USB drive o sa ibang computer. Mabubuksan lang ito gamit ang master password mo.';
+
+  @override
+  String get lastBackupNever => 'Huling backup: wala pa';
+
+  @override
+  String lastBackupOn(String date) {
+    return 'Huling backup: $date';
+  }
+
+  @override
+  String get makeBackup => 'Mag-backup ngayon';
+
+  @override
+  String get restoreBackup => 'Ibalik mula sa backup';
+
+  @override
+  String get backupTitle => 'I-backup ang mga dokumento mo';
+
+  @override
+  String get backupSaveToFiles => 'I-save sa telepono o USB';
+
+  @override
+  String get backupShareFile => 'Ibahagi ang backup file';
+
+  @override
+  String get backupWorking => 'Gumagawa ng backup…';
+
+  @override
+  String get backupSaved =>
+      'Na-save na ang backup. Itago ang file na ito sa ligtas na lugar, malayo sa teleponong ito.';
+
+  @override
+  String get backupCancelled => 'Walang na-save na backup.';
+
+  @override
+  String get backupFailed => 'Hindi nakagawa ng backup. Pakisubukan ulit.';
+
+  @override
+  String get backupReminderTitle => 'Oras na para mag-backup';
+
+  @override
+  String get backupReminderNever =>
+      'Wala ka pang backup. Mag-save ng naka-lock na kopya sakaling mawala ang teleponong ito.';
+
+  @override
+  String get backupReminderOverdue =>
+      'Mahigit 30 araw na mula noong huli mong backup.';
+
+  @override
+  String get backupNow => 'Mag-backup ngayon';
+
+  @override
+  String get backupLater => 'Mamaya na';
+
+  @override
+  String get restoreTitle => 'Ibalik mula sa backup';
+
+  @override
+  String get restoreIntro =>
+      'Pumili ng .siloed backup file, saka i-type ang master password o recovery key mula sa backup na iyon.';
+
+  @override
+  String get restorePickFile => 'Pumili ng backup file';
+
+  @override
+  String get restoreChangeFile => 'Pumili ng ibang file';
+
+  @override
+  String restorePickedFile(String name) {
+    return 'File: $name';
+  }
+
+  @override
+  String get restoreSecretLabel => 'Master password o recovery key';
+
+  @override
+  String get restoreSecretHelper =>
+      'Gamitin ang password o recovery key na nag-lock sa backup na ito.';
+
+  @override
+  String get restoreAction => 'Ibalik ang mga dokumento';
+
+  @override
+  String get restoreWorking => 'Ibinabalik ang mga dokumento…';
+
+  @override
+  String get restoreWrongSecret =>
+      'Hindi mabuksan ang backup na ito gamit ang password o recovery key na iyan.';
+
+  @override
+  String get restoreCorrupt =>
+      'Sira ang file na ito o hindi ito Siloed backup.';
+
+  @override
+  String get restoreReplaceTitle => 'Palitan ang mga kasalukuyang dokumento?';
+
+  @override
+  String get restoreReplaceBody =>
+      'Papalitan ng backup ang lahat ng dokumentong nasa teleponong ito ngayon. Mawawala ang mga dokumentong idinagdag pagkatapos ng backup na iyon.';
+
+  @override
+  String get restoreReplaceConfirm => 'Palitan at ibalik';
 }

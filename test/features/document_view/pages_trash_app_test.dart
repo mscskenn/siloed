@@ -87,7 +87,7 @@ void main() {
             tester,
             () => find.text(l.docCount(1)).evaluate().isNotEmpty,
           );
-          await tester.tap(find.text(l.trash));
+          await tapLabel(tester, l.trash);
           await settleView(tester);
           await waitFor(
             tester,

@@ -3,6 +3,7 @@
 import 'dart:typed_data';
 
 import 'package:dockeeper/ai/processing_queue.dart';
+import 'package:dockeeper/domain/models.dart';
 import 'package:dockeeper/features/library/filter_sheet.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
@@ -69,6 +70,9 @@ void main() {
     await tester.runAsync(_loadFonts);
     await tester.runAsync(() async {
       await rig.unlock();
+      // Baseline library golden shows a recently backed-up vault (no overdue
+      // backup reminder banner).
+      await rig.saveSettings(AppSettings(lastBackupMs: rig.h.now));
       final t1 = await rig.blob(_picture(0));
       final t2 = await rig.blob(_picture(1));
       final t3 = await rig.blob(_picture(2));

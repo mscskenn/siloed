@@ -11,6 +11,7 @@ import 'core/security/clipboard_guard.dart';
 import 'core/security/pre_unlock_prefs.dart';
 import 'core/security/screen_guard.dart';
 import 'domain/settings_repository.dart';
+import 'features/backup/backup_ports.dart';
 import 'features/capture/camera_port.dart';
 import 'features/common/activity_scope.dart';
 import 'features/library/library_screen.dart';
@@ -45,6 +46,7 @@ class DocKeeperApp extends StatefulWidget {
     this.queueFactory,
     this.edgeDetectorFactory,
     this.cameraFactory,
+    this.backupPort,
   });
 
   /// The vault folder. Default: `<app support dir>/vault`.
@@ -88,6 +90,10 @@ class DocKeeperApp extends StatefulWidget {
   /// plugin. Tests pass a fake.
   final CameraPortFactory? cameraFactory;
 
+  /// Platform port for saving, sharing, and picking `.siloed` backup files.
+  /// Default (production): native streaming save + share_plus + file_picker.
+  final BackupFilePort? backupPort;
+
   @override
   State<DocKeeperApp> createState() => _DocKeeperAppState();
 }
@@ -101,6 +107,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   Timer? _idleTimer;
   int _autoLockSeconds = _defaultAutoLockSeconds;
   bool _wasUnlocked = false;
+  UnlockedServices? _lastServices;
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _changes = _Changes();
 
@@ -183,20 +190,24 @@ class _DocKeeperAppState extends State<DocKeeperApp>
 
   void _onSession() {
     final session = _session!;
-    if (session.isUnlocked && !_wasUnlocked) {
+    final services = session.services;
+    final switchedVault =
+        session.isUnlocked &&
+        _wasUnlocked &&
+        !identical(services, _lastServices);
+    if ((session.isUnlocked && !_wasUnlocked) || switchedVault) {
       unawaited(_loadAutoLock(session));
     }
-    if (!session.isUnlocked && _wasUnlocked) {
-      // Locked: nothing but the lock screen may stay on top of the home.
+    if ((!session.isUnlocked && _wasUnlocked) || switchedVault) {
+      // Locked or replaced by a restored vault: pop every route over home and
+      // drop decoded pictures and clipboard contents from the old session.
       _navigatorKey.currentState?.popUntil((r) => r.isFirst);
-      // Decoded photos (the Check corners preview and thumbnails) must not
-      // stay in memory after a lock.
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
-      // A text copied from a document does not outlive the lock.
       unawaited(ClipboardGuard.instance.clearNow());
     }
     _wasUnlocked = session.isUnlocked;
+    _lastServices = services;
     _changes.ping();
   }
 
@@ -230,8 +241,13 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   }
 
   Widget _home(SessionController session, AppLockController lock) {
+    final backupPort = widget.backupPort ?? const PluginBackupFilePort();
     if (!session.hasVault) {
-      return SetupFlow(session: session, onFinished: () => setState(() {}));
+      return SetupFlow(
+        session: session,
+        backupPort: backupPort,
+        onFinished: () => setState(() {}),
+      );
     }
     if (session.isUnlocked) {
       return LibraryScreen(
@@ -241,6 +257,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
         session: session,
         picker: widget.filePicker ?? const SystemFilePicker(),
         cameraFactory: widget.cameraFactory ?? SystemCameraPort.new,
+        backupPort: backupPort,
       );
     }
     return UnlockScreen(session: session, lock: lock);

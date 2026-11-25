@@ -4,8 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../backup/backup_ports.dart';
+import '../backup/restore_screen.dart';
 import '../common/labeled_input.dart';
 import '../common/new_password_fields.dart';
+import '../common/plain_text_button.dart';
 import '../common/primary_button.dart';
 import '../common/segmented_choice.dart';
 import '../common/warn_box.dart';
@@ -14,11 +17,18 @@ import 'recovery_key_screen.dart';
 
 /// First-run setup (handoff 6.1): language, master password, hint. Continue
 /// creates the vault; the recovery key screen (step 2) is pushed from inside
-/// that call and decides whether anything is saved.
+/// that call and decides whether anything is saved. Also offers "Restore from
+/// a backup" for reinstall or new-phone recovery.
 class SetupFlow extends StatefulWidget {
-  const SetupFlow({super.key, required this.session, this.onFinished});
+  const SetupFlow({
+    super.key,
+    required this.session,
+    this.backupPort = const PluginBackupFilePort(),
+    this.onFinished,
+  });
 
   final SessionController session;
+  final BackupFilePort backupPort;
 
   /// Called after the vault was created and the user finished step 2, so the
   /// app can re-read the session state.
@@ -184,6 +194,26 @@ class _SetupFlowState extends State<SetupFlow> {
                     PrimaryButton(
                       label: _busy ? l10n.pleaseWait : l10n.continueBtn,
                       onPressed: (_canContinue && !_busy) ? _continue : null,
+                    ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: PlainTextButton(
+                        label: l10n.restoreBackup,
+                        onPressed: _busy
+                            ? null
+                            : () {
+                                Navigator.of(context).push<void>(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => RestoreScreen(
+                                      session: widget.session,
+                                      backupPort: widget.backupPort,
+                                      replacingExisting: false,
+                                      onRestored: widget.onFinished,
+                                    ),
+                                  ),
+                                );
+                              },
+                      ),
                     ),
                   ],
                 ),

@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../backup/backup_ports.dart';
+import '../backup/backup_screen.dart';
 import '../capture/camera_port.dart';
 import '../capture/capture_flow.dart';
 import '../capture/check_page_corners.dart';
@@ -35,6 +37,7 @@ class LibraryScreen extends StatefulWidget {
     required this.session,
     required this.picker,
     required this.cameraFactory,
+    this.backupPort = const PluginBackupFilePort(),
     this.onOpenDocument,
     this.thumbnails,
   });
@@ -42,6 +45,7 @@ class LibraryScreen extends StatefulWidget {
   final SessionController session;
   final FilePickerPort picker;
   final CameraPortFactory cameraFactory;
+  final BackupFilePort backupPort;
 
   /// For tests: called instead of opening the document view, with the id of a
   /// tapped document that does not need its corners checked (or of a document
@@ -143,12 +147,28 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  // Settings holds the Trash: a document brought back there must show again.
+  // Settings holds Backup and Trash: changes made there must show on return.
   Future<void> _openSettings() async {
     _searchFocus.unfocus();
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => TemporarySettingsScreen(session: widget.session),
+        builder: (_) => TemporarySettingsScreen(
+          session: widget.session,
+          backupPort: widget.backupPort,
+        ),
+      ),
+    );
+    if (mounted) await _controller.reload();
+  }
+
+  Future<void> _openBackup() async {
+    _searchFocus.unfocus();
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => BackupScreen(
+          session: widget.session,
+          backupPort: widget.backupPort,
+        ),
       ),
     );
     if (mounted) await _controller.reload();
@@ -351,7 +371,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
           Expanded(
             child: n == 0
                 ? _NoResults(onClear: _clearEverything)
-                : _Grid(controller: c, wide: wide, onOpen: _open),
+                : _Grid(
+                    controller: c,
+                    wide: wide,
+                    onOpen: _open,
+                    backupBanner: c.showBackupReminder
+                        ? _BackupReminderBanner(
+                            hasEverBackedUp: c.hasEverBackedUp,
+                            onBackupNow: _openBackup,
+                            onLater: c.dismissBackupReminder,
+                          )
+                        : null,
+                  ),
           ),
         ],
       ),
@@ -560,20 +591,100 @@ class _ProcessingBar extends StatelessWidget {
   }
 }
 
+class _BackupReminderBanner extends StatelessWidget {
+  const _BackupReminderBanner({
+    required this.hasEverBackedUp,
+    required this.onBackupNow,
+    required this.onLater,
+  });
+
+  final bool hasEverBackedUp;
+  final VoidCallback onBackupNow;
+  final VoidCallback onLater;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.warnBg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 1, right: 8),
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: AppColors.warnInk,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    hasEverBackedUp
+                        ? l10n.backupReminderOverdue
+                        : l10n.backupReminderTitle,
+                    style: AppText.bodyStrong.copyWith(
+                      color: AppColors.warnInk,
+                      fontSize: 15,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 0,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                PlainTextButton(
+                  label: l10n.backupNow,
+                  color: AppColors.greenDark,
+                  fontSize: 15,
+                  onPressed: onBackupNow,
+                ),
+                PlainTextButton(
+                  label: l10n.backupLater,
+                  color: AppColors.warnInk,
+                  fontSize: 15,
+                  onPressed: onLater,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Grid extends StatelessWidget {
   const _Grid({
     required this.controller,
     required this.wide,
     required this.onOpen,
+    this.backupBanner,
   });
 
   final LibraryController controller;
   final bool wide;
   final Future<void> Function(KeeperDocument) onOpen;
+  final Widget? backupBanner;
 
   @override
   Widget build(BuildContext context) {
     final docs = controller.results;
+    final bannerOffset = backupBanner == null ? 0 : 1;
     return LayoutBuilder(
       builder: (context, box) {
         // Two columns on a phone; more on wide screens (about 190 dp each).
@@ -583,8 +694,15 @@ class _Grid extends StatelessWidget {
         final rows = (docs.length + columns - 1) ~/ columns;
         return ListView.builder(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-          itemCount: rows,
-          itemBuilder: (context, row) {
+          itemCount: rows + bannerOffset,
+          itemBuilder: (context, index) {
+            if (bannerOffset == 1 && index == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: backupBanner,
+              );
+            }
+            final row = index - bannerOffset;
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: IntrinsicHeight(

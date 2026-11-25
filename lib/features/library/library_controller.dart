@@ -6,6 +6,7 @@ import '../../ai/processing_queue.dart';
 import '../../domain/library_index.dart';
 import '../../domain/models.dart';
 import '../../domain/settings_repository.dart';
+import '../backup/backup_service.dart' show backupReminderDue;
 import '../unlock/session_controller.dart';
 import '../unlock/unlocked_services.dart';
 import 'thumbnail_cache.dart';
@@ -49,6 +50,8 @@ class LibraryController extends ChangeNotifier {
   List<KeeperDocument>? _docs;
   Map<String, String> _categoryLabels = const {};
   DateBasis _basis = DateBasis.documentDate;
+  int? _lastBackupMs;
+  bool _backupBannerDismissed = false;
   LibraryQuery _query = LibraryQuery();
   List<KeeperDocument> _results = const [];
   bool _loaded = false;
@@ -71,6 +74,25 @@ class LibraryController extends ChangeNotifier {
 
   /// True when the library has no document at all (not only no match).
   bool get isEmpty => _loaded && _index!.search(LibraryQuery()).isEmpty;
+
+  /// True when a backup has ever been created.
+  bool get hasEverBackedUp => _lastBackupMs != null;
+
+  /// True when the library should show the monthly backup reminder banner:
+  /// loaded, at least one document exists, not dismissed for this session, and
+  /// never backed up or >= 30 days since the last backup.
+  bool get showBackupReminder =>
+      _loaded &&
+      !isEmpty &&
+      !_backupBannerDismissed &&
+      backupReminderDue(_lastBackupMs, session.nowMs());
+
+  /// Hides the backup reminder banner until the next unlock.
+  void dismissBackupReminder() {
+    if (_backupBannerDismissed) return;
+    _backupBannerDismissed = true;
+    notifyListeners();
+  }
 
   /// Documents still to read in the background: the waiting ones plus the one
   /// being read.
@@ -201,6 +223,7 @@ class LibraryController extends ChangeNotifier {
       final settings = await SettingsRepository(vault).load();
       if (!_alive(services) || seq != _reloadSeq) return;
       _basis = settings.dateBasis;
+      _lastBackupMs = settings.lastBackupMs;
       _docs = docs;
       _index = LibraryIndex(docs, _basis, categoryLabels: _categoryLabels);
       _results = _index!.search(_query);

@@ -1,5 +1,6 @@
 package com.mscskenn.dockeeper
 
+import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
@@ -16,6 +17,8 @@ import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -24,6 +27,9 @@ import java.util.concurrent.Executors
 // which needs a FragmentActivity.
 class MainActivity : FlutterFragmentActivity() {
     private val heicExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val backupExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private var pendingBackupResult: MethodChannel.Result? = null
+    private var pendingBackupSourcePath: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Screen guard: on by default for every creation of the activity
@@ -124,10 +130,95 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 }
             }
+        // Streamed encrypted backup save via Android's Storage Access Framework
+        // (ACTION_CREATE_DOCUMENT). Streams in 64 KiB chunks so even a 200 MB
+        // backup never allocates the whole file in memory.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BACKUP_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method != "saveFileFromPath") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                if (pendingBackupResult != null) {
+                    result.error("already_active", "Backup save picker is already open", null)
+                    return@setMethodCallHandler
+                }
+                val args = call.arguments as? Map<*, *>
+                val sourcePath = args?.get("sourcePath") as? String
+                val fileName = args?.get("fileName") as? String
+                val mimeType = (args?.get("mimeType") as? String) ?: "application/octet-stream"
+                if (sourcePath.isNullOrEmpty() || fileName.isNullOrEmpty()) {
+                    result.error("bad_args", "saveFileFromPath needs sourcePath and fileName", null)
+                    return@setMethodCallHandler
+                }
+                pendingBackupResult = result
+                pendingBackupSourcePath = sourcePath
+                try {
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = mimeType
+                        putExtra(Intent.EXTRA_TITLE, fileName)
+                    }
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(intent, REQUEST_SAVE_BACKUP)
+                } catch (e: Exception) {
+                    pendingBackupResult = null
+                    pendingBackupSourcePath = null
+                    result.error("picker_failed", e.message, null)
+                }
+            }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != REQUEST_SAVE_BACKUP) {
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val res = pendingBackupResult
+        val srcPath = pendingBackupSourcePath
+        pendingBackupResult = null
+        pendingBackupSourcePath = null
+        if (res == null) return
+
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null || srcPath == null) {
+            res.success(false)
+            return
+        }
+
+        try {
+            backupExecutor.execute {
+                try {
+                    val srcFile = File(srcPath)
+                    FileInputStream(srcFile).use { input ->
+                        val output = contentResolver.openOutputStream(uri, "w")
+                            ?: throw IllegalStateException("Could not open destination")
+                        output.use { out ->
+                            val buf = ByteArray(65536)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n <= 0) break
+                                out.write(buf, 0, n)
+                            }
+                            out.flush()
+                        }
+                    }
+                    runOnUiThread { res.success(true) }
+                } catch (e: Throwable) {
+                    runOnUiThread { res.error("save_failed", e.message, null) }
+                }
+            }
+        } catch (e: Exception) {
+            res.error("save_failed", e.message, null)
+        }
     }
 
     override fun onDestroy() {
+        pendingBackupResult = null
+        pendingBackupSourcePath = null
         heicExecutor.shutdown()
+        backupExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -135,5 +226,7 @@ class MainActivity : FlutterFragmentActivity() {
         private const val CHANNEL = "com.mscskenn.dockeeper/device"
         private const val WINDOW_CHANNEL = "dockeeper/window"
         private const val HEIC_CHANNEL = "dockeeper/heic"
+        private const val BACKUP_CHANNEL = "dockeeper/backup"
+        private const val REQUEST_SAVE_BACKUP = 42801
     }
 }

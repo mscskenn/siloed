@@ -1405,6 +1405,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Continue to print'**
   String get continueToPrint;
+
+  /// Section heading for Backup in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get backup;
+
+  /// Explains what the encrypted backup file is.
+  ///
+  /// In en, this message translates to:
+  /// **'One locked file with every document. Keep it on a USB drive or another computer. It opens only with your master password.'**
+  String get backupBody;
+
+  /// Shown when no backup has ever been created.
+  ///
+  /// In en, this message translates to:
+  /// **'Last backup: never'**
+  String get lastBackupNever;
+
+  /// Shown with the formatted date of the most recent backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Last backup: {date}'**
+  String lastBackupOn(String date);
+
+  /// Button in Settings that opens the Backup screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a backup now'**
+  String get makeBackup;
+
+  /// Button in Settings and Setup that opens the Restore screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from a backup'**
+  String get restoreBackup;
+
+  /// Title of the Backup screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up your documents'**
+  String get backupTitle;
+
+  /// Button that saves the encrypted backup file via Android's file saver.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to phone or USB'**
+  String get backupSaveToFiles;
+
+  /// Button that shares the encrypted backup file via Android's share sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Share backup file'**
+  String get backupShareFile;
+
+  /// Status line while streaming the encrypted backup file.
+  ///
+  /// In en, this message translates to:
+  /// **'Making backup…'**
+  String get backupWorking;
+
+  /// Confirmation message after a backup file is saved or shared.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved. Keep this file somewhere safe, away from this phone.'**
+  String get backupSaved;
+
+  /// Message shown if the user cancels saving or sharing the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'No backup was saved.'**
+  String get backupCancelled;
+
+  /// Error message when creating or saving a backup fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not make a backup. Please try again.'**
+  String get backupFailed;
+
+  /// Heading of the monthly backup reminder banner on the library screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Time to back up your documents'**
+  String get backupReminderTitle;
+
+  /// Body of the backup reminder banner when no backup has been made yet.
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t made a backup yet. Save a locked copy in case this phone is lost.'**
+  String get backupReminderNever;
+
+  /// Body of the backup reminder banner when the last backup is 30+ days old.
+  ///
+  /// In en, this message translates to:
+  /// **'It has been over 30 days since your last backup.'**
+  String get backupReminderOverdue;
+
+  /// Action button on the library backup reminder banner.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up now'**
+  String get backupNow;
+
+  /// Dismisses the library backup reminder banner for the current session.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get backupLater;
+
+  /// Title of the Restore backup screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from a backup'**
+  String get restoreTitle;
+
+  /// Instructions at the top of the Restore screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a .siloed backup file, then enter the master password or recovery key from that backup.'**
+  String get restoreIntro;
+
+  /// Button to open the file picker for a backup file.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose backup file'**
+  String get restorePickFile;
+
+  /// Button to pick a different backup file.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another file'**
+  String get restoreChangeFile;
+
+  /// Shows the name of the chosen backup file.
+  ///
+  /// In en, this message translates to:
+  /// **'File: {name}'**
+  String restorePickedFile(String name);
+
+  /// Label of the password/recovery-key field on the Restore screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password or recovery key'**
+  String get restoreSecretLabel;
+
+  /// Helper under the password/recovery-key field on the Restore screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the password or recovery key that locked this backup.'**
+  String get restoreSecretHelper;
+
+  /// Primary button that starts restoring from the chosen backup file.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore documents'**
+  String get restoreAction;
+
+  /// Status line while verifying and restoring a backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring documents…'**
+  String get restoreWorking;
+
+  /// Error when the password or recovery key is wrong for the backup file.
+  ///
+  /// In en, this message translates to:
+  /// **'That password or recovery key didn\'t unlock this backup.'**
+  String get restoreWrongSecret;
+
+  /// Error when the chosen file is corrupt or not a Siloed backup.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is damaged or not a Siloed backup.'**
+  String get restoreCorrupt;
+
+  /// Confirmation dialog title when restoring over an existing vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace current documents?'**
+  String get restoreReplaceTitle;
+
+  /// Warning explaining that restoring from Settings overwrites the current vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring a backup replaces every document currently on this phone. Documents added after that backup will be lost.'**
+  String get restoreReplaceBody;
+
+  /// Confirm button in the replace-vault warning dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace and restore'**
+  String get restoreReplaceConfirm;
 }
 
 class _AppLocalizationsDelegate

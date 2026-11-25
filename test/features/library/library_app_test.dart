@@ -7,6 +7,8 @@ import 'package:cryptography/cryptography.dart';
 import 'package:dockeeper/app.dart';
 import 'package:dockeeper/core/vault/vault.dart';
 import 'package:dockeeper/domain/document_repository.dart';
+import 'package:dockeeper/domain/models.dart';
+import 'package:dockeeper/domain/settings_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -130,9 +132,9 @@ void main() {
     setWindow(tester);
     await tester.runAsync(() async {
       dataKey = (await h.seed()).dataKey;
-      final repo = DocumentRepository(
-        Vault.open(h.root, dataKey, deviceId: 'check'),
-      );
+      final vault = Vault.open(h.root, dataKey, deviceId: 'check');
+      await SettingsRepository(vault).save(AppSettings(lastBackupMs: h.now));
+      final repo = DocumentRepository(vault);
       await repo.save(doc('f1', date: ms(2025, 8, 1)));
       await repo.save(
         doc('m1', source: 'Mercury Drug', date: ms(2025, 3, 3), total: '120.5'),
