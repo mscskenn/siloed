@@ -10,6 +10,7 @@ import 'core/security/biometric_unlock.dart';
 import 'core/security/clipboard_guard.dart';
 import 'core/security/pre_unlock_prefs.dart';
 import 'core/security/screen_guard.dart';
+import 'domain/models.dart';
 import 'domain/settings_repository.dart';
 import 'features/backup/backup_ports.dart';
 import 'features/capture/camera_port.dart';
@@ -47,6 +48,7 @@ class DocKeeperApp extends StatefulWidget {
     this.edgeDetectorFactory,
     this.cameraFactory,
     this.backupPort,
+    @visibleForTesting this.showDemoMarker,
   });
 
   /// The vault folder. Default: `<app support dir>/vault`.
@@ -94,18 +96,19 @@ class DocKeeperApp extends StatefulWidget {
   /// Default (production): native streaming save + share_plus + file_picker.
   final BackupFilePort? backupPort;
 
+  /// Overrides [ScreenGuard.allowScreenshots] for tests of the DEMO marker.
+  @visibleForTesting
+  final bool? showDemoMarker;
+
   @override
   State<DocKeeperApp> createState() => _DocKeeperAppState();
 }
 
 class _DocKeeperAppState extends State<DocKeeperApp>
     with WidgetsBindingObserver {
-  static const int _defaultAutoLockSeconds = 90;
-
   AppLockController? _lock;
   SessionController? _session;
   Timer? _idleTimer;
-  int _autoLockSeconds = _defaultAutoLockSeconds;
   bool _wasUnlocked = false;
   UnlockedServices? _lastServices;
   final _navigatorKey = GlobalKey<NavigatorState>();
@@ -151,7 +154,8 @@ class _DocKeeperAppState extends State<DocKeeperApp>
     final lock = SessionController.restoreLockController(
       prefs,
       nowMs: _now,
-      autoLockSeconds: () => _autoLockSeconds,
+      autoLockSeconds: () =>
+          _session?.autoLockSeconds ?? AppSettings.defaultAutoLockSeconds,
     );
     final session = SessionController(
       root: root,
@@ -211,13 +215,13 @@ class _DocKeeperAppState extends State<DocKeeperApp>
     _changes.ping();
   }
 
-  /// Until the settings are read, the 90-second default applies.
+  /// Until the settings are read, the 3-minute default applies.
   Future<void> _loadAutoLock(SessionController session) async {
     final vault = session.vault;
     if (vault == null) return;
     try {
       final s = await SettingsRepository(vault, nowMs: _now).load();
-      _autoLockSeconds = s.autoLockSeconds;
+      session.setAutoLockSeconds(s.autoLockSeconds);
     } catch (e) {
       debugPrint('Could not read the auto-lock setting (${e.runtimeType})');
     }
@@ -301,14 +305,58 @@ class _DocKeeperAppState extends State<DocKeeperApp>
       supportedLocales: AppLocalizations.supportedLocales,
       localeResolutionCallback: (device, supported) =>
           resolveLocale(device, null),
-      builder: (context, child) => ActivityScope(
-        onActivity: () => onTouch?.call(),
-        child: Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerDown: (_) => onTouch?.call(),
-          child: child,
-        ),
-      ),
+      builder: (context, child) {
+        final demo = widget.showDemoMarker ?? ScreenGuard.allowScreenshots;
+        Widget body = ActivityScope(
+          onActivity: () => onTouch?.call(),
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) => onTouch?.call(),
+            child: child,
+          ),
+        );
+        if (demo) {
+          body = Stack(
+            children: [
+              body,
+              const Positioned(
+                top: 0,
+                right: 0,
+                child: SafeArea(
+                  child: IgnorePointer(
+                    child: Padding(
+                      padding: EdgeInsets.all(6),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppColors.warnBg,
+                          borderRadius: BorderRadius.all(Radius.circular(6)),
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          child: Text(
+                            'DEMO',
+                            style: TextStyle(
+                              fontFamily: 'AtkinsonHyperlegible',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.warnInk,
+                              decoration: TextDecoration.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+        return body;
+      },
       home: home,
     );
   }

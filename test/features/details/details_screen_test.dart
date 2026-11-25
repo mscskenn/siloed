@@ -615,7 +615,7 @@ void main() {
       await waitFor(tester, () => find.byType(CircularProgressIndicator).evaluate().isEmpty);
       await tester.enterText(find.byType(TextField).first, 'Unsaved Secret');
 
-      rig.h.now += 91000;
+      rig.h.now += 181000;
       await tester.pump(const Duration(seconds: 6));
       await settleView(tester);
       expect(find.text('Locked. Your documents are safe.'), findsOneWidget);

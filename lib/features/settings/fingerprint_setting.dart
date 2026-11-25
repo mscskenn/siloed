@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/security/biometric_unlock.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../common/app_dialog.dart';
 import '../common/labeled_input.dart';
 import '../common/primary_button.dart';
 import '../common/secondary_button.dart';
@@ -15,16 +16,26 @@ import '../unlock/session_controller.dart';
 /// Hidden when the phone cannot do fingerprint unlock and it is off. Turning
 /// it on asks for the master password first; turning it off is immediate.
 class FingerprintSetting extends StatefulWidget {
-  const FingerprintSetting({super.key, required this.session});
+  const FingerprintSetting({
+    super.key,
+    required this.session,
+    this.available,
+  });
 
   final SessionController session;
+
+  /// Optional pre-resolved availability (avoids a second async frame when
+  /// [SettingsScreen] has already checked `session.fingerprintAvailable()`).
+  final bool? available;
 
   @override
   State<FingerprintSetting> createState() => _FingerprintSettingState();
 }
 
 class _FingerprintSettingState extends State<FingerprintSetting> {
-  late final Future<bool> _available = widget.session.fingerprintAvailable();
+  late final Future<bool> _available = widget.available != null
+      ? Future<bool>.value(widget.available!)
+      : widget.session.fingerprintAvailable();
   bool _busy = false;
 
   Future<void> _toggle(bool on) async {
@@ -48,53 +59,63 @@ class _FingerprintSettingState extends State<FingerprintSetting> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (widget.available != null) {
+      return _buildBody(context, l10n, widget.available!);
+    }
     return FutureBuilder<bool>(
       future: _available,
       builder: (context, snapshot) {
         if (!snapshot.hasData) return const SizedBox.shrink();
-        return ListenableBuilder(
-          listenable: widget.session,
-          builder: (context, _) {
-            final on = widget.session.fingerprintEnabled;
-            if (!snapshot.data! && !on) return const SizedBox.shrink();
-            return MergeSemantics(
-              child: Semantics(
-                toggled: on,
-                child: InkWell(
-                  onTap: _busy ? null : () => _toggle(!on),
-                  borderRadius: BorderRadius.circular(12),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 56),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Text(
-                              l10n.fingerprintUnlock,
-                              style: AppText.body,
-                            ),
-                          ),
+        return _buildBody(context, l10n, snapshot.data!);
+      },
+    );
+  }
+
+  Widget _buildBody(BuildContext context, AppLocalizations l10n, bool avail) {
+    return ListenableBuilder(
+      listenable: widget.session,
+      builder: (context, _) {
+        final on = widget.session.fingerprintEnabled;
+        if (!avail && !on) return const SizedBox.shrink();
+        return MergeSemantics(
+          child: Semantics(
+            toggled: on,
+            child: InkWell(
+              onTap: _busy ? null : () => _toggle(!on),
+              borderRadius: BorderRadius.circular(12),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 60),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.fingerprintUnlock,
+                          style: AppText.bodyStrong,
                         ),
-                        const SizedBox(width: 12),
-                        Transform.scale(
-                          scale: 1.2,
-                          child: Switch(
-                            value: on,
-                            onChanged: _busy ? null : _toggle,
-                            activeThumbColor: AppColors.onGreen,
-                            activeTrackColor: AppColors.green,
-                            inactiveThumbColor: AppColors.surface,
-                            inactiveTrackColor: AppColors.borderStrong,
-                          ),
+                      ),
+                      const SizedBox(width: 12),
+                      Transform.scale(
+                        scale: 1.15,
+                        child: Switch(
+                          value: on,
+                          onChanged: _busy ? null : _toggle,
+                          activeThumbColor: AppColors.onGreen,
+                          activeTrackColor: AppColors.green,
+                          inactiveThumbColor: AppColors.surface,
+                          inactiveTrackColor: AppColors.borderStrong,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );
@@ -172,63 +193,35 @@ class _ConfirmPasswordDialogState extends State<_ConfirmPasswordDialog> {
     };
     return PopScope(
       canPop: !_busy,
-      child: Dialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Container(
-                  width: 52,
-                  height: 52,
-                  decoration: const BoxDecoration(
-                    color: AppColors.greenTint,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const ExcludeSemantics(
-                    child: Icon(
-                      Icons.fingerprint_rounded,
-                      size: 26,
-                      color: AppColors.greenDark,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                l10n.fingerprintConfirmTitle,
-                style: AppText.pageTitle.copyWith(fontSize: 25),
-              ),
-              const SizedBox(height: 16),
-              LabeledInput(
-                label: l10n.masterPassword,
-                controller: _password,
-                obscure: true,
-                helper: message,
-                helperStyle: InputHelperStyle.warn,
-                textInputAction: TextInputAction.done,
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _turnOn(),
-              ),
-              const SizedBox(height: 16),
-              PrimaryButton(
-                label: _busy ? l10n.pleaseWait : l10n.turnOn,
-                height: 56,
-                onPressed: (_busy || _password.text.isEmpty) ? null : _turnOn,
-              ),
-              const SizedBox(height: 10),
-              SecondaryButton(
-                label: l10n.cancel,
-                height: 56,
-                onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-              ),
-            ],
+      child: AppDialog(
+        icon: Icons.fingerprint_rounded,
+        iconBackground: AppColors.greenTint,
+        iconColor: AppColors.greenDark,
+        title: l10n.fingerprintConfirmTitle,
+        content: [
+          LabeledInput(
+            label: l10n.masterPassword,
+            controller: _password,
+            obscure: true,
+            helper: message,
+            helperStyle: InputHelperStyle.warn,
+            textInputAction: TextInputAction.done,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _turnOn(),
           ),
-        ),
+        ],
+        actions: [
+          PrimaryButton(
+            label: _busy ? l10n.pleaseWait : l10n.turnOn,
+            height: 56,
+            onPressed: (_busy || _password.text.isEmpty) ? null : _turnOn,
+          ),
+          SecondaryButton(
+            label: l10n.cancel,
+            height: 56,
+            onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          ),
+        ],
       ),
     );
   }

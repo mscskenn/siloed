@@ -120,12 +120,20 @@ void main() {
     }
   });
 
+  Future<void> lockViaButton(WidgetTester tester) async {
+    await tapLabel(tester, 'Lock');
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: find.byType(Dialog), matching: find.text('Lock')),
+    );
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('the right password reaches the documents; Lock returns to the '
       'lock screen; a wrong password does not unlock', (tester) async {
     await pumpApp(tester, locale: const Locale('en'));
     await doSetup(tester);
-    await tapLabel(tester, 'Lock');
-    await tester.pumpAndSettle();
+    await lockViaButton(tester);
     expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
     expect(find.text('Documents'), findsNothing);
 
@@ -144,8 +152,7 @@ void main() {
   testWidgets('the wrong-password counter survives a restart', (tester) async {
     await pumpApp(tester, locale: const Locale('en'));
     await doSetup(tester);
-    await tapLabel(tester, 'Lock');
-    await tester.pumpAndSettle();
+    await lockViaButton(tester);
     for (var i = 0; i < 5; i++) {
       await typeInto(tester, 'Master password', 'wrong password $i');
       await tapLabel(tester, 'Unlock');
@@ -162,8 +169,7 @@ void main() {
       'documents; the new password unlocks after Lock', (tester) async {
     await pumpApp(tester, locale: const Locale('en'));
     final key = await doSetup(tester);
-    await tapLabel(tester, 'Lock');
-    await tester.pumpAndSettle();
+    await lockViaButton(tester);
 
     await tapLabel(tester, 'Forgot it? Use recovery key');
     await tester.pumpAndSettle();
@@ -189,8 +195,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Documents'), findsOneWidget);
 
-    await tapLabel(tester, 'Lock');
-    await tester.pumpAndSettle();
+    await lockViaButton(tester);
     await typeInto(tester, 'Master password', 'a different phrase');
     await tapLabel(tester, 'Unlock');
     await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
@@ -361,6 +366,10 @@ void main() {
       expect(find.text('Documents'), findsOneWidget);
       await tapLabel(tester, 'Lock');
       await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(Dialog), matching: find.text('Lock')),
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
       await typeInto(tester, 'Master password', _pw);
       await tapLabel(tester, 'Unlock');
@@ -402,23 +411,29 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('locks after the default 90 s of inactivity', (tester) async {
+    testWidgets('locks after the default 180 s (3 min) of inactivity and shows idle notice', (tester) async {
       await setupUnlocked(tester);
-      h.now += 89000;
+      h.now += 179000;
       await tick(tester);
       expect(find.text('Documents'), findsOneWidget);
       h.now += 2000;
       await tick(tester);
       expect(find.text(lockedLine), findsOneWidget);
+      expect(
+        find.text(
+          'Siloed locked automatically after being unused to keep your documents safe.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a tap counts as activity', (tester) async {
       await setupUnlocked(tester);
-      h.now += 60000;
+      h.now += 120000;
       await tick(tester);
       await tester.tap(find.text('Documents'));
       await tester.pump();
-      h.now += 60000;
+      h.now += 120000;
       await tick(tester);
       expect(find.text('Documents'), findsOneWidget);
       expect(find.text(lockedLine), findsNothing);
@@ -439,7 +454,7 @@ void main() {
     ) async {
       await setupUnlocked(tester);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      h.now += 91000;
+      h.now += 181000;
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       expect(find.text(lockedLine), findsOneWidget);
@@ -464,10 +479,10 @@ void main() {
       await tapLabel(tester, 'Unlock');
       await waitFor(tester, () => find.text('Documents').evaluate().isNotEmpty);
       await waitIdle(tester);
-      h.now += 91000;
+      h.now += 181000;
       await tick(tester);
       expect(find.text('Documents'), findsOneWidget);
-      h.now += 215000; // 306 s in total
+      h.now += 125000; // 306 s in total
       await tick(tester);
       expect(find.text(lockedLine), findsOneWidget);
     });
@@ -477,7 +492,7 @@ void main() {
     ) async {
       await setupUnlocked(tester);
       await pushOverHome(tester);
-      h.now += 91000;
+      h.now += 181000;
       await tick(tester);
       await tester.pumpAndSettle();
       expect(find.text(lockedLine), findsOneWidget);
@@ -490,7 +505,7 @@ void main() {
       await setupUnlocked(tester);
       await pushOverHome(tester);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      h.now += 91000;
+      h.now += 181000;
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(find.text(lockedLine), findsOneWidget);
@@ -511,7 +526,7 @@ void main() {
       await setupUnlocked(tester);
       await ClipboardGuard.instance.copy('Total 12.50');
       expect(ClipboardGuard.instance.pending, isTrue);
-      h.now += 91000;
+      h.now += 181000;
       await tick(tester);
       await tester.pumpAndSettle();
       expect(find.text(lockedLine), findsOneWidget);
@@ -522,6 +537,42 @@ void main() {
       expect(writes, ['Total 12.50', '']);
       expect(ClipboardGuard.instance.pending, isFalse);
       expect(calls.where((c) => c.method == 'Clipboard.getData'), isEmpty);
+    });
+
+    testWidgets('DEMO marker appears only when showDemoMarker is enabled', (
+      tester,
+    ) async {
+      setWindow(tester);
+      await tester.pumpWidget(
+        DocKeeperApp(
+          key: UniqueKey(),
+          rootDir: h.root,
+          cacheDir: h.cache,
+          nowMs: () => h.now,
+          kdf: fastKdf,
+          runKdf: immediateRunner,
+          locale: const Locale('en'),
+          biometric: h.biometric,
+        ),
+      );
+      await tester.pump();
+      expect(find.text('DEMO'), findsNothing);
+
+      await tester.pumpWidget(
+        DocKeeperApp(
+          key: UniqueKey(),
+          rootDir: h.root,
+          cacheDir: h.cache,
+          nowMs: () => h.now,
+          kdf: fastKdf,
+          runKdf: immediateRunner,
+          locale: const Locale('en'),
+          biometric: h.biometric,
+          showDemoMarker: true,
+        ),
+      );
+      await tester.pump();
+      expect(find.text('DEMO'), findsOneWidget);
     });
 
     testWidgets('typing without any tap counts as activity', (tester) async {

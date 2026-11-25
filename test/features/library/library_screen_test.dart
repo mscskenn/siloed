@@ -611,10 +611,24 @@ void main() {
     expect(find.text('Documents'), findsOneWidget);
   });
 
-  testWidgets('Lock locks at once (ruling 11)', (tester) async {
+  testWidgets('Lock asks for confirmation: Cancel stays unlocked, Lock locks', (
+    tester,
+  ) async {
     await open(tester);
     expect(rig.h.session.isUnlocked, isTrue);
     await tapLabel(tester, 'Lock');
+    await tester.pumpAndSettle();
+    expect(find.text('Lock Siloed?'), findsOneWidget);
+    await tapLabel(tester, 'Cancel');
+    await tester.pumpAndSettle();
+    expect(rig.h.session.isUnlocked, isTrue);
+
+    await tapLabel(tester, 'Lock');
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: find.byType(Dialog), matching: find.text('Lock')),
+    );
+    await tester.pumpAndSettle();
     expect(rig.h.session.isUnlocked, isFalse);
   });
 

@@ -25,6 +25,8 @@ import '../export/export_ports.dart' show sweepShareCache;
 import '../import/picker_cache.dart';
 import 'unlocked_services.dart';
 
+part 'session_fingerprint.dart';
+
 /// The password or recovery key was wrong.
 class WrongSecret implements Exception {
   const WrongSecret();
@@ -107,6 +109,7 @@ class SessionController extends ChangeNotifier {
   // True after fingerprint unlock turned itself off because its key was no
   // longer usable; cleared by the next successful unlock. Memory only.
   bool _fingerprintWasTurnedOff = false;
+  int _autoLockSeconds = AppSettings.defaultAutoLockSeconds;
 
   // Every write of prefs.json goes through [_writePrefs]: one writer at a
   // time, always saving the latest in-memory snapshot.
@@ -338,6 +341,16 @@ class SessionController extends ChangeNotifier {
 
   bool get fingerprintEnabled => _prefs.fingerprintEnabled;
 
+  /// Current auto-lock inactivity timeout in seconds (clamped positive).
+  int get autoLockSeconds => _autoLockSeconds;
+
+  /// Updates the active auto-lock timeout immediately (e.g. from Settings).
+  void setAutoLockSeconds(int seconds) {
+    _autoLockSeconds = seconds <= 0
+        ? AppSettings.defaultAutoLockSeconds
+        : seconds;
+  }
+
   /// True once fingerprint unlock turned itself off (the phone's fingerprints
   /// changed, or the stored key no longer opens this vault) and no unlock has
   /// succeeded since. The lock screen then explains it.
@@ -562,52 +575,16 @@ class SessionController extends ChangeNotifier {
     );
   }
 
-  // ---- Fingerprint -------------------------------------------------------
+  // ---- Fingerprint (implementation in session_fingerprint.dart) ------------
 
   Future<bool> fingerprintAvailable() => _biometric.isAvailable();
 
-  /// Turns fingerprint unlock on. Needs the session to be unlocked and the
-  /// master password: someone holding an unlocked phone with their own finger
-  /// enrolled must not be able to do it. A wrong password is [WrongSecret]
-  /// and is not counted (same as [changePassword]). [FingerprintNotSetUp] and
-  /// [FingerprintCancelled] come from the prompt; the flag then stays off.
-  Future<void> enableFingerprint(String password) => _exclusive(() async {
-    _requireUnlocked();
-    final epoch = _epoch;
-    await _verifiedHeader(password);
-    if (_disposed || epoch != _epoch) return; // locked while checking
-    await _biometric.enable(_dataKey!);
-    if (_disposed || epoch != _epoch) {
-      // Locked while the prompt was open: leave no key and no flag behind.
-      await _removeStoredKey();
-      return;
-    }
-    _prefs = _prefs.copyWith(fingerprintEnabled: true);
-    try {
-      await _writePrefs();
-    } catch (_) {
-      // The flag could not be saved: do not leave a key nobody will ask for.
-      _prefs = _prefs.copyWith(fingerprintEnabled: false);
-      await _removeStoredKey();
-      rethrow;
-    }
-    _notify();
-  });
+  Future<void> enableFingerprint(String password) =>
+      _sessionEnableFingerprint(this, password);
 
-  /// Turns fingerprint unlock off. No password needed; never throws because
-  /// the store is missing or cannot be removed.
-  ///
-  /// Runs inside the same serializer as the other state-changing calls, but
-  /// waits for a running one to finish instead of throwing [SessionBusy]
-  /// (turning it off must always work, and must not be overtaken by an
-  /// enable whose prompt is still open). Inside [unlockWithFingerprint], which
-  /// already holds the serializer, [_disableFingerprintNow] is used instead.
-  Future<void> disableFingerprint() async {
-    while (_busy) {
-      await (_idleSignal ??= Completer<void>()).future;
-    }
-    await _exclusive(_disableFingerprintNow);
-  }
+  Future<void> disableFingerprint() => _sessionDisableFingerprint(this);
+
+  Future<void> unlockWithFingerprint() => _sessionUnlockWithFingerprint(this);
 
   Future<void> _disableFingerprintNow() async {
     await _removeStoredKey();
@@ -627,30 +604,6 @@ class SessionController extends ChangeNotifier {
       debugPrint('Could not remove the fingerprint key (${e.runtimeType})');
     }
   }
-
-  /// Shows the fingerprint prompt and opens the vault with the stored key.
-  /// A cancel or a failed finger leaves the app locked and returns normally.
-  /// Not throttled (Android limits fingerprint tries itself) and never a
-  /// failed password attempt; a success resets the wrong-password counters,
-  /// a cancel, a gone key or a null result leave them alone. When the stored key can no longer open the
-  /// vault, fingerprint unlock is turned off ([fingerprintWasTurnedOff]) and
-  /// the app stays locked.
-  Future<void> unlockWithFingerprint() => _exclusive(() async {
-    final epoch = _epoch;
-    final SecretKey? key;
-    try {
-      key = await _biometric.unlock();
-    } on FingerprintKeyGone {
-      await _turnOffBecauseKeyIsUnusable();
-      return;
-    }
-    if (key == null) return;
-    try {
-      await _unlockWithDataKey(key, epoch);
-    } on WrongSecret {
-      await _turnOffBecauseKeyIsUnusable();
-    }
-  });
 
   Future<void> _turnOffBecauseKeyIsUnusable() async {
     _fingerprintWasTurnedOff = true;
@@ -813,6 +766,27 @@ class SessionController extends ChangeNotifier {
     final rotated = await _rotateIn(_runKdf, header, keyBytes);
     await _files.writeHeader(rotated.header);
     return rotated.recoveryKey;
+  });
+
+  /// Generates a new recovery key after verifying [currentPassword], shows it
+  /// via [confirmRecoveryKey], and writes it to `vault.json` ONLY when the
+  /// user confirms they saved it. Returns true if updated, false if cancelled.
+  Future<bool> rotateRecoveryKeyWithConfirm(
+    String currentPassword, {
+    required Future<bool> Function(String recoveryKeyDisplay)
+    confirmRecoveryKey,
+  }) => _exclusive(() async {
+    _requireUnlocked();
+    final epoch = _epoch;
+    final header = await _verifiedHeader(currentPassword);
+    if (_disposed || epoch != _epoch) return false;
+    final keyBytes = await _dataKey!.extractBytes();
+    final rotated = await _rotateIn(_runKdf, header, keyBytes);
+    if (_disposed || epoch != _epoch) return false;
+    if (!await confirmRecoveryKey(rotated.recoveryKey)) return false;
+    if (_disposed || epoch != _epoch || !isUnlocked) return false;
+    await _files.writeHeader(rotated.header);
+    return true;
   });
 
   // ---- Lock --------------------------------------------------------------

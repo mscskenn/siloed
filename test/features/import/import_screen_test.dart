@@ -266,7 +266,7 @@ void main() {
       tester,
       () => find.text('Separate documents').evaluate().isNotEmpty,
     );
-    h.now += 91 * 1000;
+    h.now += 181 * 1000;
     // The app's idle timer runs on the fake clock; let it fire.
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();

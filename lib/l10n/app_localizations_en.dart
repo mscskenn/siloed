@@ -914,4 +914,130 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreReplaceConfirm => 'Replace and restore';
+
+  @override
+  String get languageHeading => 'Language · Wika';
+
+  @override
+  String get sortHeading => 'Show and sort documents by';
+
+  @override
+  String get sortDateOnDoc => 'Date on the document';
+
+  @override
+  String get sortDateOnDocHelp =>
+      'If a paper has no date, the day it was added is used.';
+
+  @override
+  String get sortDateAdded => 'Date added to the app';
+
+  @override
+  String get security => 'Security';
+
+  @override
+  String get lockAfter => 'Lock when not used for';
+
+  @override
+  String get autoLock30s => '30 seconds';
+
+  @override
+  String get autoLock1m => '1 minute';
+
+  @override
+  String get autoLock3m => '3 minutes';
+
+  @override
+  String get autoLock5m => '5 minutes';
+
+  @override
+  String autoLockCustomSeconds(int seconds) {
+    return '$seconds seconds';
+  }
+
+  @override
+  String get changePassword => 'Change master password';
+
+  @override
+  String get currentPassword => 'Current master password';
+
+  @override
+  String get passwordChanged => 'Master password changed.';
+
+  @override
+  String get printNewKey => 'Print a new recovery key';
+
+  @override
+  String get newKeyIntro =>
+      'Type your master password to make a new recovery key. Once you confirm the new key, your old recovery key will stop working.';
+
+  @override
+  String get recoveryKeyUpdated => 'New recovery key saved.';
+
+  @override
+  String get lockedAutoIdle =>
+      'Siloed locked automatically after being unused to keep your documents safe.';
+
+  @override
+  String get lockConfirmTitle => 'Lock Siloed?';
+
+  @override
+  String get lockConfirmBody =>
+      'You\'ll need your master password to open your documents again.';
+
+  @override
+  String get documentKinds => 'Kinds of documents';
+
+  @override
+  String kindCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kinds',
+      one: '1 kind',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get addKind => 'Add a kind';
+
+  @override
+  String get renameKind => 'Rename';
+
+  @override
+  String get renameKindTitle => 'Rename kind';
+
+  @override
+  String get deleteKind => 'Delete';
+
+  @override
+  String deleteKindTitle(String name) {
+    return 'Delete \"$name\"?';
+  }
+
+  @override
+  String get deleteKindBody => 'No documents use this kind right now.';
+
+  @override
+  String get kindNameLabel => 'Kind name';
+
+  @override
+  String get kindNameEmpty => 'Enter a name.';
+
+  @override
+  String get kindNameDuplicate => 'That kind already exists.';
+
+  @override
+  String kindInUse(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Used by $count documents',
+      one: 'Used by 1 document',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get kindUnused => 'Not used by any document';
 }

@@ -8,6 +8,7 @@ import '../../ai/edge_detector.dart';
 import '../../ai/processing_queue.dart' show isConvexQuadInOrder;
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
+import '../common/app_dialog.dart';
 import '../common/primary_button.dart';
 import '../common/secondary_button.dart';
 import '../import/import_service.dart';
@@ -350,54 +351,22 @@ class _DiscardDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Container(
-                width: 52,
-                height: 52,
-                decoration: const BoxDecoration(
-                  color: AppColors.warnBg,
-                  shape: BoxShape.circle,
-                ),
-                child: const ExcludeSemantics(
-                  child: Icon(
-                    Icons.photo_camera_outlined,
-                    size: 26,
-                    color: AppColors.warnInk,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.discardPhotosTitle(count),
-              style: AppText.pageTitle.copyWith(fontSize: 25),
-            ),
-            const SizedBox(height: 8),
-            Text(l10n.discardPhotosBody, style: AppText.body),
-            const SizedBox(height: 16),
-            PrimaryButton(
-              label: l10n.keepPhotos,
-              height: 56,
-              onPressed: () => Navigator.of(context).pop(false),
-            ),
-            const SizedBox(height: 10),
-            SecondaryButton(
-              label: l10n.throwAway,
-              height: 56,
-              onPressed: () => Navigator.of(context).pop(true),
-            ),
-          ],
+    return AppDialog(
+      icon: Icons.photo_camera_outlined,
+      title: l10n.discardPhotosTitle(count),
+      content: [Text(l10n.discardPhotosBody, style: AppText.body)],
+      actions: [
+        PrimaryButton(
+          label: l10n.keepPhotos,
+          height: 56,
+          onPressed: () => Navigator.of(context).pop(false),
         ),
-      ),
+        SecondaryButton(
+          label: l10n.throwAway,
+          height: 56,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
     );
   }
 }

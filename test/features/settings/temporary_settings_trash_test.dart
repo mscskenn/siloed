@@ -1,7 +1,7 @@
 // Task 18c ruling 35: the Trash row on the temporary settings screen. It
 // shows how many documents are in the trash, opens the Trash screen, and
 // counts again when it comes back. Real vault.
-import 'package:dockeeper/features/settings/temporary_settings_screen.dart';
+import 'package:dockeeper/features/settings/settings_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,7 +30,7 @@ void main() {
     });
     await pumpScreen(
       tester,
-      TemporarySettingsScreen(session: rig.h.session),
+      SettingsScreen(session: rig.h.session),
       lang: lang,
       textScale: textScale,
     );
@@ -50,7 +50,7 @@ void main() {
     await open(tester);
     expect(find.text('Trash'), findsOneWidget);
     expect(find.text('2 documents'), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
   });
 
   testWidgets('with an empty trash it says 0', (tester) async {
@@ -62,7 +62,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    await tester.tap(find.text('Trash'));
+    await tapLabel(tester, 'Trash');
     await tester.pump();
     await waitFor(
       tester,

@@ -2,6 +2,9 @@ import 'package:flutter/widgets.dart';
 
 enum LockState { locked, unlocked }
 
+/// Why the vault is currently locked.
+enum LockReason { initial, manual, inactivity }
+
 /// Decides when the app locks after inactivity and how long the unlock
 /// screen must wait after wrong passwords.
 ///
@@ -21,7 +24,7 @@ class AppLockController extends ChangeNotifier {
     }
   }
 
-  static const int _defaultSeconds = 90;
+  static const int _defaultSeconds = 180;
   static const int _baseDelayMs = 30000;
   static const int _maxDelayMs = 600000;
 
@@ -29,12 +32,16 @@ class AppLockController extends ChangeNotifier {
   final int Function() _autoLockSeconds;
 
   LockState _state = LockState.locked;
+  LockReason _lastLockReason = LockReason.initial;
   int _lastActivityMs = 0;
   int _failedAttempts;
   int? _lastFailureMs;
   int _externalDepth = 0;
 
   LockState get state => _state;
+  LockReason get lastLockReason => _lastLockReason;
+  bool get lockedByInactivity =>
+      _state == LockState.locked && _lastLockReason == LockReason.inactivity;
   int get failedAttempts => _failedAttempts;
   int? get lastFailureMs => _lastFailureMs;
 
@@ -45,11 +52,15 @@ class AppLockController extends ChangeNotifier {
   }
 
   void unlocked() {
+    _lastLockReason = LockReason.initial;
     _lastActivityMs = _nowMs();
     _setState(LockState.unlocked);
   }
 
-  void lock() => _setState(LockState.locked);
+  void lock({LockReason reason = LockReason.manual}) {
+    _lastLockReason = reason;
+    _setState(LockState.locked);
+  }
 
   /// Runs [run] (the file picker or the camera, which take the user out of
   /// the app on purpose). While any such call is running, the inactivity
@@ -66,7 +77,6 @@ class AppLockController extends ChangeNotifier {
     }
   }
 
-
   /// Locks when unlocked and idle for at least the timeout. A clock that
   /// moved backwards counts as expired.
   void checkIdle() {
@@ -76,7 +86,7 @@ class AppLockController extends ChangeNotifier {
     final seconds = configured <= 0 ? _defaultSeconds : configured;
     final elapsed = _nowMs() - _lastActivityMs;
     if (elapsed < 0 || elapsed >= seconds * 1000) {
-      lock();
+      lock(reason: LockReason.inactivity);
     }
   }
 

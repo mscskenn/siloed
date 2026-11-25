@@ -196,8 +196,15 @@ void main() {
         expect(find.text(t.line1), findsOneWidget);
         expect(find.text('Fung\'s Garment'), findsNothing);
 
-        // A lock returns to the lock screen and takes the library down.
+        // A lock asks for confirmation, then returns to the lock screen.
         await tapLabel(tester, t.lockBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.text(t.lockBtn),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.text(t.documents), findsNothing);
         expect(find.byType(TextField), findsOneWidget); // the password box

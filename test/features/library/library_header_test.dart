@@ -118,6 +118,12 @@ void main() {
     await tapLabel(tester, 'Back');
     await tester.pumpAndSettle();
     await tapLabel(tester, 'Lock');
+    await tester.pumpAndSettle();
+    expect(rig.h.session.isUnlocked, isTrue);
+    await tester.tap(
+      find.descendant(of: find.byType(Dialog), matching: find.text('Lock')),
+    );
+    await tester.pumpAndSettle();
     expect(rig.h.session.isUnlocked, isFalse);
   });
 

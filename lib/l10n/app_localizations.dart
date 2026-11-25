@@ -1597,6 +1597,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Replace and restore'**
   String get restoreReplaceConfirm;
+
+  /// Settings heading for language selection; stays bilingual in all languages.
+  ///
+  /// In en, this message translates to:
+  /// **'Language · Wika'**
+  String get languageHeading;
+
+  /// Settings heading for the date basis radio group.
+  ///
+  /// In en, this message translates to:
+  /// **'Show and sort documents by'**
+  String get sortHeading;
+
+  /// Radio option to sort and display documents by the date written on the paper.
+  ///
+  /// In en, this message translates to:
+  /// **'Date on the document'**
+  String get sortDateOnDoc;
+
+  /// Helper under the Date on the document radio option.
+  ///
+  /// In en, this message translates to:
+  /// **'If a paper has no date, the day it was added is used.'**
+  String get sortDateOnDocHelp;
+
+  /// Radio option to sort and display documents by the date added.
+  ///
+  /// In en, this message translates to:
+  /// **'Date added to the app'**
+  String get sortDateAdded;
+
+  /// Settings section heading for security controls.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get security;
+
+  /// Settings row label for auto-lock timeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock when not used for'**
+  String get lockAfter;
+
+  /// Auto-lock option: 30 seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'30 seconds'**
+  String get autoLock30s;
+
+  /// Auto-lock option: 1 minute.
+  ///
+  /// In en, this message translates to:
+  /// **'1 minute'**
+  String get autoLock1m;
+
+  /// Auto-lock option: 3 minutes (default).
+  ///
+  /// In en, this message translates to:
+  /// **'3 minutes'**
+  String get autoLock3m;
+
+  /// Auto-lock option: 5 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'5 minutes'**
+  String get autoLock5m;
+
+  /// Fallback auto-lock label for a non-preset timeout in seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} seconds'**
+  String autoLockCustomSeconds(int seconds);
+
+  /// Settings row and screen title for changing the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Change master password'**
+  String get changePassword;
+
+  /// Input label for the current master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Current master password'**
+  String get currentPassword;
+
+  /// Notice shown in Settings after changing the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password changed.'**
+  String get passwordChanged;
+
+  /// Settings row and screen title for generating a new recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'Print a new recovery key'**
+  String get printNewKey;
+
+  /// Intro text on the first step of Print a new recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your master password to make a new recovery key. Once you confirm the new key, your old recovery key will stop working.'**
+  String get newKeyIntro;
+
+  /// Notice shown in Settings after confirming a new recovery key.
+  ///
+  /// In en, this message translates to:
+  /// **'New recovery key saved.'**
+  String get recoveryKeyUpdated;
+
+  /// Message shown on the Unlock screen after auto-lock triggered due to inactivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Siloed locked automatically after being unused to keep your documents safe.'**
+  String get lockedAutoIdle;
+
+  /// Confirmation dialog title when the user taps Lock in the Library header.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock Siloed?'**
+  String get lockConfirmTitle;
+
+  /// Confirmation dialog body when locking manually.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll need your master password to open your documents again.'**
+  String get lockConfirmBody;
+
+  /// Settings row and screen title for managing document categories.
+  ///
+  /// In en, this message translates to:
+  /// **'Kinds of documents'**
+  String get documentKinds;
+
+  /// Summary count shown on the Kinds of documents row in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 kind} other{{count} kinds}}'**
+  String kindCount(int count);
+
+  /// Button and dialog title for adding a custom document category.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a kind'**
+  String get addKind;
+
+  /// Button that renames a document category.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get renameKind;
+
+  /// Dialog title for renaming a document category.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename kind'**
+  String get renameKindTitle;
+
+  /// Button that deletes an unused document category.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get deleteKind;
+
+  /// Confirmation dialog title for deleting an unused category.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"?'**
+  String deleteKindTitle(String name);
+
+  /// Confirmation dialog body when deleting an unused category.
+  ///
+  /// In en, this message translates to:
+  /// **'No documents use this kind right now.'**
+  String get deleteKindBody;
+
+  /// Input label when adding or renaming a category.
+  ///
+  /// In en, this message translates to:
+  /// **'Kind name'**
+  String get kindNameLabel;
+
+  /// Validation message when category name is blank.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get kindNameEmpty;
+
+  /// Validation message when category name duplicates an existing one.
+  ///
+  /// In en, this message translates to:
+  /// **'That kind already exists.'**
+  String get kindNameDuplicate;
+
+  /// Caption on a category row showing how many documents currently use it.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Used by 1 document} other{Used by {count} documents}}'**
+  String kindInUse(int count);
+
+  /// Caption on a category row when 0 documents use it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used by any document'**
+  String get kindUnused;
 }
 
 class _AppLocalizationsDelegate

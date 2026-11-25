@@ -22,7 +22,7 @@ void main() {
   test('defaults when nothing is stored, and load does not write', () async {
     final s = await repo.load();
     expect(s.dateBasis, DateBasis.documentDate);
-    expect(s.autoLockSeconds, 90);
+    expect(s.autoLockSeconds, 180);
     expect(s.lastBackupMs, isNull);
     expect(s.categories,
         ['receipt', 'bill', 'id', 'warranty', 'school', 'other']);
@@ -55,6 +55,13 @@ void main() {
           deviceId: 'dev-test',
           updatedAtMs: 1,
           body: body));
+
+  test('non-positive autoLockSeconds clamps to default 180 on load', () async {
+    await putBody({'v': 1, 'autoLockSeconds': 0});
+    expect((await repo.load()).autoLockSeconds, 180);
+    await putBody({'v': 1, 'autoLockSeconds': -30});
+    expect((await repo.load()).autoLockSeconds, 180);
+  });
 
   test('unknown enum names fall back to defaults', () async {
     await putBody({

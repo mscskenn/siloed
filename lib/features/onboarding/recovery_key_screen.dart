@@ -29,6 +29,8 @@ class RecoveryKeyScreen extends StatefulWidget {
     required this.onResult,
     this.printer = const PluginPrintPort(),
     this.nowMs,
+    this.backLabel,
+    this.finishLabel,
   });
 
   /// The display form: groups of 4 letters and numbers joined by dashes.
@@ -36,6 +38,8 @@ class RecoveryKeyScreen extends StatefulWidget {
   final void Function(bool finished) onResult;
   final PrintPort printer;
   final int Function()? nowMs;
+  final String? backLabel;
+  final String? finishLabel;
 
   @override
   State<RecoveryKeyScreen> createState() => _RecoveryKeyScreenState();
@@ -161,7 +165,7 @@ class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> {
                     children: [
                       BackButtonLabeled(
                         onPressed: _back,
-                        label: l10n.setupStep2Back,
+                        label: widget.backLabel ?? l10n.setupStep2Back,
                       ),
                       const SizedBox(height: 18),
                       Text(l10n.recoveryTitle, style: AppText.display),
@@ -205,7 +209,7 @@ class _RecoveryKeyScreenState extends State<RecoveryKeyScreen> {
                       ),
                       const SizedBox(height: 18),
                       PrimaryButton(
-                        label: l10n.finishSetup,
+                        label: widget.finishLabel ?? l10n.finishSetup,
                         onPressed: (_saved && _typeBackOk) ? _finish : null,
                       ),
                     ],

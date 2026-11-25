@@ -234,7 +234,7 @@ void main() {
       await shoot(tester, 'en');
       expect(find.text('Check the corners'), findsOneWidget);
       // Normal in-app use again: a long idle time locks.
-      h.now += 91 * 1000;
+      h.now += 181 * 1000;
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
@@ -504,7 +504,7 @@ void main() {
       await pumpApp(tester);
       await openCamera(tester, 'en');
       await shoot(tester, 'en');
-      h.now += 91 * 1000;
+      h.now += 181 * 1000;
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       await settleIo(tester);
@@ -799,7 +799,7 @@ void main() {
 
     final locked = find.text('Locked. Your documents are safe.');
 
-    testWidgets('a camera error screen locks after 91 s', (tester) async {
+    testWidgets('a camera error screen locks after 181 s', (tester) async {
       camera.openError = const CameraProblem(CameraProblemKind.failed, 'cameraNotFound');
       await pumpApp(tester);
       await tapLabel(tester, 'Add document');
@@ -807,11 +807,11 @@ void main() {
       await tapLabel(tester, 'Take a photo');
       await waitFor(tester, () => find.text(l10n('en').cameraError).evaluate().isNotEmpty);
       await tester.pumpAndSettle();
-      await idle(tester, const Duration(seconds: 91));
+      await idle(tester, const Duration(seconds: 181));
       expect(locked, findsOneWidget);
     });
 
-    testWidgets('the denied screen locks after 91 s', (tester) async {
+    testWidgets('the denied screen locks after 181 s', (tester) async {
       camera.openError = const CameraProblem(CameraProblemKind.permissionDenied);
       await pumpApp(tester);
       await tapLabel(tester, 'Add document');
@@ -819,27 +819,27 @@ void main() {
       await tapLabel(tester, 'Take a photo');
       await waitFor(tester, () => find.text('Open settings').evaluate().isNotEmpty);
       await tester.pumpAndSettle();
-      await idle(tester, const Duration(seconds: 91));
+      await idle(tester, const Duration(seconds: 181));
       expect(locked, findsOneWidget);
     });
 
-    testWidgets('a live viewfinder for 10 minutes does not lock; 90 s after the shot does', (tester) async {
+    testWidgets('a live viewfinder for 10 minutes does not lock; 180 s after the shot does', (tester) async {
       camera.shots.add(jpegOf(120, 160));
       await pumpApp(tester);
       await openCamera(tester, 'en');
       await idle(tester, const Duration(minutes: 10));
       expect(find.byKey(const ValueKey('fake-preview')), findsOneWidget);
       await shoot(tester, 'en');
-      await idle(tester, const Duration(seconds: 91));
+      await idle(tester, const Duration(seconds: 181));
       expect(locked, findsOneWidget);
     });
 
-    testWidgets('viewfinder in the background for 120 s locks', (tester) async {
+    testWidgets('viewfinder in the background for 185 s locks', (tester) async {
       await pumpApp(tester);
       await openCamera(tester, 'en');
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump(); // the hold is given back now, before time moves
-      await idle(tester, const Duration(seconds: 120));
+      await idle(tester, const Duration(seconds: 185));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(locked, findsOneWidget);
@@ -886,7 +886,7 @@ void main() {
     final ctx = tester.element(find.byType(Scaffold).first);
     await tester.runAsync(() => precacheImage(MemoryImage(jpegOf(60, 80)), ctx));
     expect(PaintingBinding.instance.imageCache.currentSize, greaterThan(0));
-    h.now += 91 * 1000;
+    h.now += 181 * 1000;
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     expect(find.text('Locked. Your documents are safe.'), findsOneWidget);

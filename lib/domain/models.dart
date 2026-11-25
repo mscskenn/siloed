@@ -191,6 +191,9 @@ Set<String> referencedBlobIds(KeeperDocument d) => {
 
 /// App settings with their defaults.
 class AppSettings {
+  static const int defaultAutoLockSeconds = 180;
+  static const List<int> autoLockOptionsSeconds = [30, 60, 180, 300];
+
   static const List<String> defaultCategories = [
     'receipt',
     'bill',
@@ -207,7 +210,7 @@ class AppSettings {
 
   AppSettings({
     this.dateBasis = DateBasis.documentDate,
-    this.autoLockSeconds = 90,
+    this.autoLockSeconds = defaultAutoLockSeconds,
     this.lastBackupMs,
     List<String>? categories,
   }) : categories = categories ?? List.of(defaultCategories);
@@ -222,7 +225,8 @@ class AppSettings {
 
   /// A missing field takes its default and an unknown enum name
   /// falls back to the default; a field of the wrong type is a
-  /// [FormatException]. Old `languageCode`, `textSize` (removed in
+  /// [FormatException]. Non-positive `autoLockSeconds` clamps to
+  /// [defaultAutoLockSeconds]. Old `languageCode`, `textSize` (removed in
   /// Task 8a) and `biometricEnabled` (removed in Task 9: the fingerprint flag
   /// must be readable before unlock, so it lives in the plain prefs) keys are
   /// ignored.
@@ -233,11 +237,12 @@ class AppSettings {
     if (cats != null && (cats is! List || cats.any((c) => c is! String))) {
       throw const FormatException('categories must be a list of strings');
     }
+    final rawAutoLock = j.containsKey('autoLockSeconds')
+        ? reqInt(j, 'autoLockSeconds')
+        : d.autoLockSeconds;
     return AppSettings(
       dateBasis: _enum(DateBasis.values, j['dateBasis'], d.dateBasis),
-      autoLockSeconds: j.containsKey('autoLockSeconds')
-          ? reqInt(j, 'autoLockSeconds')
-          : d.autoLockSeconds,
+      autoLockSeconds: rawAutoLock <= 0 ? defaultAutoLockSeconds : rawAutoLock,
       lastBackupMs: optInt(j, 'lastBackupMs'),
       categories: cats == null ? null : List<String>.from(cats as List),
     );

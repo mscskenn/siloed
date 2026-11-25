@@ -10,6 +10,7 @@ import '../backup/backup_screen.dart';
 import '../capture/camera_port.dart';
 import '../capture/capture_flow.dart';
 import '../capture/check_page_corners.dart';
+import '../common/app_dialog.dart';
 import '../common/category_label.dart';
 import '../common/plain_text_button.dart';
 import '../common/primary_button.dart';
@@ -18,7 +19,7 @@ import '../document_view/document_screen.dart';
 import '../import/add_document_sheet.dart';
 import '../import/file_picker_port.dart';
 import '../import/import_screen.dart';
-import '../settings/temporary_settings_screen.dart';
+import '../settings/settings_screen.dart';
 import '../unlock/session_controller.dart';
 import 'active_filter_chip.dart';
 import 'doc_card.dart';
@@ -147,18 +148,33 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  // Settings holds Backup and Trash: changes made there must show on return.
+  // Settings holds Backup, Kinds, Sort, and Trash: reload on return.
   Future<void> _openSettings() async {
     _searchFocus.unfocus();
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => TemporarySettingsScreen(
+        builder: (_) => SettingsScreen(
           session: widget.session,
           backupPort: widget.backupPort,
         ),
       ),
     );
     if (mounted) await _controller.reload();
+  }
+
+  Future<void> _confirmLock() async {
+    _searchFocus.unfocus();
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showConfirmDialog(
+      context,
+      icon: Icons.lock_outline_rounded,
+      iconBackground: AppColors.greenTint,
+      iconColor: AppColors.greenDark,
+      title: l10n.lockConfirmTitle,
+      body: l10n.lockConfirmBody,
+      confirmLabel: l10n.lock,
+    );
+    if (confirmed && mounted) widget.session.lock();
   }
 
   Future<void> _openBackup() async {
@@ -211,10 +227,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               children: [
                 _Header(
                   onSettings: _openSettings,
-                  onLock: () {
-                    _searchFocus.unfocus();
-                    widget.session.lock();
-                  },
+                  onLock: () => unawaited(_confirmLock()),
                 ),
                 Expanded(
                   child: wide && showFilters

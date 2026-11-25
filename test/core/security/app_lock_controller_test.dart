@@ -180,23 +180,26 @@ void main() {
       });
     });
 
-    test('autoLockSeconds 0 or negative behaves as 90', () {
+    test('autoLockSeconds 0 or negative behaves as 180 (3 minutes)', () {
       seconds = 0;
       final c = make()..unlocked();
-      now += 89 * 1000;
+      now += 179 * 1000;
       c.checkIdle();
       expect(c.state, LockState.unlocked);
       now += 1000;
       c.checkIdle();
       expect(c.state, LockState.locked);
+      expect(c.lockedByInactivity, isTrue);
       seconds = -5;
       c.unlocked();
-      now += 89 * 1000;
+      expect(c.lockedByInactivity, isFalse);
+      now += 179 * 1000;
       c.checkIdle();
       expect(c.state, LockState.unlocked);
       now += 1000;
       c.checkIdle();
       expect(c.state, LockState.locked);
+      expect(c.lockedByInactivity, isTrue);
     });
 
     test('a timeout change is picked up live', () {

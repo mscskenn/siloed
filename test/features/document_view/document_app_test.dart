@@ -210,7 +210,7 @@ void main() {
       expect(find.text('Edit details'), findsOneWidget);
 
       // Nobody touches the phone: the app locks.
-      rig.h.now += 91000;
+      rig.h.now += 181000;
       await tester.pump(const Duration(seconds: 5));
       await settleView(tester);
       expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
@@ -250,7 +250,7 @@ void main() {
       expect(find.text('Please wait…'), findsOneWidget);
 
       // Nobody touches the phone: the app locks while the turn waits.
-      rig.h.now += 91000;
+      rig.h.now += 181000;
       await tester.pump(const Duration(seconds: 5));
       await settleView(tester);
       expect(find.text('Locked. Your documents are safe.'), findsOneWidget);

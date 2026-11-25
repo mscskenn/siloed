@@ -87,6 +87,7 @@ void main() {
             tester,
             () => find.text(l.docCount(1)).evaluate().isNotEmpty,
           );
+          await tester.pumpAndSettle();
           await tapLabel(tester, l.trash);
           await settleView(tester);
           await waitFor(
@@ -170,7 +171,7 @@ void main() {
 
   group('a lock while a screen of Task 18c is open', () {
     Future<void> expectLocked(WidgetTester tester) async {
-      rig.h.now += 91000;
+      rig.h.now += 181000;
       await tester.pump(const Duration(seconds: 5));
       await settleView(tester);
       expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
@@ -228,7 +229,8 @@ void main() {
       });
       await tester.tap(find.text('Settings'));
       await settleView(tester);
-      await tester.tap(find.text('Trash'));
+      await tester.pumpAndSettle();
+      await tapLabel(tester, 'Trash');
       await settleView(tester);
       await waitFor(
         tester,

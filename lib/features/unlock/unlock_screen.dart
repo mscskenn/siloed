@@ -177,6 +177,10 @@ class _UnlockScreenState extends State<UnlockScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const _Header(),
+                        if (widget.lock.lockedByInactivity) ...[
+                          const SizedBox(height: 16),
+                          InfoBox(child: Text(l10n.lockedAutoIdle)),
+                        ],
                         if (widget.session.fingerprintWasTurnedOff) ...[
                           const SizedBox(height: 20),
                           InfoBox(child: Text(l10n.fingerprintChanged)),

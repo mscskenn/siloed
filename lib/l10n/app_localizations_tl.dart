@@ -859,4 +859,119 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get restoreReplaceConfirm => 'Palitan at ibalik';
+
+  @override
+  String get languageHeading => 'Language · Wika';
+
+  @override
+  String get sortHeading => 'Ipakita at ayusin ang mga dokumento ayon sa';
+
+  @override
+  String get sortDateOnDoc => 'Petsa sa dokumento';
+
+  @override
+  String get sortDateOnDocHelp =>
+      'Kung walang petsa ang papel, ang araw ng pagdagdag ang gagamitin.';
+
+  @override
+  String get sortDateAdded => 'Petsa ng pagdagdag sa app';
+
+  @override
+  String get security => 'Seguridad';
+
+  @override
+  String get lockAfter => 'I-lock kapag hindi ginamit nang';
+
+  @override
+  String get autoLock30s => '30 segundo';
+
+  @override
+  String get autoLock1m => '1 minuto';
+
+  @override
+  String get autoLock3m => '3 minuto';
+
+  @override
+  String get autoLock5m => '5 minuto';
+
+  @override
+  String autoLockCustomSeconds(int seconds) {
+    return '$seconds segundo';
+  }
+
+  @override
+  String get changePassword => 'Palitan ang master password';
+
+  @override
+  String get currentPassword => 'Kasalukuyang master password';
+
+  @override
+  String get passwordChanged => 'Napalitan na ang master password.';
+
+  @override
+  String get printNewKey => 'Mag-print ng bagong recovery key';
+
+  @override
+  String get newKeyIntro =>
+      'I-type ang master password mo para gumawa ng bagong recovery key. Kapag nakumpirma mo na ang bagong key, hindi na gagana ang luma.';
+
+  @override
+  String get recoveryKeyUpdated => 'Na-save na ang bagong recovery key.';
+
+  @override
+  String get lockedAutoIdle =>
+      'Kusang nag-lock ang Siloed dahil hindi ito nagamit para manatiling ligtas ang mga dokumento mo.';
+
+  @override
+  String get lockConfirmTitle => 'I-lock ang Siloed?';
+
+  @override
+  String get lockConfirmBody =>
+      'Kakailanganin mo ang master password mo para mabuksan ulit ang mga dokumento mo.';
+
+  @override
+  String get documentKinds => 'Mga uri ng dokumento';
+
+  @override
+  String kindCount(int count) {
+    return '$count uri';
+  }
+
+  @override
+  String get addKind => 'Magdagdag ng uri';
+
+  @override
+  String get renameKind => 'Palitan ang pangalan';
+
+  @override
+  String get renameKindTitle => 'Palitan ang pangalan ng uri';
+
+  @override
+  String get deleteKind => 'Burahin';
+
+  @override
+  String deleteKindTitle(String name) {
+    return 'Burahin ang \"$name\"?';
+  }
+
+  @override
+  String get deleteKindBody =>
+      'Walang dokumentong gumagamit ng uring ito ngayon.';
+
+  @override
+  String get kindNameLabel => 'Pangalan ng uri';
+
+  @override
+  String get kindNameEmpty => 'Maglagay ng pangalan.';
+
+  @override
+  String get kindNameDuplicate => 'May ganyang uri na.';
+
+  @override
+  String kindInUse(int count) {
+    return 'Ginagamit sa $count dokumento';
+  }
+
+  @override
+  String get kindUnused => 'Hindi ginagamit sa kahit anong dokumento';
 }
