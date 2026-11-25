@@ -11,12 +11,12 @@
 
 | # | Check | Status | Notes |
 |---|---|---|---|
-| 0.1 | `flutter analyze lib test integration_test` = 0 issues | PENDING | |
-| 0.2 | `flutter test --exclude-tags release,device` = all pass, 0 fail | PENDING | |
-| 0.3 | Signed arm64 release APK built (`flutter build apk --release --target-platform android-arm64`) | PENDING | Requires `android/key.properties` |
-| 0.4 | `flutter test --tags release test/release/manifest_test.dart` — **BOTH** tests RUN (0 skipped) & PASS (CAMERA present; no INTERNET / ACCESS_NETWORK_STATE / RECORD_AUDIO / storage; `allowBackup="false"`; `dataExtractionRules` present; `minSdkVersion="24"`; not debuggable) | PENDING | |
-| 0.5 | `lib/arm64-v8a/libdartcv.so` inside `app-release.apk` is ~9.46 MB (dartcv keep-list check) and only `arm64-v8a` ABI is packaged | PENDING | |
-| 0.6 | Release keystore (`.jks`) + passwords backed up safely outside the laptop | PENDING | |
+| 0.1 | `flutter analyze lib test integration_test` = 0 issues | **PASS** | Verified 2026-11-26 |
+| 0.2 | `flutter test --exclude-tags release,device` = all pass, 0 fail | **PASS** | 1,229 passed, 0 failed |
+| 0.3 | Signed arm64 release APK built (`flutter build apk --release --target-platform android-arm64`) | **PASS** | `app-release.apk` = 150.6 MB, signed with `CN=Siloed, OU=Siloed, O=Personal, C=PH` (`e48464c3...`) |
+| 0.4 | `flutter test --tags release test/release/manifest_test.dart` — **BOTH** tests RUN (0 skipped) & PASS (CAMERA present; no INTERNET / ACCESS_NETWORK_STATE / RECORD_AUDIO / storage; `allowBackup="false"`; `dataExtractionRules` present; `minSdkVersion="24"`; not debuggable) | **PASS** | `+2: All tests passed!` (0 skipped) |
+| 0.5 | `lib/arm64-v8a/libdartcv.so` inside `app-release.apk` is ~9.46 MB (dartcv keep-list check) and only `arm64-v8a` ABI is packaged | **PASS** | `libdartcv.so` = 9,459,824 B; `arm64-v8a` only; DocAligner `.onnx` = 83,084,930 B |
+| 0.6 | Release keystore (`.jks`) + passwords backed up safely outside the laptop | PENDING | Copy `C:\Users\Kenn\siloed-release.jks` + password to a safe backup (USB/password manager) |
 
 ---
 

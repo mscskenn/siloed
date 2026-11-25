@@ -45,9 +45,10 @@ android {
 
     buildTypes {
         release {
-            // Release builds target arm64-v8a only (HONOR X9c); avoids ~55 MB
-            // of unused x86_64/armeabi-v7a native libraries (spike row 6).
+            // Release builds target arm64-v8a only (HONOR X9c); avoids ~73 MB
+            // of unused x86_64/armeabi-v7a AAR native libraries (spike row 6).
             ndk {
+                abiFilters.clear()
                 abiFilters += "arm64-v8a"
             }
             if (hasReleaseKeystore) {
@@ -55,6 +56,20 @@ android {
             }
             // Task 12 & 13: keep ONNX Runtime JNI classes & ignore optional ML Kit languages.
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    // AGP 9 still packages transitive AAR JNI libs for other ABIs unless
+    // excluded explicitly; strip non-arm64 ABIs for release builds only so
+    // x86_64 emulator debug builds keep working.
+    val isReleaseBuild = gradle.startParameter.taskNames.any {
+        it.contains("Release", ignoreCase = true)
+    }
+    if (isReleaseBuild) {
+        packaging {
+            jniLibs {
+                excludes += setOf("lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**")
+            }
         }
     }
 }
