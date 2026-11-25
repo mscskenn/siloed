@@ -283,5 +283,9 @@
   "kindNameEmpty": "Maglagay ng pangalan.",
   "kindNameDuplicate": "May ganyang uri na.",
   "kindInUse": "Ginagamit sa {count} dokumento",
-  "kindUnused": "Hindi ginagamit sa kahit anong dokumento"
+  "kindUnused": "Hindi ginagamit sa kahit anong dokumento",
+  "textSizeHeading": "Laki ng teksto",
+  "textSizeNormal": "Normal",
+  "textSizeLarge": "Malaki",
+  "textSizeHelper": "Karaniwan ay 1.0×. Mas malaki ang mga salita sa Malaki (1.3×)."
 }

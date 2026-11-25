@@ -823,5 +823,13 @@
     "placeholders": { "count": { "type": "int" } }
   },
   "kindUnused": "Not used by any document",
-  "@kindUnused": { "description": "Caption on a category row when 0 documents use it." }
+  "@kindUnused": { "description": "Caption on a category row when 0 documents use it." },
+  "textSizeHeading": "Text size",
+  "@textSizeHeading": { "description": "Settings section heading for Normal (1.0x) vs Large (1.3x) text size." },
+  "textSizeNormal": "Normal",
+  "@textSizeNormal": { "description": "Segmented option for normal 1.0x text size." },
+  "textSizeLarge": "Large",
+  "@textSizeLarge": { "description": "Segmented option for larger 1.3x text size." },
+  "textSizeHelper": "Normal is 1.0×. Large makes words bigger (1.3×).",
+  "@textSizeHelper": { "description": "Helper caption under the Text size switch in Settings." }
 }

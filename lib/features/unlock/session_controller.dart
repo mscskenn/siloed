@@ -341,6 +341,9 @@ class SessionController extends ChangeNotifier {
 
   bool get fingerprintEnabled => _prefs.fingerprintEnabled;
 
+  /// Whether the user chose Large text (1.3x) in Settings; false = Normal (1.0x).
+  bool get largeText => _prefs.largeText;
+
   /// Current auto-lock inactivity timeout in seconds (clamped positive).
   int get autoLockSeconds => _autoLockSeconds;
 
@@ -419,11 +422,21 @@ class SessionController extends ChangeNotifier {
   }
 
   Future<void> setLanguage(String? code) async {
+    if (code != null && code != 'en' && code != 'tl') {
+      throw ArgumentError.value(code, 'code', 'must be en, tl, or null');
+    }
     _prefs = code == null
         ? _prefs.copyWith(clearLanguage: true)
         : _prefs.copyWith(languageCode: code);
     await _writePrefs();
-    notifyListeners();
+    _notify();
+  }
+
+  Future<void> setLargeText(bool value) async {
+    if (_prefs.largeText == value) return;
+    _prefs = _prefs.copyWith(largeText: value);
+    await _writePrefs();
+    _notify();
   }
 
   // ---- Create ------------------------------------------------------------
@@ -638,6 +651,8 @@ class SessionController extends ChangeNotifier {
     // wrong-password counters.
     _lock.recordSuccess();
     await _persistCounters();
+    // Locked (or disposed) while the KDF ran: skip housekeeping and drop key.
+    if (_disposed || epoch != _epoch) return;
     final vault = Vault.open(_root, dataKey, deviceId: header.deviceId);
     // Before reporting unlocked, so no screen can restore a document while it
     // is being purged.
@@ -753,7 +768,9 @@ class SessionController extends ChangeNotifier {
 
   Future<void> _rewrap(VaultHeader header, String newPassword) async {
     KeyHierarchy.validateNewPassword(newPassword, hint: header.hint);
-    final keyBytes = await _dataKey!.extractBytes();
+    final key = dataKey;
+    if (key == null) throw StateError('The vault is locked');
+    final keyBytes = await key.extractBytes();
     final updated = await _rewrapIn(_runKdf, header, keyBytes, newPassword);
     await _files.writeHeader(updated);
   }
@@ -762,7 +779,9 @@ class SessionController extends ChangeNotifier {
   Future<String> newRecoveryKey(String currentPassword) => _exclusive(() async {
     _requireUnlocked();
     final header = await _verifiedHeader(currentPassword);
-    final keyBytes = await _dataKey!.extractBytes();
+    final key = dataKey;
+    if (key == null) throw StateError('The vault is locked');
+    final keyBytes = await key.extractBytes();
     final rotated = await _rotateIn(_runKdf, header, keyBytes);
     await _files.writeHeader(rotated.header);
     return rotated.recoveryKey;
@@ -780,7 +799,9 @@ class SessionController extends ChangeNotifier {
     final epoch = _epoch;
     final header = await _verifiedHeader(currentPassword);
     if (_disposed || epoch != _epoch) return false;
-    final keyBytes = await _dataKey!.extractBytes();
+    final key = dataKey;
+    if (key == null) return false;
+    final keyBytes = await key.extractBytes();
     final rotated = await _rotateIn(_runKdf, header, keyBytes);
     if (_disposed || epoch != _epoch) return false;
     if (!await confirmRecoveryKey(rotated.recoveryKey)) return false;

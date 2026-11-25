@@ -1801,6 +1801,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not used by any document'**
   String get kindUnused;
+
+  /// Settings section heading for Normal (1.0x) vs Large (1.3x) text size.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get textSizeHeading;
+
+  /// Segmented option for normal 1.0x text size.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get textSizeNormal;
+
+  /// Segmented option for larger 1.3x text size.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get textSizeLarge;
+
+  /// Helper caption under the Text size switch in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal is 1.0×. Large makes words bigger (1.3×).'**
+  String get textSizeHelper;
 }
 
 class _AppLocalizationsDelegate

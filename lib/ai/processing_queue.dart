@@ -246,16 +246,17 @@ class ProcessingQueue {
     await job.done.future;
   }
 
-  /// Stops taking jobs, drops the pending ones (a dropped reprocessPage fails with QueueClosedException; a
-  /// dropped document job just completes), and waits for the running one. Call before the
-  /// vault key is dropped. A second call is fine.
+  /// Stops taking jobs, drops the pending ones (a dropped reprocessPage or
+  /// rotatePage fails with QueueClosedException; a dropped document job just
+  /// completes), and waits for the running one. Call before the vault key is
+  /// dropped. A second call is fine.
   Future<void> close() async {
     _closed = true;
     final dropped = _jobs.toList();
     _jobs.clear();
     for (final j in dropped) {
       if (j.done.isCompleted) continue;
-      // Only a caller of reprocessPage listens; a document job has no listener.
+      // Only callers of reprocessPage / rotatePage listen; document jobs do not.
       if (j.pageOriginalBlobId != null) {
         j.done.completeError(const QueueClosedException());
       } else {

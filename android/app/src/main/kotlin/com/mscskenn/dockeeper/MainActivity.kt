@@ -113,21 +113,25 @@ class MainActivity : FlutterFragmentActivity() {
                     result.error("unsupported", "HEIC needs Android 9 or newer", null)
                     return@setMethodCallHandler
                 }
-                heicExecutor.execute {
-                    try {
-                        val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
-                        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
-                            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                try {
+                    heicExecutor.execute {
+                        try {
+                            val source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
+                            val bitmap = ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                            }
+                            val out = ByteArrayOutputStream()
+                            val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                            bitmap.recycle()
+                            if (!ok) throw IllegalStateException("JPEG encoding failed")
+                            val jpeg = out.toByteArray()
+                            runOnUiThread { result.success(jpeg) }
+                        } catch (e: Throwable) {
+                            runOnUiThread { result.error("decode_failed", e.message, null) }
                         }
-                        val out = ByteArrayOutputStream()
-                        val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
-                        bitmap.recycle()
-                        if (!ok) throw IllegalStateException("JPEG encoding failed")
-                        val jpeg = out.toByteArray()
-                        runOnUiThread { result.success(jpeg) }
-                    } catch (e: Throwable) {
-                        runOnUiThread { result.error("decode_failed", e.message, null) }
                     }
+                } catch (e: Exception) {
+                    result.error("decode_failed", e.message, null)
                 }
             }
         // Streamed encrypted backup save via Android's Storage Access Framework

@@ -10,12 +10,12 @@ All device numbers were measured on the real phone in airplane mode with Wi-Fi o
 |---|---|
 | Phone | HONOR X9c, model BRP-NX1, Android 16 (API 36), arm64, about 12 GB RAM. John's father has the same model. |
 | Google Play services | Present on this phone (so ML Kit without GMS was not tested). |
-| Laptop | Windows 11, 8 GB RAM, Flutter 3.50.1 (Dart 3.14), AGP 9.3.1 |
+| Laptop | Windows 11, 16 GB RAM (upgraded from 8 GB during Task 15), Flutter 3.50.1 (Dart 3.14), AGP 9.3.1 |
 | CMake | SDK `cmake;3.22.1` (with Ninja 1.10.2), found automatically by the opencv_dart build hook. `sdkmanager` install of cmake 4.1.2 fails with "Failed to connect to remote repository" on this machine. |
 | NDK | 28.2.13676358 (installed by hand, see CLAUDE.md) |
 | JDK | Only JDK 25 (Android Studio JBR) is installed. biometric_storage needs JDK 17, so the spike used the foojay toolchain resolver in `settings.gradle.kts` to auto-download JDK 17. `JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr` (JDK 25, Android Studio's bundled JBR). It is used by apkanalyzer, sdkmanager and Gradle; the root app's `test/release/manifest_test.dart` falls back to it. |
-| Host tests | Only pure Dart and `cryptography` run on the laptop. Visual Studio C++ tools are not installed. |
-| First OpenCV build | About 20 min per build mode (compiled from source), RAM-heavy on 8 GB. |
+| Host tests | Pure Dart, `cryptography`, `opencv_dart`, and `pdfrx` all run on the laptop after Visual Studio C++ Build Tools were installed on 2026-11-21 (R4 amended). Only `flutter_onnxruntime`, ML Kit OCR, camera, and Keystore biometrics are device-only. |
+| First OpenCV build | About 20 min per build mode when first compiled from source. |
 
 ## Fixtures
 
@@ -32,7 +32,10 @@ All device numbers were measured on the real phone in airplane mode with Wi-Fi o
 | google_mlkit_text_recognition (+ google_mlkit_commons 1.0.3) | 1.0.3 | MIT wrapper. Native SDK `com.google.mlkit:text-recognition:16.0.1` is under Google's ML Kit terms (free, not open source). |
 | pdfrx (pdfrx_engine 0.9.6, pdfium_dart 0.4.4, pdfium_flutter 0.4.4) | 3.1.0 | MIT (PDFium binary BSD-3/Apache-2.0) |
 | pdf | 3.13.1 | Apache-2.0 |
-| camera (camera_android_camerax 0.7.6+1) | 0.12.2 | BSD-3 |
+| printing | 5.15.1 | Apache-2.0 (added Task 19) |
+| share_plus | 12.0.2 | BSD-3 (added Task 19) |
+| file_picker | 10.3.10 | MIT (added Task 15) |
+| camera (camera_android_camerax 0.7.6+2) | 0.12.2 | BSD-3 |
 | crypto | 3.0.8 | BSD-3 |
 | flutter_onnxruntime (ONNX Runtime Android 1.28.0) | 1.9.0 | MIT (masic.ai; ONNX Runtime MIT) |
 | tflite_flutter | 0.12.1 | Apache-2.0. **Not used by the app** (only M-LSD needed it). |
@@ -189,15 +192,15 @@ Decision (John): decode HEIC through Android `ImageDecoder` (API 28+) before cle
 
 ### Host-test viability (Windows laptop, `flutter test`)
 
-| Package | Result |
-|---|---|
-| cryptography (AES-GCM + Argon2id 1024 KiB) | **PASS** (pure Dart) |
-| opencv_dart | **FAIL** (needs Visual Studio C++ tools and a CMake) |
-| tflite_flutter | **FAIL** (`libtensorflowlite_c-win.dll` not found). Irrelevant now, the app does not use it. |
-| pdfrx | **FAIL**: any `flutter test` in a project that depends on pdfrx fails (pdfium hook needs a C compiler) |
-| flutter_onnxruntime | Not probed. Assume device-only, like the other native packages (ruling R4). |
+> **Update (2026-11-21, R4 amended):** The table below records the initial Task 1 spike before Visual Studio C++ tools were installed. After installing Visual Studio C++ Build Tools, `opencv_dart` and `pdfrx` both build and pass in `flutter test` on the Windows laptop; only `flutter_onnxruntime`, ML Kit OCR, camera, and Keystore biometrics remain device-only.
 
-Rule (ruling R4): tests of native packages (opencv_dart, pdfrx, onnxruntime) run on the phone as integration tests. Only pure Dart and `cryptography` are host tests.
+| Package | Initial Task 1 result | Current (with VS C++ tools) |
+|---|---|---|
+| cryptography (AES-GCM + Argon2id 1024 KiB) | **PASS** (pure Dart) | **PASS** |
+| opencv_dart | FAIL (needed VS C++ tools) | **PASS** |
+| pdfrx | FAIL (pdfium hook needed C compiler) | **PASS** |
+| tflite_flutter | FAIL (`libtensorflowlite_c-win.dll` not found) | Unused (dropped) |
+| flutter_onnxruntime | Device-only | Device-only |
 
 ## Release manifest and size (committed spike, release, debug-signed)
 
@@ -241,6 +244,7 @@ Rule (ruling R4): tests of native packages (opencv_dart, pdfrx, onnxruntime) run
 | 29 | Export / Print / Share a copy (Task 19) | Pinned `printing 5.15.1` and `share_plus 12.0.2` alongside `pdf 3.13.1`. Document view has a compact fixed bottom bar (`Print` + `Share a copy`, 48 dp tall, 15 sp text, 8/10 vertical padding; `Print` hidden for non-image/non-PDF files) and `RecoveryKeyScreen` has `Print key` (one-page in-memory PDF). When printing rotated original photos, the PDF page transform applies EXIF + `quarterTurns` with zero pixel changes to the stored JPEG bytes (John, 2026-11-25). Share temp files live under `<cache>/share_export/` and `share_plus` also copies into `<cache>/share_plus/` on Android; both folders are cleared in `try/finally` and swept on unlock (D1). | 19 |
 | 30 | Encrypted backup save via `file_picker.saveFile` (plan Task 20) | `file_picker 10.3.10`'s `saveFile` on Android requires passing the entire `Uint8List` in memory over the platform channel, which violates the 200 MB streaming / <50 MB memory bound. Added a streaming `ACTION_CREATE_DOCUMENT` method channel (`dockeeper/backup`, `saveFileFromPath`) in `MainActivity.kt` that copies the encrypted `.siloed` file in 64 KiB chunks to the chosen destination (phone storage or USB drive). Short-lived `.siloed` ciphertext files live under `<cache>/backup_export/`, deleted in `try/finally` and swept on unlock (zero plaintext). | 20 |
 | 31 | Auto-lock default 90 s (plan) / 30 s, 1 m, 5 m (handoff); direct Lock tap | Default auto-lock is **3 minutes** (180 s), with picker choices **30 seconds, 1 minute, 3 minutes, 5 minutes**; locking due to inactivity shows an explanatory notice on the Unlock screen; tapping **Lock** / **I-lock** asks for confirmation first to prevent accidental locking; Settings includes a **Kinds of documents** row to add, rename, and delete unused categories (John, 2026-11-26). | 21 |
+| 32 | Follow phone locale and system text scale on fresh start (Tasks 2, 8a) | On release, Siloed always starts in **English (`en`)** at **1.0×** text size (`Normal`), with an in-app **Text size** switch in Settings (**Normal** 1.0× / **Large** 1.3×) persisted in `prefs.json` so Unlock and all screens reflect the choice immediately and across restarts (John, 2026-11-26). | 22 |
 
 Not needed by the app: `tflite_flutter` (and the Gradle JVM-target workaround it needed), `androidx.heifwriter`.
 
@@ -250,18 +254,17 @@ Rule: decrypted data is never written to disk, except private, short-lived cache
 
 | Plugin | Writes a cache file? |
 |---|---|
-| camera | **Yes** (temp JPEG `<cache>/CAP<n>.jpg` in the private cache root; the app deletes it right after reading, in a `finally`, also when the read fails; the unlock sweep removes any leftover; debug lines print the file COUNT before and after each shot; to be measured on the phone in Task 16) |
-| file picker | **Yes** (by reading the plugin: one copy per picked file in `<cache>/file_picker/<n>/`; the app deletes each right after reading, in a `finally`, then calls `FilePicker.clearTemporaryFiles`, and the launch sweep deletes anything left; debug lines print the file COUNT before and after each import; to be measured on the phone) |
-| share | **Yes** (measured on Android emulator in Task 19: `PluginSharePort` writes into `<cache>/share_export/<run>/` and `share_plus 12.0.2` copies into `<cache>/share_plus/`; both folders are deleted in `try/finally` right after share returns or fails — debug count 1 before / 0 after — and swept on unlock) |
-| ML Kit OCR | **No** (in-memory NV21/RGBA) |
-| pdfrx | **No** (0 files, open from memory) |
-| pdf (writing) | No file involved (bytes in memory) |
+| camera | **Yes** (measured on HONOR X9c in Task 16: temp JPEG `<cache>/CAP<n>.jpg` in private cache root; deleted in `try/finally` right after reading — 4 shots all 0 before / 0 after — and swept on unlock) |
+| file picker | **Yes** (measured on HONOR X9c in Task 15: one copy per picked file in `<cache>/file_picker/<n>/`; deleted in `try/finally` right after reading, then `FilePicker.clearTemporaryFiles` — 1 before / 0 after — and swept on unlock) |
+| share | **Yes** (measured on Android emulator in Task 19: `PluginSharePort` writes into `<cache>/share_export/<run>/` and `share_plus 12.0.2` copies into `<cache>/share_plus/`; both folders are deleted in `try/finally` right after share returns or fails — 1 before / 0 after — and swept on unlock) |
+| backup export | **Ciphertext only** (measured on Android emulator in Task 20: `<cache>/backup_export/` holds a temporary `.siloed` encrypted backup while saving/sharing, zero plaintext, deleted in `try/finally` — 0 after — and swept on unlock) |
+| ML Kit OCR | **No** (in-memory NV21/RGBA, measured 0/0 on HONOR X9c in Task 13) |
+| pdfrx | **No** (0 files, opened from memory bytes) |
+| pdf / printing | **No** (built in memory and passed directly to `Printing.layoutPdf`) |
 
-The file picker and share rows must be measured in the tasks that use them.
+## Open questions (status at Task 22)
 
-## Open questions
-
-1. **pdfrx vs laptop host tests (Task 13):** keep pdfrx and run all PDF-touching tests on the phone, or install Visual Studio C++ tools on the laptop. Ask John.
-2. **Auto-lock length (Task 21):** John's father may want longer than 2 minutes. Ask John.
-3. **ML Kit on a phone without Google Play services** was not tested (this phone has GMS). Both phones are the same model, so low risk.
-4. **Tagalog strings** remain drafts for John's review (CLAUDE.md rule 7).
+1. **pdfrx vs laptop host tests (Task 13):** Resolved (2026-11-21) — Visual Studio C++ Build Tools installed; `opencv_dart` and `pdfrx` both pass in host `flutter test`.
+2. **Auto-lock length (Task 21):** Resolved (2026-11-26) — default 3 minutes (180 s), picker options 30 s / 1 min / 3 min / 5 min, inactivity notice on Unlock screen, and Lock confirmation dialog.
+3. **ML Kit on a phone without Google Play services:** Not tested (target HONOR X9c has GMS; low risk).
+4. **Tagalog strings:** Reviewed in Task 22 with John; all ICU `plural` branches removed from `app_tl.arb` and guarded by `test/l10n/arb_parity_test.dart`.

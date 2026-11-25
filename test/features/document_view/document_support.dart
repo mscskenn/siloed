@@ -50,8 +50,6 @@ class DocQueue extends StatusQueue {
   /// not turn (a cleanup failure).
   String? rotateRecordsError;
 
-  /// Runs inside [rotatePage] just before it writes (a test can lock here).
-  Future<void> Function()? beforeRotateWrite;
   int _n = 0;
 
   /// When true, [enqueue] finishes the job by itself: every page without a
@@ -120,7 +118,6 @@ class DocQueue extends StatusQueue {
       cleaned = await _vault.blobs.put(jpegOf(60, 80, seed: 900 + ++_n));
       thumb = await _vault.blobs.put(jpegOf(30, 40, seed: 950 + _n));
     }
-    await beforeRotateWrite?.call();
     await _docs.update(documentId, (d) {
       final i = d.pages.indexWhere((p) => p.originalBlobId == originalBlobId);
       if (i < 0) return;

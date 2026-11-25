@@ -133,6 +133,7 @@ class _ImportScreenState extends State<ImportScreen> {
   }
 
   Future<void> _run({required bool oneDocument}) async {
+    if (_phase != _Phase.choosing && _phase != _Phase.picking) return;
     final picked = _picked!;
     setState(() {
       _oneDocument = oneDocument;

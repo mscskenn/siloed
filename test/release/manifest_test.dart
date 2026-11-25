@@ -79,6 +79,9 @@ void main() {
       expect(manifest, isNot(contains('android.permission.READ_EXTERNAL_STORAGE')));
       expect(manifest, isNot(contains('android.permission.WRITE_EXTERNAL_STORAGE')));
       expect(manifest, contains('android:allowBackup="false"'));
+      expect(manifest, contains('android:dataExtractionRules='));
+      expect(manifest, contains('android:minSdkVersion="24"'));
+      expect(manifest, contains('android.permission.CAMERA'));
       expect(manifest, isNot(contains('android:debuggable="true"')));
     },
     skip: apk.existsSync()

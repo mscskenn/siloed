@@ -9,8 +9,8 @@ import 'captured_photo.dart';
 import 'check_corners_layout.dart';
 import 'corner_handles.dart';
 
-/// One photo taken in this capture, with the corners as the person has them
-/// now (upright frame, pixels). Held in memory only until Save.
+/// One photo taken in this capture, with the corners as the person sees them
+/// now (shown/turned frame, pixels). Held in memory only until Save.
 class ReviewPage {
   ReviewPage(this.photo, this.corners, {this.lowConfidence = false, this.quarterTurns = 0});
 

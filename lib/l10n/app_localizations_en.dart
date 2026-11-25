@@ -1040,4 +1040,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get kindUnused => 'Not used by any document';
+
+  @override
+  String get textSizeHeading => 'Text size';
+
+  @override
+  String get textSizeNormal => 'Normal';
+
+  @override
+  String get textSizeLarge => 'Large';
+
+  @override
+  String get textSizeHelper =>
+      'Normal is 1.0×. Large makes words bigger (1.3×).';
 }

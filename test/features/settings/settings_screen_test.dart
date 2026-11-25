@@ -187,6 +187,88 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Back up your documents'), findsOneWidget);
     });
+
+    testWidgets(
+      'starts in English at 1.0x text size, switches to 1.3x Large in Settings, and persists across restart',
+      (tester) async {
+        await openAppSettings(tester);
+        // Default on fresh app: English + 1.0x.
+        expect(find.text('Text size'), findsOneWidget);
+        final ctxBefore = tester.element(find.text('Text size'));
+        expect(
+          MediaQuery.textScalerOf(ctxBefore).scale(10),
+          closeTo(10.0, 0.001),
+        );
+
+        await tapLabel(tester, 'Large');
+        await waitFor(
+          tester,
+          () =>
+              MediaQuery.textScalerOf(
+                tester.element(find.text('Text size')),
+              ).scale(10) >
+              12.5,
+        );
+        await tester.pumpAndSettle();
+        final ctxLarge = tester.element(find.text('Text size'));
+        expect(
+          MediaQuery.textScalerOf(ctxLarge).scale(10),
+          closeTo(13.0, 0.001),
+        );
+
+        // Restart DocKeeperApp: 1.3x persists even on the Unlock screen.
+        await tester.pumpWidget(
+          DocKeeperApp(
+            key: UniqueKey(),
+            rootDir: h.root,
+            cacheDir: h.cache,
+            nowMs: () => h.now,
+            kdf: fastKdf,
+            runKdf: immediateRunner,
+            biometric: h.biometric,
+            filePicker: FakePicker(h.cache),
+            cameraFactory: failingCamera,
+            queueFactory: (v, d) => StatusQueue(v, d),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final unlockCtx = tester.element(
+          find.text('Locked. Your documents are safe.'),
+        );
+        expect(
+          MediaQuery.textScalerOf(unlockCtx).scale(10),
+          closeTo(13.0, 0.001),
+        );
+
+        // Unlock and switch back to Normal (1.0x).
+        await typeInto(tester, 'Master password', testPassword);
+        await tapLabel(tester, 'Unlock');
+        await waitFor(
+          tester,
+          () => find.text('Documents').evaluate().isNotEmpty,
+        );
+        await tapLabel(tester, 'Settings');
+        await waitFor(
+          tester,
+          () => find.text('Text size').evaluate().isNotEmpty,
+        );
+        await tapLabel(tester, 'Normal');
+        await waitFor(
+          tester,
+          () =>
+              MediaQuery.textScalerOf(
+                tester.element(find.text('Text size')),
+              ).scale(10) <
+              10.5,
+        );
+        await tester.pumpAndSettle();
+        final ctxNormal = tester.element(find.text('Text size'));
+        expect(
+          MediaQuery.textScalerOf(ctxNormal).scale(10),
+          closeTo(10.0, 0.001),
+        );
+      },
+    );
   });
 
   group('Security flows and Categories', () {

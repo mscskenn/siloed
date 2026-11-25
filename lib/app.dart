@@ -110,6 +110,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   SessionController? _session;
   Timer? _idleTimer;
   bool _wasUnlocked = false;
+  bool _startFailed = false;
   UnlockedServices? _lastServices;
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _changes = _Changes();
@@ -141,11 +142,17 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   }
 
   Future<void> _startWithRealPaths(Directory? root, Directory? cache) async {
-    final (r, c) = root != null && cache != null
-        ? (root, cache)
-        : await (widget.resolveDirs ?? _realPaths)();
-    if (!mounted) return;
-    setState(() => _start(r, c));
+    try {
+      final (r, c) = root != null && cache != null
+          ? (root, cache)
+          : await (widget.resolveDirs ?? _realPaths)();
+      if (!mounted) return;
+      setState(() => _start(r, c));
+    } catch (e) {
+      debugPrint('Could not start app storage (${e.runtimeType})');
+      if (!mounted) return;
+      setState(() => _startFailed = true);
+    }
   }
 
   void _start(Directory root, Directory cache) {
@@ -180,11 +187,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   /// The system fingerprint prompt's texts, in the language the app shows now.
   BiometricPromptTexts _promptTexts() {
     final locale =
-        widget.locale ??
-        resolveLocale(
-          WidgetsBinding.instance.platformDispatcher.locale,
-          _session?.prefs.languageCode,
-        );
+        widget.locale ?? Locale(_session?.prefs.languageCode ?? 'en');
     final l10n = lookupAppLocalizations(locale);
     return (
       title: l10n.fingerprintPromptTitle,
@@ -277,13 +280,36 @@ class _DocKeeperAppState extends State<DocKeeperApp>
       builder: (context, _) {
         final session = _session;
         final lock = _lock;
+        if (_startFailed) {
+          return _shell(
+            locale: widget.locale ?? const Locale('en'),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      AppLocalizations.of(context).somethingWrong,
+                      style: AppText.body,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
         if (session == null || lock == null) {
           // Still starting: the cream background.
-          return _shell(locale: widget.locale, home: const Scaffold());
+          return _shell(
+            locale: widget.locale ?? const Locale('en'),
+            home: const Scaffold(),
+          );
         }
         final saved = session.prefs.languageCode;
         return _shell(
-          locale: widget.locale ?? (saved == null ? null : Locale(saved)),
+          locale: widget.locale ?? Locale(saved ?? 'en'),
+          largeText: session.largeText,
           home: _home(session, lock),
           onTouch: lock.touch,
         );
@@ -294,6 +320,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   Widget _shell({
     required Locale? locale,
     required Widget home,
+    bool largeText = false,
     VoidCallback? onTouch,
   }) {
     return MaterialApp(
@@ -307,12 +334,19 @@ class _DocKeeperAppState extends State<DocKeeperApp>
           resolveLocale(device, null),
       builder: (context, child) {
         final demo = widget.showDemoMarker ?? ScreenGuard.allowScreenshots;
-        Widget body = ActivityScope(
-          onActivity: () => onTouch?.call(),
-          child: Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => onTouch?.call(),
-            child: child,
+        final media = MediaQuery.of(context);
+        final scaledMedia = media.copyWith(
+          textScaler: TextScaler.linear(largeText ? 1.3 : 1.0),
+        );
+        Widget body = MediaQuery(
+          data: scaledMedia,
+          child: ActivityScope(
+            onActivity: () => onTouch?.call(),
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (_) => onTouch?.call(),
+              child: child,
+            ),
           ),
         );
         if (demo) {

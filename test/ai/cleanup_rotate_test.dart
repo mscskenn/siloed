@@ -5,7 +5,8 @@ import 'package:dockeeper/ai/cleanup_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 
-import 'cleanup_engine_test.dart' show Img, decode, encodeMat, make;
+import 'cleanup_engine_test.dart'
+    show Img, decode, encodeMat, make, sofSampling;
 import 'exif_test_helper.dart';
 
 // Quadrant colours (B, G, R): TL red, TR green, BR blue, BL yellow.
@@ -83,13 +84,14 @@ void main() {
     expect(c, d);
   });
 
-  test('the source bytes are unchanged and the output is a plain JPEG',
+  test('the source bytes are unchanged and the output is a plain 4:4:4 JPEG',
       () async {
     final copy = Uint8List.fromList(src);
     final out = await engine.clean(src, full, quarterTurns: 3);
     expect(src, copy);
     expect(out.sublist(0, 2), [0xFF, 0xD8]);
     expect(hasApp1(out), isFalse);
+    expect(sofSampling(out), [(1, 1), (1, 1), (1, 1)]);
     final m = cv.imdecode(out, cv.IMREAD_COLOR);
     expect(m.isEmpty, isFalse);
     m.dispose();

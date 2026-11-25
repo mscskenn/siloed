@@ -6,7 +6,7 @@
 #
 # Usage: tool/push_fixtures.sh        (phone connected, debug build installed)
 set -euo pipefail
-export PATH="$PATH:/c/Users/Kenn/AppData/Local/Android/Sdk/platform-tools"
+export PATH="$PATH:${ANDROID_HOME:-/c/Users/Kenn/AppData/Local/Android/Sdk}/platform-tools"
 export MSYS_NO_PATHCONV=1   # keep Git Bash from rewriting /data/... paths
 
 PKG=com.mscskenn.dockeeper
@@ -16,12 +16,12 @@ CORNERS="$HERE/../test/fixtures/corners.json"
 TMP=/data/local/tmp/dk
 
 [ -f "$CORNERS" ] || { echo "missing: $CORNERS" >&2; exit 1; }
-adb shell "mkdir -p $TMP"
+adb shell "mkdir -p $TMP" </dev/null
 
 push() { # <local path> <name on the phone>
-  adb push "$(cygpath -w "$1")" "$TMP/$2"
-  adb shell "run-as $PKG sh -c 'mkdir -p files/fixtures && cp $TMP/$2 files/fixtures/$2'"
-  adb shell rm -f "$TMP/$2"
+  adb push "$(cygpath -w "$1")" "$TMP/$2" </dev/null
+  adb shell "run-as $PKG sh -c 'mkdir -p files/fixtures && cp $TMP/$2 files/fixtures/$2'" </dev/null
+  adb shell rm -f "$TMP/$2" </dev/null
   echo "pushed $2"
 }
 

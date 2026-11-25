@@ -16,6 +16,7 @@ void main() {
     expect(p.failedAttempts, 0);
     expect(p.lastFailureMs, isNull);
     expect(p.fingerprintEnabled, isFalse);
+    expect(p.largeText, isFalse);
   });
 
   test('save then load round-trips', () async {
@@ -24,20 +25,22 @@ void main() {
       failedAttempts: 6,
       lastFailureMs: 1234,
       fingerprintEnabled: true,
+      largeText: true,
     ).save(dir);
     final p = PreUnlockPrefs.load(dir);
     expect(p.fingerprintEnabled, isTrue);
     expect(p.languageCode, 'tl');
     expect(p.failedAttempts, 6);
     expect(p.lastFailureMs, 1234);
+    expect(p.largeText, isTrue);
   });
 
-  test('saved file holds only the four allowed fields', () async {
+  test('saved file holds only the five allowed fields', () async {
     await const PreUnlockPrefs(languageCode: 'en').save(dir);
     expect(
       prefsFile().readAsStringSync(),
       '{"languageCode":"en","failedAttempts":0,"lastFailureMs":null,'
-      '"fingerprintEnabled":false}',
+      '"fingerprintEnabled":false,"largeText":false}',
     );
   });
 

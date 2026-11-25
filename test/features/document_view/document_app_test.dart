@@ -233,48 +233,68 @@ void main() {
       });
     },
   );
-  testWidgets(
-    'a lock while a turn runs (Task 18d-2): the unlock screen, and the page keeps its old turn with its old copy',
-    (tester) async {
-      await pumpApp(tester, 'en');
-      await tester.tap(find.text("Fung's Garment"));
-      await tester.pump();
-      await waitFor(
-        tester,
-        () => find.text('Words found on it').evaluate().isNotEmpty,
-      );
-      await settleView(tester);
-      appQueue!.rotateGate = Completer<void>();
-      await tapLabel(tester, 'Rotate');
-      await tester.pump();
-      expect(find.text('Please wait…'), findsOneWidget);
-
-      // Nobody touches the phone: the app locks while the turn waits.
-      rig.h.now += 181000;
-      await tester.pump(const Duration(seconds: 5));
-      await settleView(tester);
-      expect(find.text('Locked. Your documents are safe.'), findsOneWidget);
-      expect(find.text('Please wait…'), findsNothing);
-      expect(find.byType(Image), findsNothing);
-      // The queue drops the pending turn at the lock.
-      appQueue!.rotateGate!.completeError(const QueueClosedException());
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(tester.takeException(), isNull);
-
-      await tester.runAsync(() async {
-        await rig.h.session.unlock(testPassword);
-        final p = (await rig.docs.get('f1')).pages.first;
-        expect(p.quarterTurns, 0);
-        // The copy is still the one the page had before the turn.
-        expect(
-          sameBytes(await rig.vault.blobs.get(p.cleanedBlobId!), rig.pics['f1']![0].cleaned),
-          isTrue,
+  for (final cfg in [
+    (
+      lang: 'en',
+      words: 'Words found on it',
+      rotate: 'Rotate',
+      wait: 'Please wait…',
+      locked: 'Locked. Your documents are safe.',
+    ),
+    (
+      lang: 'tl',
+      words: 'Mga salitang nabasa rito',
+      rotate: 'Paikutin',
+      wait: 'Sandali lang…',
+      locked: 'Naka-lock. Ligtas ang mga dokumento mo.',
+    ),
+  ]) {
+    testWidgets(
+      'a lock while a turn runs (${cfg.lang}): the unlock screen, and the page keeps its old turn with its old copy',
+      (tester) async {
+        await pumpApp(tester, cfg.lang);
+        await tester.tap(find.text("Fung's Garment"));
+        await tester.pump();
+        await waitFor(
+          tester,
+          () => find.text(cfg.words).evaluate().isNotEmpty,
         );
-        rig.h.session.lock();
-      });
-    },
-  );
+        await settleView(tester);
+        appQueue!.rotateGate = Completer<void>();
+        await tapLabel(tester, cfg.rotate);
+        await tester.pump();
+        expect(find.text(cfg.wait), findsOneWidget);
+
+        // Nobody touches the phone: the app locks while the turn waits.
+        rig.h.now += 181000;
+        await tester.pump(const Duration(seconds: 5));
+        await settleView(tester);
+        expect(find.text(cfg.locked), findsOneWidget);
+        expect(find.text(cfg.wait), findsNothing);
+        expect(find.byType(Image), findsNothing);
+        // The queue drops the pending turn at the lock.
+        appQueue!.rotateGate!.completeError(const QueueClosedException());
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.takeException(), isNull);
+
+        await tester.runAsync(() async {
+          await rig.h.session.unlock(testPassword);
+          final p = (await rig.docs.get('f1')).pages.first;
+          expect(p.quarterTurns, 0);
+          // The copy is still the one the page had before the turn.
+          expect(
+            sameBytes(
+              await rig.vault.blobs.get(p.cleanedBlobId!),
+              rig.pics['f1']![0].cleaned,
+            ),
+            isTrue,
+          );
+          rig.h.session.lock();
+        });
+      },
+    );
+  }
 }

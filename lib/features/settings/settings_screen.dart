@@ -101,6 +101,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _setLargeText(bool large) async {
+    try {
+      await widget.session.setLargeText(large);
+      if (mounted) setState(() {});
+    } catch (e) {
+      debugPrint('Saving text size failed (${e.runtimeType})');
+    }
+  }
+
   Future<void> _saveSettings(void Function(AppSettings s) change) async {
     final services = widget.session.services;
     final vault = widget.session.vault;
@@ -277,7 +286,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 22),
 
-                    // 2. Show and sort documents by
+                    // 2. Text size (1.0x / 1.3x)
+                    Semantics(
+                      header: true,
+                      child: Text(l10n.textSizeHeading, style: AppText.section),
+                    ),
+                    const SizedBox(height: 10),
+                    SegmentedChoice<bool>(
+                      options: {
+                        false: l10n.textSizeNormal,
+                        true: l10n.textSizeLarge,
+                      },
+                      selected: widget.session.largeText,
+                      onChanged: _setLargeText,
+                      height: 52,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(l10n.textSizeHelper, style: AppText.caption),
+                    const SizedBox(height: 22),
+
+                    // 3. Show and sort documents by
                     Semantics(
                       header: true,
                       child: Text(l10n.sortHeading, style: AppText.section),

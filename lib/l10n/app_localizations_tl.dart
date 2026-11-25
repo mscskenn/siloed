@@ -974,4 +974,17 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get kindUnused => 'Hindi ginagamit sa kahit anong dokumento';
+
+  @override
+  String get textSizeHeading => 'Laki ng teksto';
+
+  @override
+  String get textSizeNormal => 'Normal';
+
+  @override
+  String get textSizeLarge => 'Malaki';
+
+  @override
+  String get textSizeHelper =>
+      'Karaniwan ay 1.0×. Mas malaki ang mga salita sa Malaki (1.3×).';
 }
