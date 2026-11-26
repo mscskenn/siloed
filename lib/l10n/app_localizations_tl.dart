@@ -222,6 +222,23 @@ class AppLocalizationsTl extends AppLocalizations {
   }
 
   @override
+  String get importConfirmOne =>
+      'Sigurado ka bang gusto mong idagdag ang dokumentong ito sa Siloed?';
+
+  @override
+  String importConfirmMany(int count) {
+    return 'Sigurado ka bang gusto mong idagdag ang $count dokumentong ito sa Siloed?';
+  }
+
+  @override
+  String get importAddOne => 'Idagdag ang dokumento';
+
+  @override
+  String importAddMany(int count) {
+    return 'Idagdag ang $count dokumento';
+  }
+
+  @override
   String get importOneDocument => 'Isang dokumento';
 
   @override
@@ -718,6 +735,14 @@ class AppLocalizationsTl extends AppLocalizations {
 
   @override
   String get shareCopyBtn => 'Ibahagi ang kopya';
+
+  @override
+  String get saveCopyBtn => 'I-save sa telepono o USB';
+
+  @override
+  String copySavedCount(int count) {
+    return 'Na-save ang $count file sa telepono mo.';
+  }
 
   @override
   String get printTitle => 'I-print ang dokumentong ito';

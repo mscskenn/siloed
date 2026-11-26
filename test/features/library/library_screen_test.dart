@@ -187,7 +187,7 @@ void main() {
     expect(find.text('2 documents · by date added'), findsOneWidget);
   });
 
-  testWidgets('a card that needs its corners checked has the badge', (
+  testWidgets('a card with needsCornerCheck does not show a nagging badge', (
     tester,
   ) async {
     await open(
@@ -199,7 +199,7 @@ void main() {
         ]);
       },
     );
-    expect(find.text('Needs checking'), findsOneWidget);
+    expect(find.text('Needs checking'), findsNothing);
   });
 
   testWidgets('empty library: an invitation and one Add document button '
@@ -522,12 +522,14 @@ void main() {
     expect(find.text('No name yet'), findsOneWidget);
   });
 
-  testWidgets('a card that needs checking opens Check the corners for its '
-      'first flagged page, and the library reads again after it (ruling 10)', (
+  testWidgets('a card with needsCornerCheck opens the document directly '
+      '(Check corners stays optional inside Document view)', (
     tester,
   ) async {
+    final opened = <String>[];
     await open(
       tester,
+      onOpen: opened.add,
       seed: () async {
         final bad = await rig.blob(Uint8List.fromList([1, 2, 3]));
         final good = await rig.blob(jpegOf(300, 400));
@@ -542,29 +544,15 @@ void main() {
                 originalMime: 'image/jpeg',
                 needsCornerCheck: true,
               ),
-              DocPage(
-                originalBlobId: bad,
-                originalMime: 'image/jpeg',
-                needsCornerCheck: true,
-              ),
             ],
           ),
         ]);
       },
     );
-    expect(find.text('Needs checking'), findsOneWidget);
-    await tester.tap(find.text('Needs checking'));
+    expect(find.text('Needs checking'), findsNothing);
+    await tester.tap(find.text('Aug 1, 2025'));
     await tester.pump();
-    await waitFor(
-      tester,
-      () => find.text('Find the corners').evaluate().isNotEmpty,
-    );
-
-    await tapLabel(tester, 'Cancel');
-    await tester.pumpAndSettle();
-    await settleIo(tester);
-    expect(find.text('Documents'), findsOneWidget);
-    expect(find.text('Needs checking'), findsOneWidget);
+    expect(opened, ['chk']);
   });
 
   testWidgets('any other card calls onOpenDocument with its id (ruling 10)', (

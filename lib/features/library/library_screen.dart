@@ -9,7 +9,6 @@ import '../backup/backup_ports.dart';
 import '../backup/backup_screen.dart';
 import '../capture/camera_port.dart';
 import '../capture/capture_flow.dart';
-import '../capture/check_page_corners.dart';
 import '../common/app_dialog.dart';
 import '../common/category_label.dart';
 import '../common/plain_text_button.dart';
@@ -192,17 +191,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   Future<void> _open(KeeperDocument d) async {
     _searchFocus.unfocus();
-    final i = d.pages.indexWhere((p) => p.needsCornerCheck);
-    if (i >= 0) {
-      await checkPageCorners(
-        context,
-        session: widget.session,
-        documentId: d.id,
-        pageIndex: i,
-      );
-      if (mounted) await _controller.reload();
-      return;
-    }
+    // Always open the document view directly; Adjust corners stays optional
+    // inside the document view whenever the user wants to crop a page.
     await _showDocument(d.id);
     if (mounted) await _controller.reload();
   }

@@ -611,6 +611,10 @@ void main() {
       await tapLabel(tester, 'Add document');
       await settleView(tester);
       await tapLabel(tester, 'Choose from phone');
+      await waitFor(tester, () => find.text('a.jpg').evaluate().isNotEmpty);
+      await settleView(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Add document'));
+      await tester.pump();
       await waitFor(tester, () => find.text('Add details').evaluate().isNotEmpty);
       await waitFor(tester, () => find.byType(CircularProgressIndicator).evaluate().isEmpty);
       await tester.enterText(find.byType(TextField).first, 'Unsaved Secret');

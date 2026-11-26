@@ -56,6 +56,12 @@ void main() {
       expect(l.pagesAdded(n), 'Naidagdag ang $n pahina.');
       expect(l.daysLeft(n), '$n araw pa');
       expect(l.pageCount(n), '$n pahina');
+      expect(l.copySavedCount(n), 'Na-save ang $n file sa telepono mo.');
+      expect(
+        l.importConfirmMany(n),
+        'Sigurado ka bang gusto mong idagdag ang $n dokumentong ito sa Siloed?',
+      );
+      expect(l.importAddMany(n), 'Idagdag ang $n dokumento');
     }
   });
 }

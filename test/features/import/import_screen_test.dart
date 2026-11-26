@@ -167,6 +167,10 @@ void main() {
           () => find.text(t.separate).evaluate().isNotEmpty,
         );
         expect(find.text(t.one), findsOneWidget);
+        expect(find.text('p0.jpg'), findsOneWidget);
+        expect(find.text('p1.jpg'), findsOneWidget);
+        expect(find.text('p2.jpg'), findsOneWidget);
+        expect(find.text(t.cancel), findsOneWidget);
 
         await tester.tap(find.text(t.separate));
         await tester.pump();
@@ -209,11 +213,24 @@ void main() {
     });
   }
 
-  testWidgets('a single PDF goes straight in, with no choice and no '
-      'gallery reminder', (tester) async {
+  testWidgets('a single PDF shows confirmation with file name and Cancel, '
+      'then saves with no gallery reminder', (tester) async {
     await pumpApp(tester, _en);
     picker.next = [('bill.pdf', _pdf())];
     await openPicker(tester, _en);
+    await waitFor(
+      tester,
+      () => find.text('Are you sure you want to add this document to Siloed?')
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('bill.pdf'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+    expect(find.text('One document'), findsNothing);
+    // Confirm adds it and opens Add details.
+    await tester.tap(find.widgetWithText(FilledButton, 'Add document'));
+    await tester.pump();
     await waitFor(tester, () => find.text(_en.skipForNow).evaluate().isNotEmpty);
     await tapLabel(tester, _en.skipForNow);
     await waitFor(tester, () => find.text('Saved').evaluate().isNotEmpty);
@@ -222,6 +239,25 @@ void main() {
     expect(find.text('1 document was saved.'), findsOneWidget);
     final docs = await storedDocs(tester);
     expect(docs.single.sourcePdfBlobId, isNotNull);
+  });
+
+  testWidgets('cancelling confirmation of a single picked file deletes copy '
+      'and saves nothing', (tester) async {
+    await pumpApp(tester, _en);
+    picker.next = [('accident.jpg', _jpeg(7))];
+    await openPicker(tester, _en);
+    await waitFor(
+      tester,
+      () => find.text('accident.jpg').evaluate().isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+    expect(countPickerCacheFiles(h.cache), 1);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await settleIo(tester);
+    expect(countPickerCacheFiles(h.cache), 0);
+    expect(find.text('Documents'), findsOneWidget);
+    expect(await storedDocs(tester), isEmpty);
   });
 
   testWidgets('cancelling the picker returns to the documents, nothing '

@@ -428,28 +428,39 @@ class _DocumentScreenState extends State<DocumentScreen> {
     if (d == null || vault == null || _exporting) return;
     final l10n = AppLocalizations.of(context);
     final isImages = documentKind(d) == DocumentKind.images;
-    final version = await showShareCopyDialog(
+    final choice = await showShareCopyDialog(
       context,
       isImages: isImages,
       pageCount: d.pages.length,
     );
-    if (version == null || !_alive) return;
+    if (choice == null || !_alive) return;
     setState(() => _sharing = true);
     try {
       final exporter = ExportService(
         blobs: vault.blobs,
         heic: widget.heic,
       );
-      final shape = (isImages && version == ExportVersion.cleaned)
+      final shape = (isImages && choice.version == ExportVersion.cleaned)
           ? ExportShape.onePdf
           : ExportShape.separateFiles;
-      final files = await exporter.build(d, version, shape);
+      final files = await exporter.build(d, choice.version, shape);
       if (!_alive) return;
-      await _sharePort.shareFiles(
-        files,
-        cacheDir: widget.session.cacheDir,
-        runExternal: widget.session.duringExternalActivity,
-      );
+      if (choice.destination == ShareCopyDestination.saveToDevice) {
+        final saved = await _sharePort.saveFiles(
+          files,
+          cacheDir: widget.session.cacheDir,
+          runExternal: widget.session.duringExternalActivity,
+        );
+        if (_alive && saved > 0) {
+          _say(l10n.copySavedCount(saved));
+        }
+      } else {
+        await _sharePort.shareFiles(
+          files,
+          cacheDir: widget.session.cacheDir,
+          runExternal: widget.session.duringExternalActivity,
+        );
+      }
     } catch (e) {
       debugPrint('Sharing the document failed (${e.runtimeType})');
       if (_alive) _say(l10n.somethingWrong);

@@ -138,7 +138,7 @@ class ImportService {
   /// Nothing is written.
   List<({PickedFile file, String mime})> _checked(List<PickedFile> files) {
     final items = [
-      for (final f in files) (file: f, mime: sniffMime(f.bytes)),
+      for (final f in files) (file: f, mime: sniffMime(f.bytes, fileName: f.name)),
     ];
     for (final i in items) {
       if (i.file.bytes.length > importLimitBytes) {

@@ -354,5 +354,74 @@ void main() {
       expect(sweepShareCache(tmp), 1);
       expect(countShareCacheFiles(tmp), 0);
     });
+
+    test('saveFiles streams each file from <cache>/share_export, stops on cancel, and cleans up on success or error', () async {
+      final tmp = Directory.systemTemp.createTempSync('save_port_test');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+
+      final f1 = ExportFile(
+        name: 'Receipt_2025-08-01_p1.heic',
+        bytes: Uint8List.fromList([10, 20, 30]),
+        mime: mimeHeic,
+      );
+      final f2 = ExportFile(
+        name: 'Receipt_2025-08-01_p2.heic',
+        bytes: Uint8List.fromList([40, 50, 60]),
+        mime: mimeHeic,
+      );
+
+      final seen = <(String name, String mime, List<int> bytes)>[];
+      var externalCalls = 0;
+      final port = PluginSharePort(
+        saver: (path, fileName, mimeType) async {
+          expect(path, startsWith(shareCacheDir(tmp).path));
+          expect(File(path).existsSync(), isTrue);
+          seen.add((fileName, mimeType, File(path).readAsBytesSync()));
+          return true;
+        },
+      );
+      final savedAll = await port.saveFiles(
+        [f1, f2],
+        cacheDir: tmp,
+        runExternal: <T>(Future<T> Function() run) {
+          externalCalls++;
+          return run();
+        },
+      );
+      expect(savedAll, 2);
+      expect(externalCalls, 2);
+      expect(seen, hasLength(2));
+      expect(seen[0].$1, f1.name);
+      expect(seen[0].$2, mimeHeic);
+      expect(seen[0].$3, f1.bytes);
+      expect(seen[1].$1, f2.name);
+      expect(seen[1].$3, f2.bytes);
+      expect(countShareCacheFiles(tmp), 0);
+
+      // Cancel on second file: stops and returns 1, 0 leftover temp files.
+      var calls = 0;
+      final cancelSecond = PluginSharePort(
+        saver: (path, fileName, mimeType) async {
+          calls++;
+          return calls == 1;
+        },
+      );
+      expect(await cancelSecond.saveFiles([f1, f2], cacheDir: tmp), 1);
+      expect(calls, 2);
+      expect(countShareCacheFiles(tmp), 0);
+
+      // Failure path: temp files still deleted in finally.
+      final failing = PluginSharePort(
+        saver: (path, fileName, mimeType) async {
+          expect(countShareCacheFiles(tmp), 1);
+          throw StateError('picker failed');
+        },
+      );
+      await expectLater(
+        failing.saveFiles([f1], cacheDir: tmp),
+        throwsA(isA<StateError>()),
+      );
+      expect(countShareCacheFiles(tmp), 0);
+    });
   });
 }

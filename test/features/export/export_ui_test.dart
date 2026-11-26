@@ -21,6 +21,8 @@ import '../ui_helpers.dart';
 
 class _FakeSharePort implements SharePort {
   final List<List<ExportFile>> calls = [];
+  final List<List<ExportFile>> savedCalls = [];
+  int? saveReturnOverride;
   Object? error;
 
   @override
@@ -39,6 +41,24 @@ class _FakeSharePort implements SharePort {
     } else {
       await work();
     }
+  }
+
+  @override
+  Future<int> saveFiles(
+    List<ExportFile> files, {
+    required Directory cacheDir,
+    ExternalActivityRunner? runExternal,
+  }) async {
+    Future<int> work() async {
+      if (error != null) throw error!;
+      savedCalls.add(files);
+      return saveReturnOverride ?? files.length;
+    }
+
+    if (runExternal != null) {
+      return runExternal(work);
+    }
+    return work();
   }
 }
 
@@ -165,6 +185,20 @@ void main() {
       expect(origFiles, hasLength(2));
       expect(_sha256(origFiles[0].bytes), _sha256(rig.pics['d1']![0].original));
       expect(_sha256(origFiles[1].bytes), _sha256(rig.pics['d1']![1].original));
+
+      // Save to phone or USB (Original photos): saves 2 untouched originals + snackbar.
+      await tapLabel(tester, 'Share a copy');
+      await settleView(tester);
+      expect(find.text('Save to phone or USB'), findsOneWidget);
+      await tapLabel(tester, 'Original photos');
+      await tapLabel(tester, 'Save to phone or USB');
+      await waitFor(tester, () => share.savedCalls.length == 1);
+      await settleView(tester);
+      final savedOrig = share.savedCalls.single;
+      expect(savedOrig, hasLength(2));
+      expect(_sha256(savedOrig[0].bytes), _sha256(rig.pics['d1']![0].original));
+      expect(_sha256(savedOrig[1].bytes), _sha256(rig.pics['d1']![1].original));
+      expect(find.text('Saved 2 files to your phone.'), findsOneWidget);
     });
 
     testWidgets('Print dialog: 1 page hides Which pages; 2 pages has Both/Page 1/Page 2; USB note switches to Share', (

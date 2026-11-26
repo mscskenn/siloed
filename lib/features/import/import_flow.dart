@@ -102,7 +102,7 @@ class ImportFlow {
           _deleteCopy(p);
           continue;
         }
-        items.add(PickedItem(p, await _sniff(file)));
+        items.add(PickedItem(p, await _sniff(file, fileName: p.name)));
       }
       return PickOutcome(items, tooBig);
     } catch (_) {
@@ -250,11 +250,11 @@ class ImportFlow {
     bytes: await File(item.file.path).readAsBytes(),
   );
 
-  Future<String> _sniff(File file) async {
+  Future<String> _sniff(File file, {String? fileName}) async {
     final raf = await file.open();
     try {
       final Uint8List head = await raf.read(sniffLength);
-      return sniffMime(head);
+      return sniffMime(head, fileName: fileName);
     } finally {
       await raf.close();
     }

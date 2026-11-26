@@ -58,13 +58,11 @@ class _DocCardState extends State<DocCard> {
               ? d.pdfPageCount
               : null);
     final pagesText = pageTotal != null ? l10n.pageCount(pageTotal) : null;
-    final needs = DocCard.needsChecking(d);
     final spoken = [
       name,
       date,
       ?total,
       ?pagesText,
-      if (needs) l10n.needsChecking,
     ].join(', ');
 
     return Semantics(
@@ -92,44 +90,10 @@ class _DocCardState extends State<DocCard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Stack(
-                  children: [
-                    _Thumb(
-                      page: d.pages.isEmpty ? null : d.pages.first,
-                      peek: widget.peekThumbnail,
-                      load: widget.loadThumbnail,
-                    ),
-                    if (needs)
-                      Positioned(
-                        left: 6,
-                        top: 6,
-                        right: 6,
-                        // Shrinks to short text, wraps when wider than the
-                        // picture, so the words are never cut off.
-                        child: Align(
-                          alignment: AlignmentDirectional.topStart,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: AppColors.warnBg,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              child: Text(
-                                l10n.needsChecking,
-                                style: AppText.small.copyWith(
-                                  color: AppColors.warnInk,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                _Thumb(
+                  page: d.pages.isEmpty ? null : d.pages.first,
+                  peek: widget.peekThumbnail,
+                  load: widget.loadThumbnail,
                 ),
                 const SizedBox(height: 10),
                 Text(

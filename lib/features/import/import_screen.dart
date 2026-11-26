@@ -5,16 +5,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../common/info_box.dart';
-import '../common/plain_text_button.dart';
 import '../common/primary_button.dart';
 import '../common/secondary_button.dart';
 import '../common/warn_box.dart';
 import '../details/details_screen.dart';
+import '../export/share_copy_dialog.dart' show DialogCancelButton;
 import '../unlock/session_controller.dart';
 import '../unlock/unlocked_services.dart';
 import 'file_picker_port.dart';
 import 'import_flow.dart';
 import 'import_service.dart' show ImportClosedException;
+import 'mime_sniffer.dart' show mimePdf;
 
 enum _Phase { picking, choosing, importing, done, failed }
 
@@ -125,10 +126,10 @@ class _ImportScreenState extends State<ImportScreen> {
         return;
       }
       await _runAppend();
-    } else if (picked.canCombine) {
-      setState(() => _phase = _Phase.choosing);
     } else {
-      await _run(oneDocument: false);
+      // Always confirm picked files (even a single file) before saving so an
+      // accidental tap in the file picker can be cancelled cleanly.
+      setState(() => _phase = _Phase.choosing);
     }
   }
 
@@ -234,25 +235,47 @@ class _ImportScreenState extends State<ImportScreen> {
       case _Phase.picking:
         return const [Center(child: CircularProgressIndicator())];
       case _Phase.choosing:
+        final picked = _picked!;
+        final count = picked.items.length;
+        final intro = picked.canCombine
+            ? l10n.importChoiceIntro(count)
+            : count == 1
+            ? l10n.importConfirmOne
+            : l10n.importConfirmMany(count);
         return [
-          Text(
-            l10n.importChoiceIntro(_picked!.items.length),
-            style: AppText.body,
-          ),
+          Text(intro, style: AppText.body),
+          const SizedBox(height: 16),
+          _PickedFilesList(items: picked.items),
+          if (picked.tooBig > 0) ...[
+            const SizedBox(height: 12),
+            WarnBox(
+              showIcon: true,
+              child: Text(l10n.importSkippedTooBig(picked.tooBig)),
+            ),
+          ],
           const SizedBox(height: 20),
-          PrimaryButton(
-            label: l10n.importOneDocument,
-            icon: Icons.collections_outlined,
-            onPressed: () => unawaited(_run(oneDocument: true)),
-          ),
+          if (picked.canCombine) ...[
+            PrimaryButton(
+              label: l10n.importOneDocument,
+              icon: Icons.collections_outlined,
+              onPressed: () => unawaited(_run(oneDocument: true)),
+            ),
+            const SizedBox(height: 12),
+            SecondaryButton(
+              label: l10n.importSeparate,
+              icon: Icons.filter_none_rounded,
+              onPressed: () => unawaited(_run(oneDocument: false)),
+            ),
+          ] else ...[
+            PrimaryButton(
+              label: count == 1
+                  ? l10n.importAddOne
+                  : l10n.importAddMany(count),
+              onPressed: () => unawaited(_run(oneDocument: false)),
+            ),
+          ],
           const SizedBox(height: 12),
-          SecondaryButton(
-            label: l10n.importSeparate,
-            icon: Icons.filter_none_rounded,
-            onPressed: () => unawaited(_run(oneDocument: false)),
-          ),
-          const SizedBox(height: 8),
-          PlainTextButton(label: l10n.cancel, onPressed: _cancelChoice),
+          DialogCancelButton(label: l10n.cancel, onPressed: _cancelChoice),
         ];
       case _Phase.importing:
         return [
@@ -322,4 +345,62 @@ class _ImportScreenState extends State<ImportScreen> {
   }
 
   void _close() => Navigator.of(context).pop();
+}
+
+/// Bordered list of picked file names shown on the import confirmation screen
+/// so the user can double-check what they selected before saving.
+class _PickedFilesList extends StatelessWidget {
+  const _PickedFilesList({required this.items});
+
+  final List<PickedItem> items;
+
+  IconData _iconFor(PickedItem item) {
+    if (item.isImage) return Icons.image_outlined;
+    if (item.mime == mimePdf) return Icons.picture_as_pdf_outlined;
+    return Icons.insert_drive_file_outlined;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0)
+              const Divider(height: 1, thickness: 1, color: AppColors.border),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  ExcludeSemantics(
+                    child: Icon(
+                      _iconFor(items[i]),
+                      size: 22,
+                      color: AppColors.greenDark,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      items[i].file.name,
+                      style: AppText.bodyStrong,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

@@ -270,6 +270,32 @@
       }
     }
   },
+  "importConfirmOne": "Are you sure you want to add this document to Siloed?",
+  "@importConfirmOne": {
+    "description": "Confirmation question before importing one picked file."
+  },
+  "importConfirmMany": "Are you sure you want to add these {count} documents to Siloed?",
+  "@importConfirmMany": {
+    "description": "Confirmation question before importing multiple non-combinable picked files.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importAddOne": "Add document",
+  "@importAddOne": {
+    "description": "Confirm button to import one picked file."
+  },
+  "importAddMany": "Add {count} documents",
+  "@importAddMany": {
+    "description": "Confirm button to import multiple picked files as separate documents.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importOneDocument": "One document",
   "@importOneDocument": {
     "description": "Button: all picked photos become the pages of one document."
@@ -654,6 +680,13 @@
   "@originalPhotos": { "description": "Option in Share a copy and Print dialogs for the untouched original photos." },
   "shareCopyBtn": "Share copy",
   "@shareCopyBtn": { "description": "Primary confirm button in the Share a copy dialog." },
+  "saveCopyBtn": "Save to phone or USB",
+  "@saveCopyBtn": { "description": "Secondary confirm button in the Share a copy dialog that saves the unprotected copy via the system file saver." },
+  "copySavedCount": "{count, plural, =1{Saved to your phone.} other{Saved {count} files to your phone.}}",
+  "@copySavedCount": {
+    "description": "Confirmation snackbar after saving one or more unprotected copies to the phone or USB.",
+    "placeholders": { "count": { "type": "int" } }
+  },
   "printTitle": "Print this document",
   "@printTitle": { "description": "Title of the Print dialog." },
   "cleanedCopyInk": "(clearer, uses less ink)",

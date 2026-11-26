@@ -4,22 +4,34 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../common/app_dialog.dart';
 import '../common/primary_button.dart';
+import '../common/secondary_button.dart';
 import 'export_service.dart';
+
+/// Where the unprotected copy from [showShareCopyDialog] should go.
+enum ShareCopyDestination { share, saveToDevice }
+
+/// Result returned by [showShareCopyDialog] when the user confirms.
+class ShareCopyChoice {
+  const ShareCopyChoice({required this.version, required this.destination});
+
+  final ExportVersion version;
+  final ShareCopyDestination destination;
+}
 
 /// Shows the "Share a copy without the lock?" warning dialog (handoff 6.8).
 ///
-/// Always requires a confirm tap ("Share copy"). Returns the chosen
-/// [ExportVersion], or `null` when cancelled/dismissed.
+/// Always requires a confirm tap ("Share copy" or "Save to phone or USB").
+/// Returns the chosen [ShareCopyChoice], or `null` when cancelled/dismissed.
 ///
 /// When [isImages] is false (PDF or other file), the "Which copy?" picker is
 /// omitted because only the original file exists; confirming returns
 /// [ExportVersion.original].
-Future<ExportVersion?> showShareCopyDialog(
+Future<ShareCopyChoice?> showShareCopyDialog(
   BuildContext context, {
   required bool isImages,
   required int pageCount,
 }) {
-  return showDialog<ExportVersion>(
+  return showDialog<ShareCopyChoice>(
     context: context,
     barrierColor: AppTheme.barrier,
     builder: (_) => _ShareCopyDialog(
@@ -81,7 +93,23 @@ class _ShareCopyDialogState extends State<_ShareCopyDialog> {
         PrimaryButton(
           label: l10n.shareCopyBtn,
           height: 56,
-          onPressed: () => Navigator.of(context).pop(_version),
+          onPressed: () => Navigator.of(context).pop(
+            ShareCopyChoice(
+              version: _version,
+              destination: ShareCopyDestination.share,
+            ),
+          ),
+        ),
+        SecondaryButton(
+          label: l10n.saveCopyBtn,
+          height: 56,
+          radius: 14,
+          onPressed: () => Navigator.of(context).pop(
+            ShareCopyChoice(
+              version: _version,
+              destination: ShareCopyDestination.saveToDevice,
+            ),
+          ),
         ),
         DialogCancelButton(
           label: l10n.cancel,

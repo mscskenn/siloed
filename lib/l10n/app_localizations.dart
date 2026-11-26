@@ -488,6 +488,30 @@ abstract class AppLocalizations {
   /// **'You picked {count} photos. Put them together as the pages of one document, or save each one as its own document?'**
   String importChoiceIntro(int count);
 
+  /// Confirmation question before importing one picked file.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to add this document to Siloed?'**
+  String get importConfirmOne;
+
+  /// Confirmation question before importing multiple non-combinable picked files.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to add these {count} documents to Siloed?'**
+  String importConfirmMany(int count);
+
+  /// Confirm button to import one picked file.
+  ///
+  /// In en, this message translates to:
+  /// **'Add document'**
+  String get importAddOne;
+
+  /// Confirm button to import multiple picked files as separate documents.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {count} documents'**
+  String importAddMany(int count);
+
   /// Button: all picked photos become the pages of one document.
   ///
   /// In en, this message translates to:
@@ -1345,6 +1369,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share copy'**
   String get shareCopyBtn;
+
+  /// Secondary confirm button in the Share a copy dialog that saves the unprotected copy via the system file saver.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to phone or USB'**
+  String get saveCopyBtn;
+
+  /// Confirmation snackbar after saving one or more unprotected copies to the phone or USB.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Saved to your phone.} other{Saved {count} files to your phone.}}'**
+  String copySavedCount(int count);
 
   /// Title of the Print dialog.
   ///

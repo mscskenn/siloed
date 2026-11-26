@@ -4,6 +4,9 @@ const String mimeJpeg = 'image/jpeg';
 const String mimePng = 'image/png';
 const String mimeHeic = 'image/heic';
 const String mimePdf = 'application/pdf';
+const String mimeDocx =
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const String mimeDoc = 'application/msword';
 const String mimeOther = 'application/octet-stream';
 
 /// How many leading bytes [sniffMime] looks at.
@@ -14,15 +17,28 @@ const Set<String> _heicBrands = {
 };
 const Set<String> _avifBrands = {'avif', 'avis'};
 
-/// The type of a file from its first bytes, never from its name. Anything not
-/// recognised (AVIF included) is [mimeOther].
-String sniffMime(Uint8List b) {
+/// The type of a file from its first bytes; [fileName] is only consulted after
+/// image/PDF magic checks, to distinguish `.docx` (ZIP) and `.doc` (OLE2) from
+/// generic binary files so exports preserve the Word extension. Anything else
+/// (AVIF included) is [mimeOther].
+String sniffMime(Uint8List b, {String? fileName}) {
   if (_starts(b, const [0xFF, 0xD8, 0xFF])) return mimeJpeg;
   if (_starts(b, const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) {
     return mimePng;
   }
   if (_hasPdfMarker(b)) return mimePdf;
   if (_isHeic(b)) return mimeHeic;
+  final lower = fileName?.toLowerCase();
+  if (lower != null) {
+    if (lower.endsWith('.docx') &&
+        _starts(b, const [0x50, 0x4B, 0x03, 0x04])) {
+      return mimeDocx;
+    }
+    if (lower.endsWith('.doc') &&
+        _starts(b, const [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1])) {
+      return mimeDoc;
+    }
+  }
   return mimeOther;
 }
 

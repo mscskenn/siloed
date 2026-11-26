@@ -86,11 +86,22 @@ void main() {
         'application/octet-stream');
   });
 
-  test('a JPEG whose name says pdf is a JPEG, a PDF named jpg is a PDF', () {
-    // The sniffer takes only bytes: the name cannot matter by construction.
+  test('a JPEG whose name says pdf or docx is a JPEG, a PDF named jpg is a PDF', () {
     final jpeg = _bytes([0xFF, 0xD8, 0xFF, 0xDB]);
     final pdf = Uint8List.fromList(ascii.encode('%PDF-1.4 ...'));
-    expect(sniffMime(jpeg), 'image/jpeg'); // "photo.pdf"
-    expect(sniffMime(pdf), 'application/pdf'); // "scan.jpg"
+    expect(sniffMime(jpeg, fileName: 'photo.pdf'), 'image/jpeg');
+    expect(sniffMime(jpeg, fileName: 'photo.docx'), 'image/jpeg');
+    expect(sniffMime(pdf, fileName: 'scan.jpg'), 'application/pdf');
+  });
+
+  test('DOCX (ZIP magic + .docx) and DOC (OLE2 magic + .doc) keep Word MIME', () {
+    final zip = _bytes([0x50, 0x4B, 0x03, 0x04, 0x14, 0x00]);
+    final ole = _bytes([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);
+    expect(sniffMime(zip, fileName: 'letter.docx'), mimeDocx);
+    expect(sniffMime(zip, fileName: 'LETTER.DOCX'), mimeDocx);
+    expect(sniffMime(zip, fileName: 'archive.zip'), mimeOther);
+    expect(sniffMime(_bytes([1, 2, 3, 4]), fileName: 'fake.docx'), mimeOther);
+    expect(sniffMime(ole, fileName: 'old.doc'), mimeDoc);
+    expect(sniffMime(_bytes([1, 2, 3, 4]), fileName: 'fake.doc'), mimeOther);
   });
 }

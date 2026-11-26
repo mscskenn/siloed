@@ -226,6 +226,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get importConfirmOne =>
+      'Are you sure you want to add this document to Siloed?';
+
+  @override
+  String importConfirmMany(int count) {
+    return 'Are you sure you want to add these $count documents to Siloed?';
+  }
+
+  @override
+  String get importAddOne => 'Add document';
+
+  @override
+  String importAddMany(int count) {
+    return 'Add $count documents';
+  }
+
+  @override
   String get importOneDocument => 'One document';
 
   @override
@@ -774,6 +791,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareCopyBtn => 'Share copy';
+
+  @override
+  String get saveCopyBtn => 'Save to phone or USB';
+
+  @override
+  String copySavedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Saved $count files to your phone.',
+      one: 'Saved to your phone.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get printTitle => 'Print this document';
