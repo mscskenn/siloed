@@ -1,0 +1,119 @@
+/* ==========================================================================
+   Siloed Landing Page — Impeccable OKLCH Design Tokens & Local Fonts
+   Zero pure black (#000) or pure white (#fff). Zero external CDN fonts.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("/fonts/SourceSerif4-Semibold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("/fonts/AtkinsonHyperlegible-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  src: url("/fonts/AtkinsonHyperlegible-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Warm Paper Palette (OKLCH — perceptually uniform warm neutrals) */
+  --paper: oklch(97.6% 0.011 84.5);
+  --surface: oklch(99.3% 0.005 84.5);
+  --panel: oklch(94.1% 0.018 79.4);
+  --viewer-paper: oklch(92.6% 0.021 79.1);
+  --border: oklch(89.9% 0.023 78.9);
+  --border-strong: oklch(81.2% 0.032 77.6);
+  --ink: oklch(29.1% 0.029 66.8);
+  --ink-muted: oklch(44.3% 0.028 69.5);
+
+  /* Archival Forest Green (<10% surface accent) */
+  --green: oklch(47.4% 0.075 159.4);
+  --green-dark: oklch(36.7% 0.062 159.8);
+  --green-tint: oklch(92.4% 0.021 154.6);
+  --green-tint-light: oklch(97.2% 0.010 154.6);
+  --on-green: oklch(97.6% 0.011 84.5);
+
+  /* Semantic States */
+  --warn-bg: oklch(94.6% 0.042 75.2);
+  --warn-ink: oklch(45.2% 0.095 57.3);
+  --danger: oklch(47.8% 0.135 28.5);
+  --danger-bg: oklch(94.8% 0.026 28.5);
+  --danger-border: oklch(85.2% 0.055 28.5);
+
+  /* Dark Archival Inspection Table Bands */
+  --camera-bg: oklch(26.1% 0.024 64.5);
+  --camera-deep: oklch(21.4% 0.021 63.8);
+  --camera-surface: oklch(30.6% 0.026 65.1);
+  --camera-border: oklch(40.8% 0.028 65.8);
+  --camera-ink: oklch(97.6% 0.011 84.5);
+  --camera-ink-muted: oklch(88.1% 0.026 76.8);
+  --camera-accent: oklch(80.6% 0.098 156.2);
+  --camera-accent-soft: oklch(80.6% 0.098 156.2 / 0.15);
+
+  /* Typography */
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-sans: "Atkinson Hyperlegible", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  /* Fluid Display Scale + Fixed Legible Body */
+  --text-hero: clamp(2.15rem, 4.3vw, 3.7rem);
+  --text-h2: clamp(1.65rem, 2.7vw, 2.4rem);
+  --text-h3: clamp(1.2rem, 1.5vw, 1.4rem);
+  --text-body: 1.0625rem;
+  --text-lead: clamp(1.0625rem, 1.3vw, 1.2rem);
+  --text-caption: 0.9375rem;
+  --text-min: 0.875rem;
+
+  /* Systematic 4px / 8px Spacing Scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+
+  /* Radii & Elevation */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+  --shadow-paper: 0 12px 30px oklch(29.1% 0.029 66.8 / 0.08);
+  --shadow-raised: 0 18px 42px oklch(29.1% 0.029 66.8 / 0.14);
+  --shadow-dark: 0 18px 44px oklch(15% 0.015 64 / 0.42);
+
+  /* Motion Speed Budgets */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 150ms;
+  --dur-mid: 280ms;
+  --dur-reveal: 500ms;
+
+  /* Layout */
+  --max-w: 1140px;
+  --nav-h: 68px;
+}
