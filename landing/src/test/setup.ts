@@ -36,3 +36,7 @@ if (typeof IntersectionObserver === 'undefined') {
   }
   vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
 }
+
+if (typeof HTMLCanvasElement !== 'undefined') {
+  HTMLCanvasElement.prototype.getContext = vi.fn(() => null) as unknown as HTMLCanvasElement['getContext'];
+}
