@@ -46,7 +46,11 @@ class MainActivity : FlutterFragmentActivity() {
             WindowManager.LayoutParams.FLAG_SECURE
         )
         super.onCreate(savedInstanceState)
-        handleIncomingShareIntent(intent)
+        // Only handle launch-time ACTION_SEND on a fresh creation; ActivityTaskManager
+        // retains the original Intent across process-death/config-change recreation.
+        if (savedInstanceState == null) {
+            handleIncomingShareIntent(intent)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
