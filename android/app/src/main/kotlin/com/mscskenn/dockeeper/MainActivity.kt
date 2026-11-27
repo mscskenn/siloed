@@ -230,13 +230,21 @@ class MainActivity : FlutterFragmentActivity() {
         if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
 
         val uri = extractSharedStreamUri(intent)
-        val extraText = intent.getStringExtra(Intent.EXTRA_TEXT)
-            ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        val extraText = try {
+            intent.getStringExtra(Intent.EXTRA_TEXT)
+                ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        } catch (_: Throwable) {
+            null
+        }
 
         // Clear immediately so rotation or reopening from Recents never replays this share.
         intent.action = null
-        intent.removeExtra(Intent.EXTRA_STREAM)
-        intent.removeExtra(Intent.EXTRA_TEXT)
+        try {
+            intent.removeExtra(Intent.EXTRA_STREAM)
+            intent.removeExtra(Intent.EXTRA_TEXT)
+        } catch (_: Throwable) {
+            intent.replaceExtras(null as Bundle?)
+        }
         intent.clipData = null
 
         if (uri == null) {
@@ -254,42 +262,69 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun extractSharedStreamUri(intent: Intent): Uri? {
-        val streamUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
+        val streamUri = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
+            }
+        } catch (_: Throwable) {
+            null
         }
         return streamUri ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
     }
 
-    private fun resolveDisplayName(uri: Uri): String {
+    private data class ShareMetadata(val displayName: String, val sizeBytes: Long?)
+
+    private fun resolveShareMetadata(uri: Uri): ShareMetadata {
+        var displayName = DEFAULT_SHARE_FILE_NAME
+        var sizeBytes: Long? = null
         try {
             contentResolver.query(
                 uri,
-                arrayOf(OpenableColumns.DISPLAY_NAME),
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
                 null,
                 null,
                 null
             )?.use { cursor ->
                 if (cursor.moveToFirst()) {
-                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (idx >= 0) {
-                        val name = cursor.getString(idx)?.trim()
-                        if (!name.isNullOrEmpty()) return name
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
+                        val name = cursor.getString(nameIdx)?.trim()
+                        if (!name.isNullOrEmpty()) {
+                            displayName = name
+                        }
+                    }
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                        val size = cursor.getLong(sizeIdx)
+                        if (size > 0L) {
+                            sizeBytes = size
+                        }
                     }
                 }
             }
         } catch (_: Throwable) {
-            // Fall back to default filename if the provider rejects metadata queries.
+            // Fall back to default metadata if the provider rejects metadata queries.
         }
-        return DEFAULT_SHARE_FILE_NAME
+        return ShareMetadata(displayName, sizeBytes)
     }
 
     private fun readSharePayload(uri: Uri, extraText: String?): Map<String, Any?> {
-        val name = resolveDisplayName(uri)
+        val metadata = resolveShareMetadata(uri)
+        val name = metadata.displayName
+        val declaredSize = metadata.sizeBytes
+        if (declaredSize != null && declaredSize > MAX_SHARE_BYTES) {
+            return shareErrorPayload(name, "too_large")
+        }
+        val initialCapacity = if (declaredSize != null && declaredSize in 1L..MAX_SHARE_BYTES.toLong()) {
+            declaredSize.toInt()
+        } else {
+            null
+        }
         return try {
-            val bytes = readBoundedBytes(uri, MAX_SHARE_BYTES)
+            val bytes = readBoundedBytes(uri, MAX_SHARE_BYTES, initialCapacity)
             if (bytes == null) {
                 shareErrorPayload(name, "too_large")
             } else {
@@ -300,15 +335,21 @@ class MainActivity : FlutterFragmentActivity() {
                     "error" to null
                 )
             }
+        } catch (_: OutOfMemoryError) {
+            shareErrorPayload(name, "too_large")
         } catch (_: Throwable) {
             shareErrorPayload(name, "unreadable")
         }
     }
 
-    private fun readBoundedBytes(uri: Uri, maxBytes: Int): ByteArray? {
+    private fun readBoundedBytes(uri: Uri, maxBytes: Int, initialCapacity: Int? = null): ByteArray? {
         val input = contentResolver.openInputStream(uri)
             ?: throw IllegalStateException("Could not open shared stream")
-        val out = ByteArrayOutputStream()
+        val out = if (initialCapacity != null) {
+            ByteArrayOutputStream(initialCapacity)
+        } else {
+            ByteArrayOutputStream()
+        }
         val buf = ByteArray(65536)
         var total = 0L
         input.use { stream ->
