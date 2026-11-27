@@ -147,10 +147,12 @@ export function HeroVaultStage({ motionPaused, lang }: HeroVaultStageProps) {
       return;
     }
 
-    const width = Math.max(host.clientWidth, 300);
-    const height = Math.max(host.clientHeight, 260);
+    const width = Math.max(host.clientWidth, 180);
+    const height = Math.max(host.clientHeight, 180);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height);
+    renderer.setSize(width, height, false);
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -162,7 +164,7 @@ export function HeroVaultStage({ motionPaused, lang }: HeroVaultStageProps) {
     scene.background = new THREE.Color(0xefe7da);
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 40);
-    camera.position.set(0.15, 0.25, 7.6);
+    camera.position.set(0.15, 0.2, 8.4);
     camera.lookAt(0, 0, 0);
 
     // Warm archival daylight lighting
@@ -301,13 +303,16 @@ export function HeroVaultStage({ motionPaused, lang }: HeroVaultStageProps) {
 
     const onResize = () => {
       if (!renderer) return;
-      const w = Math.max(host.clientWidth, 260);
-      const h = Math.max(host.clientHeight, 240);
+      const w = Math.max(host.clientWidth, 180);
+      const h = Math.max(host.clientHeight, 180);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderer.setSize(w, h, false);
     };
     window.addEventListener('resize', onResize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    resizeObserver?.observe(host);
 
     const renderFrame = (now: number) => {
       rafId = window.requestAnimationFrame(renderFrame);
@@ -339,6 +344,7 @@ export function HeroVaultStage({ motionPaused, lang }: HeroVaultStageProps) {
     return () => {
       window.cancelAnimationFrame(rafId);
       observer.disconnect();
+      resizeObserver?.disconnect();
       host.removeEventListener('pointermove', onPointerMove);
       host.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('resize', onResize);

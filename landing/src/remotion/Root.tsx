@@ -10,7 +10,7 @@ import {
 export const RemotionRoot: React.FC = () => {
   const defaultProps: SiloedReelProps = { lang: 'en' };
   return (
-    <Composition<SiloedReelProps>
+    <Composition
       id="SiloedReel"
       component={SiloedReelComposition}
       durationInFrames={REEL_DURATION_FRAMES}

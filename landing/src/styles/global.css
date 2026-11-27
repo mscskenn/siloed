@@ -383,11 +383,21 @@ a {
 /* Three.js Archival Vault Stage */
 .stage-card {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
   border-radius: var(--radius-xl);
   border: 1.5px solid var(--border);
   background: var(--panel);
   padding: var(--space-4);
   box-shadow: var(--shadow-paper);
+}
+
+.hero-grid > *,
+.split-grid > *,
+.install-grid > *,
+.dev-disclosure-body > *,
+.privacy-pillars > * {
+  min-width: 0;
 }
 
 .stage-header {
@@ -412,8 +422,9 @@ a {
 .stage-viewport {
   position: relative;
   width: 100%;
+  min-width: 0;
   aspect-ratio: 4 / 3.5;
-  min-height: 280px;
+  min-height: 240px;
   border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--viewer-paper);
@@ -908,7 +919,10 @@ a {
   font-size: var(--text-min);
   line-height: 1.6;
   color: var(--camera-ink-muted);
+  max-width: 100%;
   overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* Install Hub */
@@ -1153,11 +1167,11 @@ a {
   .split-grid,
   .install-grid,
   .dev-disclosure-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .privacy-pillars {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
   }
 
