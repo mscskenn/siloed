@@ -11,6 +11,7 @@ import '../capture/camera_port.dart';
 import '../capture/capture_flow.dart';
 import '../common/app_dialog.dart';
 import '../common/category_label.dart';
+import '../common/danger_button.dart';
 import '../common/plain_text_button.dart';
 import '../common/primary_button.dart';
 import '../details/details_screen.dart';
@@ -69,6 +70,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
   late final LibraryController _controller;
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  bool _selecting = false;
+  final Set<String> _selectedIds = <String>{};
+  bool _trashing = false;
 
   @override
   void initState() {
@@ -77,6 +81,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       session: widget.session,
       thumbnails: widget.thumbnails,
     );
+    _controller.addListener(_onControllerChanged);
     widget.reloadTrigger?.addListener(_onReloadTrigger);
     unawaited(_controller.reload());
   }
@@ -95,6 +100,28 @@ class _LibraryScreenState extends State<LibraryScreen> {
     unawaited(_controller.reload());
   }
 
+  void _onControllerChanged() {
+    if (!mounted || !_selecting) return;
+    if (!_trashing && _controller.loaded && _controller.isEmpty) {
+      setState(() {
+        _selecting = false;
+        _selectedIds.clear();
+      });
+      return;
+    }
+    final visible = {for (final d in _controller.results) d.id};
+    final before = _selectedIds.length;
+    _selectedIds.retainAll(visible);
+    if (_selectedIds.length != before) {
+      setState(() {});
+    }
+  }
+
+  Set<String> _visibleSelectedIds() {
+    final visible = {for (final d in _controller.results) d.id};
+    return _selectedIds.intersection(visible);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -105,6 +132,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void dispose() {
     widget.reloadTrigger?.removeListener(_onReloadTrigger);
+    _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     _search.dispose();
     _searchFocus.dispose();
@@ -223,44 +251,199 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _controller.clearEverything();
   }
 
+  void _enterSelection() {
+    if (_trashing) return;
+    _searchFocus.unfocus();
+    setState(() {
+      _selecting = true;
+      _selectedIds.clear();
+    });
+  }
+
+  void _exitSelection() {
+    if (_trashing) return;
+    setState(() {
+      _selecting = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _onLongPressDoc(String id) {
+    if (_trashing) return;
+    _searchFocus.unfocus();
+    setState(() {
+      _selecting = true;
+      _selectedIds
+        ..clear()
+        ..add(id);
+    });
+  }
+
+  void _toggleSelect(String id) {
+    if (_trashing) return;
+    setState(() {
+      if (!_selectedIds.remove(id)) {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _selectAllVisible() {
+    if (_trashing) return;
+    setState(() {
+      _selectedIds
+        ..clear()
+        ..addAll(_controller.results.map((d) => d.id));
+    });
+  }
+
+  void _clearSelection() {
+    if (_trashing) return;
+    setState(() => _selectedIds.clear());
+  }
+
+  Future<void> _confirmTrashSelected() async {
+    if (_trashing) return;
+    final ids = _visibleSelectedIds().toList();
+    final services = widget.session.services;
+    if (ids.isEmpty || services == null || !widget.session.isUnlocked) return;
+    _searchFocus.unfocus();
+    final l10n = AppLocalizations.of(context);
+    final yes = await showConfirmDialog(
+      context,
+      icon: Icons.delete_outline,
+      iconColor: AppColors.danger,
+      title: l10n.trashManyConfirmTitle(ids.length),
+      body: l10n.trashConfirmBody,
+      confirmLabel: l10n.moveToTrash,
+      danger: true,
+    );
+    if (!yes ||
+        !mounted ||
+        !widget.session.isUnlocked ||
+        !identical(widget.session.services, services)) {
+      return;
+    }
+
+    setState(() => _trashing = true);
+    var moved = 0;
+    Object? unexpectedError;
+    try {
+      for (final id in ids) {
+        if (!mounted ||
+            !widget.session.isUnlocked ||
+            !identical(widget.session.services, services)) {
+          break;
+        }
+        try {
+          await services.docs.moveToTrash(id);
+          moved++;
+        } on StateError {
+          // Document disappeared concurrently; skip so remaining docs still trash.
+        } catch (e) {
+          debugPrint('Moving document to trash failed (${e.runtimeType})');
+          unexpectedError ??= e;
+        }
+      }
+      if (mounted &&
+          widget.session.isUnlocked &&
+          identical(widget.session.services, services)) {
+        await _controller.reload();
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _trashing = false;
+          _selecting = false;
+          _selectedIds.clear();
+        });
+      }
+    }
+    if (!mounted ||
+        !widget.session.isUnlocked ||
+        !identical(widget.session.services, services)) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final msgL10n = AppLocalizations.of(context);
+    if (unexpectedError != null) {
+      messenger?.showSnackBar(SnackBar(content: Text(msgL10n.somethingWrong)));
+    } else if (moved > 0) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text(msgL10n.movedToTrashCount(moved))),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= sidebarBreakpoint;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    return Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _controller,
-          builder: (context, _) {
-            final showFilters = _controller.loaded && !_controller.isEmpty;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Header(
-                  onSettings: _openSettings,
-                  onLock: () => unawaited(_confirmLock()),
-                ),
-                Expanded(
-                  child: wide && showFilters
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            FilterSidebar(controller: _controller),
-                            Expanded(child: _main(context, wide: true)),
-                          ],
-                        )
-                      : _main(context, wide: false),
-                ),
-                if (!keyboardOpen) _AddBar(onAdd: _add),
-              ],
-            );
-          },
+    return PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selecting && !_trashing) _exitSelection();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: ListenableBuilder(
+            listenable: _controller,
+            builder: (context, _) {
+              final showFilters = _controller.loaded && !_controller.isEmpty;
+              final visibleSelected = _selecting
+                  ? _visibleSelectedIds()
+                  : const <String>{};
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Header(
+                    onSettings: _openSettings,
+                    onLock: () => unawaited(_confirmLock()),
+                  ),
+                  Expanded(
+                    child: wide && showFilters
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              FilterSidebar(controller: _controller),
+                              Expanded(
+                                child: _main(
+                                  context,
+                                  wide: true,
+                                  visibleSelected: visibleSelected,
+                                ),
+                              ),
+                            ],
+                          )
+                        : _main(
+                            context,
+                            wide: false,
+                            visibleSelected: visibleSelected,
+                          ),
+                  ),
+                  if (!keyboardOpen)
+                    _selecting
+                        ? _SelectionBar(
+                            selectedCount: visibleSelected.length,
+                            trashing: _trashing,
+                            onTrash: () => unawaited(_confirmTrashSelected()),
+                            onCancel: _exitSelection,
+                          )
+                        : _AddBar(onAdd: _add),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
 
-  Widget _main(BuildContext context, {required bool wide}) {
+  Widget _main(
+    BuildContext context, {
+    required bool wide,
+    required Set<String> visibleSelected,
+  }) {
     final l10n = AppLocalizations.of(context);
     final c = _controller;
     if (!c.loaded) {
@@ -294,6 +477,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
     ];
     final n = c.results.length;
+    final selectedCount = visibleSelected.length;
+    final allVisibleSelected =
+        n > 0 && c.results.every((d) => visibleSelected.contains(d.id));
     final basisText = c.basis == DateBasis.documentDate
         ? l10n.byDateOnDoc
         : l10n.byDateAdded;
@@ -379,10 +565,43 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       );
                     },
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '${l10n.docCount(n)} · $basisText',
-                    style: AppText.caption,
+                  const SizedBox(height: 4),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      if (_selecting) ...[
+                        Text(
+                          l10n.selectedCount(selectedCount),
+                          style: AppText.bodyStrong,
+                        ),
+                        if (n > 0)
+                          PlainTextButton(
+                            label: allVisibleSelected
+                                ? l10n.clearSelection
+                                : l10n.selectAll,
+                            fontSize: 16,
+                            onPressed: _trashing
+                                ? null
+                                : (allVisibleSelected
+                                      ? _clearSelection
+                                      : _selectAllVisible),
+                          ),
+                      ] else ...[
+                        Text(
+                          '${l10n.docCount(n)} · $basisText',
+                          style: AppText.caption,
+                        ),
+                        if (n > 0)
+                          PlainTextButton(
+                            label: l10n.selectDocs,
+                            fontSize: 16,
+                            onPressed: _enterSelection,
+                          ),
+                      ],
+                    ],
                   ),
                   if (c.leftCount > 0) ...[
                     const SizedBox(height: 12),
@@ -398,7 +617,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 : _Grid(
                     controller: c,
                     wide: wide,
+                    selecting: _selecting,
+                    selectedIds: visibleSelected,
                     onOpen: _open,
+                    onToggleSelect: _toggleSelect,
+                    onLongPressDoc: _onLongPressDoc,
                     backupBanner: c.showBackupReminder
                         ? _BackupReminderBanner(
                             hasEverBackedUp: c.hasEverBackedUp,
@@ -696,13 +919,21 @@ class _Grid extends StatelessWidget {
   const _Grid({
     required this.controller,
     required this.wide,
+    required this.selecting,
+    required this.selectedIds,
     required this.onOpen,
+    required this.onToggleSelect,
+    required this.onLongPressDoc,
     this.backupBanner,
   });
 
   final LibraryController controller;
   final bool wide;
+  final bool selecting;
+  final Set<String> selectedIds;
   final Future<void> Function(KeeperDocument) onOpen;
+  final ValueChanged<String> onToggleSelect;
+  final ValueChanged<String> onLongPressDoc;
   final Widget? backupBanner;
 
   @override
@@ -717,7 +948,7 @@ class _Grid extends StatelessWidget {
             : 2;
         final rows = (docs.length + columns - 1) ~/ columns;
         return ListView.builder(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
           itemCount: rows + bannerOffset,
           itemBuilder: (context, index) {
             if (bannerOffset == 1 && index == 0) {
@@ -757,7 +988,12 @@ class _Grid extends StatelessWidget {
     basis: controller.basis,
     peekThumbnail: controller.peekThumbnail,
     loadThumbnail: controller.loadThumbnail,
-    onTap: () => unawaited(onOpen(d)),
+    selecting: selecting,
+    selected: selectedIds.contains(d.id),
+    onTap: selecting
+        ? () => onToggleSelect(d.id)
+        : () => unawaited(onOpen(d)),
+    onLongPress: selecting ? null : () => onLongPressDoc(d.id),
   );
 }
 
@@ -819,6 +1055,26 @@ class _NoResults extends StatelessWidget {
   }
 }
 
+class _BottomBarFrame extends StatelessWidget {
+  const _BottomBarFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.paper,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+        child: child,
+      ),
+    );
+  }
+}
+
 class _AddBar extends StatelessWidget {
   const _AddBar({required this.onAdd});
 
@@ -827,18 +1083,49 @@ class _AddBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.paper,
-        border: Border(top: BorderSide(color: AppColors.border)),
+    return _BottomBarFrame(
+      child: PrimaryButton(
+        label: l10n.addDocument,
+        icon: Icons.add_rounded,
+        onPressed: onAdd,
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
-        child: PrimaryButton(
-          label: l10n.addDocument,
-          icon: Icons.add_rounded,
-          onPressed: onAdd,
-        ),
+    );
+  }
+}
+
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({
+    required this.selectedCount,
+    required this.trashing,
+    required this.onTrash,
+    required this.onCancel,
+  });
+
+  final int selectedCount;
+  final bool trashing;
+  final VoidCallback onTrash;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _BottomBarFrame(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DangerButton(
+            label: l10n.moveToTrashCount(selectedCount),
+            onPressed: (selectedCount == 0 || trashing) ? null : onTrash,
+          ),
+          const SizedBox(height: 4),
+          Center(
+            child: PlainTextButton(
+              label: l10n.cancel,
+              onPressed: trashing ? null : onCancel,
+            ),
+          ),
+        ],
       ),
     );
   }
