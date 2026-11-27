@@ -9,6 +9,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.biometric.BiometricManager
@@ -28,6 +29,11 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterFragmentActivity() {
     private val heicExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val backupExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val shareExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val shareLock = Any()
+    private var shareChannel: MethodChannel? = null
+    private var pendingSharePayload: Map<String, Any?>? = null
+    private var dartShareReady = false
     private var pendingBackupResult: MethodChannel.Result? = null
     private var pendingBackupSourcePath: String? = null
 
@@ -40,6 +46,13 @@ class MainActivity : FlutterFragmentActivity() {
             WindowManager.LayoutParams.FLAG_SECURE
         )
         super.onCreate(savedInstanceState)
+        handleIncomingShareIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingShareIntent(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -171,6 +184,164 @@ class MainActivity : FlutterFragmentActivity() {
                     result.error("picker_failed", e.message, null)
                 }
             }
+        // Incoming PDF share bridge (ACTION_SEND -> RAM -> Dart). Bytes are never
+        // written to disk and oversize streams abort as soon as MAX_SHARE_BYTES is exceeded.
+        val incomingShareChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SHARE_CHANNEL
+        )
+        incomingShareChannel.setMethodCallHandler { call, result ->
+            if (call.method == "takePendingShare") {
+                val payload: Map<String, Any?>?
+                synchronized(shareLock) {
+                    dartShareReady = true
+                    payload = pendingSharePayload
+                    pendingSharePayload = null
+                }
+                result.success(payload)
+            } else {
+                result.notImplemented()
+            }
+        }
+        synchronized(shareLock) {
+            shareChannel = incomingShareChannel
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        synchronized(shareLock) {
+            shareChannel?.setMethodCallHandler(null)
+            shareChannel = null
+            dartShareReady = false
+        }
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /**
+     * Reads a single incoming [Intent.ACTION_SEND] PDF into memory and forwards
+     * it to Dart once the share channel is ready.
+     */
+    private fun handleIncomingShareIntent(intent: Intent?) {
+        if (intent == null || intent.action != Intent.ACTION_SEND) return
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+
+        val uri = extractSharedStreamUri(intent)
+        val extraText = intent.getStringExtra(Intent.EXTRA_TEXT)
+            ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+
+        // Clear immediately so rotation or reopening from Recents never replays this share.
+        intent.action = null
+        intent.removeExtra(Intent.EXTRA_STREAM)
+        intent.removeExtra(Intent.EXTRA_TEXT)
+        intent.clipData = null
+
+        if (uri == null) {
+            deliverShare(shareErrorPayload(DEFAULT_SHARE_FILE_NAME, "unreadable"))
+            return
+        }
+
+        try {
+            shareExecutor.execute {
+                deliverShare(readSharePayload(uri, extraText))
+            }
+        } catch (_: Exception) {
+            deliverShare(shareErrorPayload(DEFAULT_SHARE_FILE_NAME, "unreadable"))
+        }
+    }
+
+    private fun extractSharedStreamUri(intent: Intent): Uri? {
+        val streamUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
+        }
+        return streamUri ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+    }
+
+    private fun resolveDisplayName(uri: Uri): String {
+        try {
+            contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) {
+                        val name = cursor.getString(idx)?.trim()
+                        if (!name.isNullOrEmpty()) return name
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            // Fall back to default filename if the provider rejects metadata queries.
+        }
+        return DEFAULT_SHARE_FILE_NAME
+    }
+
+    private fun readSharePayload(uri: Uri, extraText: String?): Map<String, Any?> {
+        val name = resolveDisplayName(uri)
+        return try {
+            val bytes = readBoundedBytes(uri, MAX_SHARE_BYTES)
+            if (bytes == null) {
+                shareErrorPayload(name, "too_large")
+            } else {
+                mapOf(
+                    "fileName" to name,
+                    "bytes" to bytes,
+                    "extraText" to extraText,
+                    "error" to null
+                )
+            }
+        } catch (_: Throwable) {
+            shareErrorPayload(name, "unreadable")
+        }
+    }
+
+    private fun readBoundedBytes(uri: Uri, maxBytes: Int): ByteArray? {
+        val input = contentResolver.openInputStream(uri)
+            ?: throw IllegalStateException("Could not open shared stream")
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(65536)
+        var total = 0L
+        input.use { stream ->
+            while (true) {
+                val n = stream.read(buf)
+                if (n <= 0) break
+                total += n
+                if (total > maxBytes) {
+                    return null
+                }
+                out.write(buf, 0, n)
+            }
+        }
+        return out.toByteArray()
+    }
+
+    private fun shareErrorPayload(fileName: String, error: String): Map<String, Any?> = mapOf(
+        "fileName" to fileName,
+        "bytes" to null,
+        "extraText" to null,
+        "error" to error
+    )
+
+    private fun deliverShare(payload: Map<String, Any?>) {
+        runOnUiThread {
+            if (isDestroyed || isFinishing) return@runOnUiThread
+            val channel: MethodChannel?
+            synchronized(shareLock) {
+                if (dartShareReady && shareChannel != null) {
+                    channel = shareChannel
+                } else {
+                    pendingSharePayload = payload
+                    channel = null
+                }
+            }
+            channel?.invokeMethod("onIncomingShare", payload)
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -221,8 +392,15 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onDestroy() {
         pendingBackupResult = null
         pendingBackupSourcePath = null
+        synchronized(shareLock) {
+            shareChannel?.setMethodCallHandler(null)
+            shareChannel = null
+            pendingSharePayload = null
+            dartShareReady = false
+        }
         heicExecutor.shutdown()
         backupExecutor.shutdown()
+        shareExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -231,6 +409,9 @@ class MainActivity : FlutterFragmentActivity() {
         private const val WINDOW_CHANNEL = "dockeeper/window"
         private const val HEIC_CHANNEL = "dockeeper/heic"
         private const val BACKUP_CHANNEL = "dockeeper/backup"
+        private const val SHARE_CHANNEL = "dockeeper/incoming_share"
+        private const val DEFAULT_SHARE_FILE_NAME = "shared.pdf"
+        private const val MAX_SHARE_BYTES = 100 * 1024 * 1024
         private const val REQUEST_SAVE_BACKUP = 42801
     }
 }

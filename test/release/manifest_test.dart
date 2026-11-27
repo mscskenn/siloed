@@ -42,6 +42,37 @@ Map<String, String> _javaEnvironment() {
   return {};
 }
 
+void _expectPdfOnlySendFilter(String manifest) {
+  expect(manifest, isNot(contains('android.intent.action.SEND_MULTIPLE')));
+
+  final sendFilters =
+      RegExp(r'<intent-filter\b[^>]*>([\s\S]*?)</intent-filter>')
+          .allMatches(manifest)
+          .map((m) => m.group(1)!)
+          .where((body) => body.contains('android.intent.action.SEND'))
+          .toList();
+
+  expect(
+    sendFilters,
+    hasLength(1),
+    reason: 'Expected exactly one ACTION_SEND intent-filter in manifest',
+  );
+
+  final filter = sendFilters.single;
+  expect(filter, contains('android:name="android.intent.action.SEND"'));
+  expect(filter, contains('android:name="android.intent.category.DEFAULT"'));
+  expect(filter, contains('android:mimeType="application/pdf"'));
+  expect(filter, isNot(contains('text/csv')));
+  expect(filter, isNot(contains('image/*')));
+  expect(filter, isNot(contains('*/*')));
+
+  final mimeTypes = RegExp(r'android:mimeType="([^"]+)"')
+      .allMatches(filter)
+      .map((m) => m.group(1))
+      .toSet();
+  expect(mimeTypes, equals({'application/pdf'}));
+}
+
 void main() {
   final apk = File(_apkPath);
 
@@ -76,13 +107,20 @@ void main() {
         isNot(contains('android.permission.ACCESS_NETWORK_STATE')),
       );
       expect(manifest, isNot(contains('android.permission.RECORD_AUDIO')));
-      expect(manifest, isNot(contains('android.permission.READ_EXTERNAL_STORAGE')));
-      expect(manifest, isNot(contains('android.permission.WRITE_EXTERNAL_STORAGE')));
+      expect(
+        manifest,
+        isNot(contains('android.permission.READ_EXTERNAL_STORAGE')),
+      );
+      expect(
+        manifest,
+        isNot(contains('android.permission.WRITE_EXTERNAL_STORAGE')),
+      );
       expect(manifest, contains('android:allowBackup="false"'));
       expect(manifest, contains('android:dataExtractionRules='));
       expect(manifest, contains('android:minSdkVersion="24"'));
       expect(manifest, contains('android.permission.CAMERA'));
       expect(manifest, isNot(contains('android:debuggable="true"')));
+      _expectPdfOnlySendFilter(manifest);
     },
     skip: apk.existsSync()
         ? false
@@ -97,12 +135,13 @@ void main() {
       merged.existsSync() &&
       !merged.lastModifiedSync().isBefore(app.lastModifiedSync());
   test(
-    'merged release manifest: camera yes; audio, storage and network no',
+    'merged release manifest: camera yes, PDF share yes; audio, storage and network no',
     () {
       final manifest = merged.readAsStringSync();
-      final permissions = RegExp(
-        r'<uses-permission[^>]*android:name="([^"]+)"',
-      ).allMatches(manifest).map((m) => m.group(1)).toSet();
+      final permissions = RegExp(r'<uses-permission[^>]*android:name="([^"]+)"')
+          .allMatches(manifest)
+          .map((m) => m.group(1))
+          .toSet();
       expect(permissions, contains('android.permission.CAMERA'));
       for (final banned in [
         'android.permission.INTERNET',
@@ -114,6 +153,7 @@ void main() {
         expect(permissions, isNot(contains(banned)), reason: banned);
       }
       expect(manifest, contains('android:allowBackup="false"'));
+      _expectPdfOnlySendFilter(manifest);
     },
     skip: mergedFresh
         ? false
