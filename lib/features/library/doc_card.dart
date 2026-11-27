@@ -23,6 +23,9 @@ class DocCard extends StatefulWidget {
     required this.peekThumbnail,
     required this.loadThumbnail,
     required this.onTap,
+    this.onLongPress,
+    this.selecting = false,
+    this.selected = false,
   });
 
   final KeeperDocument doc;
@@ -30,6 +33,9 @@ class DocCard extends StatefulWidget {
   final ThumbnailPeek peekThumbnail;
   final ThumbnailLoader loadThumbnail;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool selecting;
+  final bool selected;
 
   /// True when any page asks for its corners to be checked.
   static bool needsChecking(KeeperDocument d) =>
@@ -65,24 +71,34 @@ class _DocCardState extends State<DocCard> {
       ?pagesText,
     ].join(', ');
 
+    final isSelected = widget.selecting && widget.selected;
+    final thumb = _Thumb(
+      page: d.pages.isEmpty ? null : d.pages.first,
+      peek: widget.peekThumbnail,
+      load: widget.loadThumbnail,
+    );
+
     return Semantics(
       button: true,
       container: true,
       label: spoken,
+      selected: widget.selecting ? widget.selected : null,
       excludeSemantics: true,
       onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
       child: Material(
-        color: AppColors.surface,
+        color: isSelected ? AppColors.greenTint : AppColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
-            color: _pressed ? AppColors.green : AppColors.border,
-            width: 1.5,
+            color: isSelected || _pressed ? AppColors.green : AppColors.border,
+            width: isSelected ? 2 : 1.5,
           ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
           onHighlightChanged: (v) => setState(() => _pressed = v),
           child: Padding(
             padding: const EdgeInsets.all(10),
@@ -90,11 +106,20 @@ class _DocCardState extends State<DocCard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _Thumb(
-                  page: d.pages.isEmpty ? null : d.pages.first,
-                  peek: widget.peekThumbnail,
-                  load: widget.loadThumbnail,
-                ),
+                if (widget.selecting)
+                  Stack(
+                    fit: StackFit.passthrough,
+                    children: [
+                      thumb,
+                      PositionedDirectional(
+                        top: 6,
+                        end: 6,
+                        child: _SelectionBadge(selected: widget.selected),
+                      ),
+                    ],
+                  )
+                else
+                  thumb,
                 const SizedBox(height: 10),
                 Text(
                   name,
@@ -223,6 +248,35 @@ class _ThumbState extends State<_Thumb> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Circular 28 dp selection badge shown over the card thumbnail in select mode.
+class _SelectionBadge extends StatelessWidget {
+  const _SelectionBadge({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected ? AppColors.green : AppColors.surface,
+        border: selected
+            ? null
+            : Border.all(color: AppColors.borderStrong, width: 2),
+      ),
+      child: selected
+          ? const Icon(
+              Icons.check_rounded,
+              size: 18,
+              color: AppColors.onGreen,
+            )
+          : null,
     );
   }
 }

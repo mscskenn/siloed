@@ -1891,6 +1891,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Some details were filled in from the shared file. Check them before saving.'**
   String get detailsPrefilledNote;
+
+  /// Button in the library bar that enters multi-select mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get selectDocs;
+
+  /// Heading in the library selection bar showing how many documents are selected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String selectedCount(int count);
+
+  /// Action in the library selection bar that selects all currently visible documents.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get selectAll;
+
+  /// Action in the library selection bar that clears the current selection.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearSelection;
+
+  /// Primary button in the library selection bar that moves selected documents to trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to trash ({count})'**
+  String moveToTrashCount(int count);
+
+  /// Confirmation dialog title when moving selected documents to trash.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Move 1 document to trash?} other{Move {count} documents to trash?}}'**
+  String trashManyConfirmTitle(int count);
+
+  /// Confirmation snackbar shown after moving selected documents to trash.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Moved 1 document to trash.} other{Moved {count} documents to trash.}}'**
+  String movedToTrashCount(int count);
 }
 
 class _AppLocalizationsDelegate

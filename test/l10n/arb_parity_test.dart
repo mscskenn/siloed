@@ -62,6 +62,16 @@ void main() {
         'Sigurado ka bang gusto mong idagdag ang $n dokumentong ito sa Siloed?',
       );
       expect(l.importAddMany(n), 'Idagdag ang $n dokumento');
+      expect(l.selectedCount(n), '$n napili');
+      expect(l.moveToTrashCount(n), 'Ilipat sa basurahan ($n)');
+      expect(
+        l.trashManyConfirmTitle(n),
+        'Ilipat sa basurahan ang $n dokumento?',
+      );
+      expect(
+        l.movedToTrashCount(n),
+        'Inilipat sa basurahan ang $n dokumento.',
+      );
     }
   });
 }

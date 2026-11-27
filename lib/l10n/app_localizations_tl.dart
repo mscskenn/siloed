@@ -1032,4 +1032,33 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get detailsPrefilledNote =>
       'May mga detalyeng napunan mula sa ibinahaging file. Suriin muna bago i-save.';
+
+  @override
+  String get selectDocs => 'Pumili';
+
+  @override
+  String selectedCount(int count) {
+    return '$count napili';
+  }
+
+  @override
+  String get selectAll => 'Piliin lahat';
+
+  @override
+  String get clearSelection => 'Alisin';
+
+  @override
+  String moveToTrashCount(int count) {
+    return 'Ilipat sa basurahan ($count)';
+  }
+
+  @override
+  String trashManyConfirmTitle(int count) {
+    return 'Ilipat sa basurahan ang $count dokumento?';
+  }
+
+  @override
+  String movedToTrashCount(int count) {
+    return 'Inilipat sa basurahan ang $count dokumento.';
+  }
 }

@@ -874,5 +874,31 @@
   "sharedSetupFirst": "Finish setting up Siloed first, then share the PDF again.",
   "@sharedSetupFirst": { "description": "Notice shown when a PDF is shared to Siloed before initial setup is complete." },
   "detailsPrefilledNote": "Some details were filled in from the shared file. Check them before saving.",
-  "@detailsPrefilledNote": { "description": "Info box note on the Details screen when metadata from a shared PDF pre-filled some inputs." }
+  "@detailsPrefilledNote": { "description": "Info box note on the Details screen when metadata from a shared PDF pre-filled some inputs." },
+  "selectDocs": "Select",
+  "@selectDocs": { "description": "Button in the library bar that enters multi-select mode." },
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "description": "Heading in the library selection bar showing how many documents are selected.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "selectAll": "Select all",
+  "@selectAll": { "description": "Action in the library selection bar that selects all currently visible documents." },
+  "clearSelection": "Clear",
+  "@clearSelection": { "description": "Action in the library selection bar that clears the current selection." },
+  "moveToTrashCount": "Move to trash ({count})",
+  "@moveToTrashCount": {
+    "description": "Primary button in the library selection bar that moves selected documents to trash.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "trashManyConfirmTitle": "{count, plural, =1{Move 1 document to trash?} other{Move {count} documents to trash?}}",
+  "@trashManyConfirmTitle": {
+    "description": "Confirmation dialog title when moving selected documents to trash.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "movedToTrashCount": "{count, plural, =1{Moved 1 document to trash.} other{Moved {count} documents to trash.}}",
+  "@movedToTrashCount": {
+    "description": "Confirmation snackbar shown after moving selected documents to trash.",
+    "placeholders": { "count": { "type": "int" } }
+  }
 }

@@ -1104,4 +1104,45 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get detailsPrefilledNote =>
       'Some details were filled in from the shared file. Check them before saving.';
+
+  @override
+  String get selectDocs => 'Select';
+
+  @override
+  String selectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get selectAll => 'Select all';
+
+  @override
+  String get clearSelection => 'Clear';
+
+  @override
+  String moveToTrashCount(int count) {
+    return 'Move to trash ($count)';
+  }
+
+  @override
+  String trashManyConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Move $count documents to trash?',
+      one: 'Move 1 document to trash?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String movedToTrashCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Moved $count documents to trash.',
+      one: 'Moved 1 document to trash.',
+    );
+    return '$_temp0';
+  }
 }
