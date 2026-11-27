@@ -154,8 +154,8 @@ npm --prefix landing test
 npm --prefix landing run studio
 
 # Build static production bundle into landing/dist/
-VITE_APK_URL="https://github.com/mscskenn/siloed/releases/latest/download/Siloed-v1.0.0-arm64.apk" \
-VITE_SITE_URL="https://your-portfolio-domain.example" \
+VITE_APK_URL="https://github.com/mscskenn/siloed-releases/releases/latest/download/Siloed-v1.0.0-arm64.apk" \
+VITE_SITE_URL="https://siloed-app.pages.dev" \
 npm --prefix landing run build
 ```
 

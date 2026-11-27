@@ -20,7 +20,7 @@ export function TopNav({
       <div className="container topnav-inner">
         <a href="#top" className="brand-link">
           <img
-            src="/brand/siloed-icon.png"
+            src={`${import.meta.env.BASE_URL}brand/siloed-icon.png`}
             alt="Siloed Pangolin and locked document icon"
             className="brand-icon"
             width={38}

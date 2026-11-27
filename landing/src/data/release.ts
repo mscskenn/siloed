@@ -20,7 +20,7 @@ export const RELEASE_META: ReleaseMeta = {
   abi: 'arm64-v8a',
   localApkRoute: '/downloads/siloed-v1.0.0-arm64.apk',
   defaultProdApkUrl:
-    'https://github.com/mscskenn/siloed/releases/latest/download/Siloed-v1.0.0-arm64.apk',
+    'https://github.com/mscskenn/siloed-releases/releases/latest/download/Siloed-v1.0.0-arm64.apk',
 };
 
 export interface DevSizeBreakdownItem {

@@ -91,7 +91,7 @@ export function InstallHub({
             <div className="download-card-head">
               <div className="download-app-id">
                 <img
-                  src="/brand/siloed-icon.png"
+                  src={`${import.meta.env.BASE_URL}brand/siloed-icon.png`}
                   alt="Siloed Android app icon"
                   className="download-app-icon"
                   width={56}
