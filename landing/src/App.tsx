@@ -41,7 +41,7 @@ export default function App() {
   const handleDownloadClick = () => setDownloadTriggered(true);
 
   return (
-    <div data-motion={motionPaused ? 'paused' : 'active'}>
+    <div id="top" data-motion={motionPaused ? 'paused' : 'active'}>
       <TopNav
         lang={lang}
         onLangChange={setLang}

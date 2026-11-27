@@ -23,6 +23,7 @@ export const REEL_ACTS = [
 
 export interface SiloedReelProps {
   lang: Lang;
+  reducedMotion?: boolean;
 }
 
 const FONT_SERIF = '"Source Serif 4", Georgia, serif';
@@ -33,24 +34,30 @@ function ActCopyBlock({
   stepBadge,
   title,
   body,
+  reducedMotion = false,
 }: {
   stepBadge: string;
   title: string;
   body: string;
+  reducedMotion?: boolean;
 }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const enter = spring({
-    frame,
-    fps,
-    config: { damping: 18, stiffness: 120 },
-  });
+  const enter = reducedMotion
+    ? 1
+    : spring({
+        frame,
+        fps,
+        config: { damping: 18, stiffness: 120 },
+      });
 
-  const fadeOut = interpolate(frame, [REEL_ACT_FRAMES - 22, REEL_ACT_FRAMES], [1, 0], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  const fadeOut = reducedMotion
+    ? 1
+    : interpolate(frame, [REEL_ACT_FRAMES - 22, REEL_ACT_FRAMES], [1, 0], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
 
   return (
     <div
@@ -223,16 +230,18 @@ function SampleMeralcoPaper({
   );
 }
 
-function Act1SnapAndFrame({ lang }: { lang: Lang }) {
+function Act1SnapAndFrame({ lang, reducedMotion = false }: { lang: Lang; reducedMotion?: boolean }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const act = COPY[lang].reel.acts[0];
 
-  const lockProgress = spring({
-    frame: Math.max(0, frame - 26),
-    fps,
-    config: { damping: 16, stiffness: 110 },
-  });
+  const lockProgress = reducedMotion
+    ? 1
+    : spring({
+        frame: Math.max(0, frame - 26),
+        fps,
+        config: { damping: 16, stiffness: 110 },
+      });
 
   const pad = interpolate(lockProgress, [0, 1], [34, 8]);
 
@@ -245,7 +254,12 @@ function Act1SnapAndFrame({ lang }: { lang: Lang }) {
         padding: '0 84px',
       }}
     >
-      <ActCopyBlock stepBadge={act.stepBadge} title={act.title} body={act.body} />
+      <ActCopyBlock
+        stepBadge={act.stepBadge}
+        title={act.title}
+        body={act.body}
+        reducedMotion={reducedMotion}
+      />
 
       <div
         style={{
@@ -298,16 +312,18 @@ function Act1SnapAndFrame({ lang }: { lang: Lang }) {
   );
 }
 
-function Act2CleanAndStraighten({ lang }: { lang: Lang }) {
+function Act2CleanAndStraighten({ lang, reducedMotion = false }: { lang: Lang; reducedMotion?: boolean }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const act = COPY[lang].reel.acts[1];
 
-  const warp = spring({
-    frame: Math.max(0, frame - 18),
-    fps,
-    config: { damping: 18, stiffness: 95 },
-  });
+  const warp = reducedMotion
+    ? 1
+    : spring({
+        frame: Math.max(0, frame - 18),
+        fps,
+        config: { damping: 18, stiffness: 95 },
+      });
 
   const angle = interpolate(warp, [0, 1], [-8, 0]);
   const shadow = interpolate(warp, [0, 1], [0.7, 0]);
@@ -321,7 +337,12 @@ function Act2CleanAndStraighten({ lang }: { lang: Lang }) {
         padding: '0 84px',
       }}
     >
-      <ActCopyBlock stepBadge={act.stepBadge} title={act.title} body={act.body} />
+      <ActCopyBlock
+        stepBadge={act.stepBadge}
+        title={act.title}
+        body={act.body}
+        reducedMotion={reducedMotion}
+      />
 
       <div
         style={{
@@ -360,7 +381,7 @@ function Act2CleanAndStraighten({ lang }: { lang: Lang }) {
   );
 }
 
-function Act3ReadAndConfirm({ lang }: { lang: Lang }) {
+function Act3ReadAndConfirm({ lang, reducedMotion = false }: { lang: Lang; reducedMotion?: boolean }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const act = COPY[lang].reel.acts[2];
@@ -371,16 +392,20 @@ function Act3ReadAndConfirm({ lang }: { lang: Lang }) {
     easing: Easing.inOut(Easing.cubic),
   });
 
-  const scanOpacity = interpolate(frame, [10, 22, 115, 130], [0, 1, 1, 0], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  const scanOpacity = reducedMotion
+    ? 0
+    : interpolate(frame, [10, 22, 115, 130], [0, 1, 1, 0], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
 
-  const confirmPop = spring({
-    frame: Math.max(0, frame - 95),
-    fps,
-    config: { damping: 16, stiffness: 120 },
-  });
+  const confirmPop = reducedMotion
+    ? 1
+    : spring({
+        frame: Math.max(0, frame - 95),
+        fps,
+        config: { damping: 16, stiffness: 120 },
+      });
 
   return (
     <AbsoluteFill
@@ -391,7 +416,12 @@ function Act3ReadAndConfirm({ lang }: { lang: Lang }) {
         padding: '0 84px',
       }}
     >
-      <ActCopyBlock stepBadge={act.stepBadge} title={act.title} body={act.body} />
+      <ActCopyBlock
+        stepBadge={act.stepBadge}
+        title={act.title}
+        body={act.body}
+        reducedMotion={reducedMotion}
+      />
 
       <div
         style={{
@@ -404,7 +434,7 @@ function Act3ReadAndConfirm({ lang }: { lang: Lang }) {
         }}
       >
         <div style={{ position: 'relative' }}>
-          <SampleMeralcoPaper highlightDate={frame > 72} />
+          <SampleMeralcoPaper highlightDate={reducedMotion || frame > 72} />
           <div
             style={{
               position: 'absolute',
@@ -469,16 +499,18 @@ function Act3ReadAndConfirm({ lang }: { lang: Lang }) {
   );
 }
 
-function Act4LockOffline({ lang }: { lang: Lang }) {
+function Act4LockOffline({ lang, reducedMotion = false }: { lang: Lang; reducedMotion?: boolean }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const act = COPY[lang].reel.acts[3];
 
-  const seal = spring({
-    frame: Math.max(0, frame - 20),
-    fps,
-    config: { damping: 16, stiffness: 110 },
-  });
+  const seal = reducedMotion
+    ? 1
+    : spring({
+        frame: Math.max(0, frame - 20),
+        fps,
+        config: { damping: 16, stiffness: 110 },
+      });
 
   return (
     <AbsoluteFill
@@ -489,7 +521,12 @@ function Act4LockOffline({ lang }: { lang: Lang }) {
         padding: '0 84px',
       }}
     >
-      <ActCopyBlock stepBadge={act.stepBadge} title={act.title} body={act.body} />
+      <ActCopyBlock
+        stepBadge={act.stepBadge}
+        title={act.title}
+        body={act.body}
+        reducedMotion={reducedMotion}
+      />
 
       <div
         style={{
@@ -637,7 +674,10 @@ function ProgressTimelineBar() {
   );
 }
 
-export const SiloedReelComposition: React.FC<SiloedReelProps> = ({ lang }) => {
+export const SiloedReelComposition: React.FC<SiloedReelProps> = ({
+  lang,
+  reducedMotion = false,
+}) => {
   return (
     <AbsoluteFill
       style={{
@@ -646,16 +686,16 @@ export const SiloedReelComposition: React.FC<SiloedReelProps> = ({ lang }) => {
       }}
     >
       <Sequence from={0} durationInFrames={REEL_ACT_FRAMES}>
-        <Act1SnapAndFrame lang={lang} />
+        <Act1SnapAndFrame lang={lang} reducedMotion={reducedMotion} />
       </Sequence>
       <Sequence from={REEL_ACT_FRAMES} durationInFrames={REEL_ACT_FRAMES}>
-        <Act2CleanAndStraighten lang={lang} />
+        <Act2CleanAndStraighten lang={lang} reducedMotion={reducedMotion} />
       </Sequence>
       <Sequence from={REEL_ACT_FRAMES * 2} durationInFrames={REEL_ACT_FRAMES}>
-        <Act3ReadAndConfirm lang={lang} />
+        <Act3ReadAndConfirm lang={lang} reducedMotion={reducedMotion} />
       </Sequence>
       <Sequence from={REEL_ACT_FRAMES * 3} durationInFrames={REEL_ACT_FRAMES}>
-        <Act4LockOffline lang={lang} />
+        <Act4LockOffline lang={lang} reducedMotion={reducedMotion} />
       </Sequence>
       <ProgressTimelineBar />
     </AbsoluteFill>

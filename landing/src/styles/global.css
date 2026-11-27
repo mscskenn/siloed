@@ -575,26 +575,30 @@ a {
   z-index: 4;
 }
 
-.comparator-badge-left,
-.comparator-badge-right {
-  position: absolute;
-  top: 12px;
-  z-index: 5;
-  padding: 0.25rem 0.65rem;
+.comparator-labels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.comparator-pill-left,
+.comparator-pill-right {
+  padding: 0.25rem 0.7rem;
   border-radius: 8px;
   font-size: var(--text-min);
   font-weight: 700;
 }
 
-.comparator-badge-left {
-  left: 12px;
+.comparator-pill-left {
   background: var(--camera-surface);
   color: var(--camera-ink);
   border: 1px solid var(--camera-border);
 }
 
-.comparator-badge-right {
-  right: 12px;
+.comparator-pill-right {
   background: var(--green-tint);
   color: var(--green-dark);
   border: 1px solid var(--green);

@@ -16,7 +16,7 @@ export function TopNav({
   const t = COPY[lang].nav;
 
   return (
-    <header className="topnav" id="top">
+    <header className="topnav">
       <div className="container topnav-inner">
         <a href="#top" className="brand-link">
           <img

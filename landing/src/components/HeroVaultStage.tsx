@@ -7,6 +7,13 @@ export interface HeroVaultStageProps {
   lang: Lang;
 }
 
+export function shouldAnimateStage(
+  visible: boolean,
+  motionPaused: boolean
+): boolean {
+  return visible && !motionPaused;
+}
+
 function makeMeralcoTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -117,9 +124,14 @@ function makeGCashTexture(): THREE.CanvasTexture {
 export function HeroVaultStage({ motionPaused, lang }: HeroVaultStageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const motionPausedRef = useRef(motionPaused);
+  const syncLoopRef = useRef<(() => void) | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
 
   motionPausedRef.current = motionPaused;
+
+  useEffect(() => {
+    syncLoopRef.current?.();
+  }, [motionPaused]);
 
   useEffect(() => {
     const host = containerRef.current;
@@ -293,9 +305,59 @@ export function HeroVaultStage({ motionPaused, lang }: HeroVaultStageProps) {
     host.addEventListener('pointermove', onPointerMove);
     host.addEventListener('pointerleave', onPointerLeave);
 
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const drawStaticOrCurrent = () => {
+      if (!renderer) return;
+      const scrollTilt = motionPausedRef.current
+        ? 0
+        : Math.min(window.scrollY / 900, 1) * 0.16;
+      rootGroup.rotation.y = smoothX * 0.18 + Math.sin(elapsed * 0.55) * 0.07;
+      rootGroup.rotation.x = smoothY * 0.1 + scrollTilt;
+      meralcoCard.position.y = 0.1 + Math.sin(elapsed * 1.1) * 0.07;
+      gcashCard.position.y = -0.05 + Math.cos(elapsed * 0.95) * 0.05;
+      ring.rotation.z = elapsed * 0.14;
+      renderer.render(scene, camera);
+    };
+
+    const renderFrame = (now: number) => {
+      rafId = 0;
+      if (!shouldAnimateStage(visible, motionPausedRef.current) || !renderer) {
+        return;
+      }
+
+      const dt = Math.min((now - lastTs) / 1000, 0.05);
+      lastTs = now;
+      elapsed += dt;
+      smoothX += (pointerX - smoothX) * 0.06;
+      smoothY += (pointerY - smoothY) * 0.06;
+
+      drawStaticOrCurrent();
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+
+    const syncLoop = () => {
+      if (shouldAnimateStage(visible, motionPausedRef.current)) {
+        if (rafId === 0) {
+          lastTs = performance.now();
+          rafId = window.requestAnimationFrame(renderFrame);
+        }
+      } else {
+        stopLoop();
+        drawStaticOrCurrent();
+      }
+    };
+    syncLoopRef.current = syncLoop;
+
     const observer = new IntersectionObserver(
       (entries) => {
         visible = entries[0]?.isIntersecting ?? true;
+        syncLoop();
       },
       { threshold: 0.05 }
     );
@@ -308,41 +370,20 @@ export function HeroVaultStage({ motionPaused, lang }: HeroVaultStageProps) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
+      drawStaticOrCurrent();
     };
     window.addEventListener('resize', onResize);
     const resizeObserver =
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
     resizeObserver?.observe(host);
 
-    const renderFrame = (now: number) => {
-      rafId = window.requestAnimationFrame(renderFrame);
-      if (!visible || !renderer) return;
-
-      const dt = Math.min((now - lastTs) / 1000, 0.05);
-      lastTs = now;
-
-      if (!motionPausedRef.current) {
-        elapsed += dt;
-        smoothX += (pointerX - smoothX) * 0.06;
-        smoothY += (pointerY - smoothY) * 0.06;
-      }
-
-      const scrollTilt = Math.min(window.scrollY / 900, 1) * 0.16;
-      rootGroup.rotation.y = smoothX * 0.18 + Math.sin(elapsed * 0.55) * 0.07;
-      rootGroup.rotation.x = smoothY * 0.1 + scrollTilt;
-      meralcoCard.position.y = 0.1 + Math.sin(elapsed * 1.1) * 0.07;
-      gcashCard.position.y = -0.05 + Math.cos(elapsed * 0.95) * 0.05;
-      ring.rotation.z = elapsed * 0.14;
-
-      renderer.render(scene, camera);
-    };
-
-    // Draw initial crisp frame immediately, then loop
-    renderer.render(scene, camera);
-    rafId = window.requestAnimationFrame(renderFrame);
+    // Draw initial crisp frame immediately, then start loop only if allowed
+    drawStaticOrCurrent();
+    syncLoop();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      syncLoopRef.current = null;
+      stopLoop();
       observer.disconnect();
       resizeObserver?.disconnect();
       host.removeEventListener('pointermove', onPointerMove);

@@ -122,6 +122,10 @@ describe('Full App assembly', () => {
     try {
       render(<App />);
 
+      // #top must live on the non-sticky root wrapper, never on the sticky <header>
+      expect(document.querySelector('header#top')).toBeNull();
+      expect(document.querySelector('div#top')).not.toBeNull();
+
       expect(screen.getByTestId('mock-remotion-player')).toHaveAttribute(
         'data-autoplay',
         'false'

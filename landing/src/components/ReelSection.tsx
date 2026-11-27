@@ -98,7 +98,7 @@ export function ReelSection({ lang, motionPaused }: ReelSectionProps) {
             <Player
               ref={playerRef}
               component={SiloedReelComposition}
-              inputProps={{ lang }}
+              inputProps={{ lang, reducedMotion: motionPaused || !isPlaying }}
               durationInFrames={REEL_DURATION_FRAMES}
               compositionWidth={1280}
               compositionHeight={720}

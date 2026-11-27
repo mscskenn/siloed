@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TopNav } from '../TopNav';
 import { HeroSection } from '../HeroSection';
-import { HeroVaultStage } from '../HeroVaultStage';
+import { HeroVaultStage, shouldAnimateStage } from '../HeroVaultStage';
 
 describe('TopNav', () => {
   it('renders the official Pangolin icon, wordmark, language toggle, and motion control', async () => {
@@ -87,5 +87,12 @@ describe('HeroSection & HeroVaultStage', () => {
     expect(fallback).toHaveTextContent(/Meralco Bill/i);
     expect(fallback).toHaveTextContent(/•••• •••• 0000/);
     expect(fallback).toHaveTextContent(/GCash Receipt/i);
+  });
+
+  it('only runs the Three.js animation loop when visible AND motion is not paused', () => {
+    expect(shouldAnimateStage(true, false)).toBe(true);
+    expect(shouldAnimateStage(false, false)).toBe(false);
+    expect(shouldAnimateStage(true, true)).toBe(false);
+    expect(shouldAnimateStage(false, true)).toBe(false);
   });
 });

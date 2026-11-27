@@ -14,9 +14,11 @@ export function CleanupComparator({ lang }: CleanupComparatorProps) {
       <div className="container split-grid">
         {/* Left: Interactive Before / After Comparison */}
         <div className="comparator-card">
+          <div className="comparator-labels" data-testid="comparator-labels">
+            <span className="comparator-pill-left">{t.originalLabel}</span>
+            <span className="comparator-pill-right">{t.cleanedLabel}</span>
+          </div>
           <div className="comparator-stage">
-            <span className="comparator-badge-left">{t.originalLabel}</span>
-            <span className="comparator-badge-right">{t.cleanedLabel}</span>
 
             {/* Base layer: Original angled photo with warm desk shadow */}
             <div className="comparator-layer" aria-hidden="true">

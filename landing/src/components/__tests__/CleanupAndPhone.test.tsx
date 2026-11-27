@@ -23,6 +23,7 @@ describe('CleanupComparator', () => {
     expect(screen.getByText(/what siloed does/i)).toBeInTheDocument();
     expect(screen.getByText(/what siloed never does/i)).toBeInTheDocument();
     expect(screen.getByText(/never invents or sharpens numbers/i)).toBeInTheDocument();
+    expect(screen.getByTestId('comparator-labels')).toBeInTheDocument();
   });
 });
 

@@ -29,6 +29,9 @@ vi.mock('@remotion/player', () => ({
         data-testid="mock-remotion-player"
         data-autoplay={String(props.autoPlay)}
         data-lang={String((props.inputProps as { lang?: string })?.lang ?? '')}
+        data-reduced-motion={String(
+          (props.inputProps as { reducedMotion?: boolean })?.reducedMotion ?? ''
+        )}
       />
     );
   }),
@@ -74,6 +77,7 @@ describe('ReelSection (Remotion Player)', () => {
     const player = screen.getByTestId('mock-remotion-player');
     expect(player).toHaveAttribute('data-autoplay', 'false');
     expect(player).toHaveAttribute('data-lang', 'en');
+    expect(player).toHaveAttribute('data-reduced-motion', 'true');
     expect(lastPlayerProps.durationInFrames).toBe(1080);
     expect(lastPlayerProps.fps).toBe(60);
 
