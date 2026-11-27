@@ -61,11 +61,11 @@ void main() {
   }
 
   testWidgets(
-    'Select button is hidden on empty library and shown when documents exist',
+    'Trash button is hidden on empty library and shown beside Add document when documents exist',
     (tester) async {
       await open(tester);
       expect(find.text('No documents yet'), findsOneWidget);
-      expect(find.text('Select'), findsNothing);
+      expect(find.text('Trash'), findsNothing);
 
       await tester.runAsync(() async {
         await rig.save([
@@ -76,12 +76,27 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
       await pumpLibrary(tester, rig, camera: (_) => FakeCamera([]));
-      expect(find.text('Select'), findsOneWidget);
+      expect(find.text('Trash'), findsOneWidget);
+      expect(find.text('Add document'), findsOneWidget);
+      // Trash button stays compact (narrower than Add document).
+      final addWidth = tester.getSize(
+        find.ancestor(
+          of: find.text('Add document'),
+          matching: find.byType(FilledButton),
+        ),
+      ).width;
+      final trashWidth = tester.getSize(
+        find.ancestor(
+          of: find.text('Trash'),
+          matching: find.byType(OutlinedButton),
+        ),
+      ).width;
+      expect(trashWidth, lessThan(addWidth));
     },
   );
 
   testWidgets(
-    'Select button enters selection mode, toggles cards, Select all / Clear work, and Cancel exits without trashing',
+    'Trash button enters selection mode, toggles cards, Select all / Clear work, and Cancel exits without trashing',
     (tester) async {
       final opened = <String>[];
       await open(
@@ -94,7 +109,7 @@ void main() {
         ]),
       );
 
-      await tapLabel(tester, 'Select');
+      await tapLabel(tester, 'Trash');
       expect(find.text('Add document'), findsNothing);
       expect(find.text('0 selected'), findsOneWidget);
       expect(find.text('Select all'), findsOneWidget);
@@ -130,7 +145,7 @@ void main() {
       await tapLabel(tester, 'Cancel');
       expect(find.text('Add document'), findsOneWidget);
       expect(find.text('0 selected'), findsNothing);
-      expect(find.text('Select'), findsOneWidget);
+      expect(find.text('Trash'), findsOneWidget);
 
       late List<KeeperDocument> stored;
       await tester.runAsync(() async => stored = await rig.docs.loadAll());
@@ -178,7 +193,7 @@ void main() {
         ]),
       );
 
-      await tapLabel(tester, 'Select');
+      await tapLabel(tester, 'Trash');
       await tapCard(tester, 'a');
       await tapCard(tester, 'b');
       expect(find.text('2 selected'), findsOneWidget);
@@ -242,7 +257,7 @@ void main() {
         ]),
       );
 
-      await tapLabel(tester, 'Select');
+      await tapLabel(tester, 'Trash');
       await tapCard(tester, 'a');
       await tapCard(tester, 'b');
       expect(find.text('2 selected'), findsOneWidget);
@@ -338,7 +353,7 @@ void main() {
         () => find.byType(DocCard).evaluate().isNotEmpty,
       );
 
-      await tapLabel(tester, 'Select');
+      await tapLabel(tester, 'Trash');
       await tapCard(tester, 'a');
       expect(find.text('1 selected'), findsOneWidget);
 
@@ -350,7 +365,7 @@ void main() {
       expect(find.text('1 selected'), findsNothing);
 
       // Re-enter selection mode and verify Navigator.maybePop handles Back in selection mode.
-      await tapLabel(tester, 'Select');
+      await tapLabel(tester, 'Trash');
       await tapCard(tester, 'b');
       expect(find.text('1 selected'), findsOneWidget);
       final handled = await Navigator.of(
@@ -382,7 +397,7 @@ void main() {
         ]),
       );
 
-      await tapLabel(tester, 'Select');
+      await tapLabel(tester, 'Trash');
       await tapCard(tester, 'a');
       await tapCard(tester, 'b');
       expect(find.text('2 selected'), findsOneWidget);
@@ -463,11 +478,11 @@ void main() {
         ]),
       );
 
-      expect(find.text('Pumili'), findsOneWidget);
+      expect(find.text('Basurahan'), findsOneWidget);
       expect(tester.takeException(), isNull);
       expectLabelledAndBigEnough(tester);
 
-      await tapLabel(tester, 'Pumili');
+      await tapLabel(tester, 'Basurahan');
       await tapCard(tester, 'a');
       await tapCard(tester, 'b');
 

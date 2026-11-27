@@ -429,7 +429,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             onTrash: () => unawaited(_confirmTrashSelected()),
                             onCancel: _exitSelection,
                           )
-                        : _AddBar(onAdd: _add),
+                        : _AddBar(
+                            onAdd: _add,
+                            onSelectTrash:
+                                _controller.loaded &&
+                                    _controller.results.isNotEmpty
+                                ? _enterSelection
+                                : null,
+                          ),
                 ],
               );
             },
@@ -565,14 +572,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       );
                     },
                   ),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      if (_selecting) ...[
+                  const SizedBox(height: 12),
+                  if (_selecting)
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
                         Text(
                           l10n.selectedCount(selectedCount),
                           style: AppText.bodyStrong,
@@ -589,20 +596,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                       ? _clearSelection
                                       : _selectAllVisible),
                           ),
-                      ] else ...[
-                        Text(
-                          '${l10n.docCount(n)} · $basisText',
-                          style: AppText.caption,
-                        ),
-                        if (n > 0)
-                          PlainTextButton(
-                            label: l10n.selectDocs,
-                            fontSize: 16,
-                            onPressed: _enterSelection,
-                          ),
                       ],
-                    ],
-                  ),
+                    )
+                  else
+                    Text(
+                      '${l10n.docCount(n)} · $basisText',
+                      style: AppText.caption,
+                    ),
                   if (c.leftCount > 0) ...[
                     const SizedBox(height: 12),
                     _ProcessingBar(left: c.leftCount),
@@ -948,7 +948,7 @@ class _Grid extends StatelessWidget {
             : 2;
         final rows = (docs.length + columns - 1) ~/ columns;
         return ListView.builder(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
           itemCount: rows + bannerOffset,
           itemBuilder: (context, index) {
             if (bannerOffset == 1 && index == 0) {
@@ -1076,18 +1076,87 @@ class _BottomBarFrame extends StatelessWidget {
 }
 
 class _AddBar extends StatelessWidget {
-  const _AddBar({required this.onAdd});
+  const _AddBar({required this.onAdd, this.onSelectTrash});
 
   final VoidCallback onAdd;
+  final VoidCallback? onSelectTrash;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return _BottomBarFrame(
-      child: PrimaryButton(
-        label: l10n.addDocument,
-        icon: Icons.add_rounded,
-        onPressed: onAdd,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: PrimaryButton(
+              label: l10n.addDocument,
+              icon: Icons.add_rounded,
+              height: 54,
+              fontSize: onSelectTrash != null ? 15.5 : null,
+              iconSize: onSelectTrash != null ? 20 : 22,
+              onPressed: onAdd,
+            ),
+          ),
+          if (onSelectTrash != null) ...[
+            const SizedBox(width: 8),
+            _CompactTrashButton(
+              label: l10n.trash,
+              onPressed: onSelectTrash!,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Compact outlined trash button placed beside "Add document" to enter
+/// multi-select mode without crowding the primary action.
+class _CompactTrashButton extends StatelessWidget {
+  const _CompactTrashButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 56, maxWidth: 74),
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: AppColors.surface,
+          foregroundColor: AppColors.danger,
+          minimumSize: const Size(56, 54),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          side: const BorderSide(color: AppColors.danger, width: 1.5),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const ExcludeSemantics(child: Icon(Icons.delete_outline, size: 19)),
+            const SizedBox(height: 1),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: AppText.small.copyWith(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.danger,
+                  height: 1.1,
+                ),
+                maxLines: 1,
+                softWrap: false,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

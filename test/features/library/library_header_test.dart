@@ -79,8 +79,8 @@ void main() {
           expect(sBtn, findsOneWidget);
           expect(lBtn, findsOneWidget);
           expect(
-            find.descendant(
-              of: find.byType(Scaffold),
+            find.ancestor(
+              of: find.text(l10n.lock),
               matching: find.byType(OutlinedButton),
             ),
             findsNothing,
