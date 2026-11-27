@@ -40,6 +40,7 @@ class LibraryScreen extends StatefulWidget {
     this.backupPort = const PluginBackupFilePort(),
     this.onOpenDocument,
     this.thumbnails,
+    this.reloadTrigger,
   });
 
   final SessionController session;
@@ -55,6 +56,10 @@ class LibraryScreen extends StatefulWidget {
 
   /// For tests: the cache the screen uses (default: a new 200-entry cache).
   final ThumbnailCache? thumbnails;
+
+  /// Optional trigger whose notifications reload documents from the vault
+  /// (for example after an incoming share import finishes).
+  final Listenable? reloadTrigger;
 
   @override
   State<LibraryScreen> createState() => _LibraryScreenState();
@@ -72,6 +77,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
       session: widget.session,
       thumbnails: widget.thumbnails,
     );
+    widget.reloadTrigger?.addListener(_onReloadTrigger);
+    unawaited(_controller.reload());
+  }
+
+  @override
+  void didUpdateWidget(covariant LibraryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.reloadTrigger, widget.reloadTrigger)) {
+      oldWidget.reloadTrigger?.removeListener(_onReloadTrigger);
+      widget.reloadTrigger?.addListener(_onReloadTrigger);
+    }
+  }
+
+  void _onReloadTrigger() {
+    if (!mounted) return;
     unawaited(_controller.reload());
   }
 
@@ -84,6 +104,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   void dispose() {
+    widget.reloadTrigger?.removeListener(_onReloadTrigger);
     _controller.dispose();
     _search.dispose();
     _searchFocus.dispose();

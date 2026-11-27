@@ -21,10 +21,12 @@ class UnlockScreen extends StatefulWidget {
     super.key,
     required this.session,
     required this.lock,
+    this.hasPendingShare = false,
   });
 
   final SessionController session;
   final AppLockController lock;
+  final bool hasPendingShare;
 
   @override
   State<UnlockScreen> createState() => _UnlockScreenState();
@@ -184,6 +186,10 @@ class _UnlockScreenState extends State<UnlockScreen> {
                         if (widget.session.fingerprintWasTurnedOff) ...[
                           const SizedBox(height: 20),
                           InfoBox(child: Text(l10n.fingerprintChanged)),
+                        ],
+                        if (widget.hasPendingShare) ...[
+                          const SizedBox(height: 16),
+                          InfoBox(child: Text(l10n.sharedPdfWaiting)),
                         ],
                         if (_showFingerprint) ...[
                           const SizedBox(height: 20),

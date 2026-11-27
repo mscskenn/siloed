@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/scheduler.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +18,8 @@ import 'features/capture/camera_port.dart';
 import 'features/common/activity_scope.dart';
 import 'features/library/library_screen.dart';
 import 'features/import/file_picker_port.dart';
+import 'features/import/incoming_share_port.dart';
+import 'features/import/shared_import_screen.dart';
 import 'features/onboarding/setup_flow.dart';
 import 'features/unlock/session_controller.dart';
 import 'features/unlock/unlocked_services.dart';
@@ -48,6 +51,7 @@ class DocKeeperApp extends StatefulWidget {
     this.edgeDetectorFactory,
     this.cameraFactory,
     this.backupPort,
+    this.incomingShare,
     @visibleForTesting this.showDemoMarker,
   });
 
@@ -96,6 +100,10 @@ class DocKeeperApp extends StatefulWidget {
   /// Default (production): native streaming save + share_plus + file_picker.
   final BackupFilePort? backupPort;
 
+  /// Platform port for incoming PDFs shared from other apps. Default
+  /// (production): Android `ACTION_SEND` MethodChannel bridge. Tests pass a fake.
+  final IncomingSharePort? incomingShare;
+
   /// Overrides [ScreenGuard.allowScreenshots] for tests of the DEMO marker.
   @visibleForTesting
   final bool? showDemoMarker;
@@ -112,8 +120,16 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   bool _wasUnlocked = false;
   bool _startFailed = false;
   UnlockedServices? _lastServices;
+  IncomingSharePort? _sharePort;
+  bool _ownsSharePort = false;
+  StreamSubscription<IncomingShare>? _shareSub;
+  IncomingShare? _pendingShare;
+  bool _importingShare = false;
+  int _importSeq = 0;
   final _navigatorKey = GlobalKey<NavigatorState>();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   final _changes = _Changes();
+  final _libraryReload = _Changes();
 
   int _now() => widget.nowMs != null
       ? widget.nowMs!()
@@ -182,6 +198,105 @@ class _DocKeeperAppState extends State<DocKeeperApp>
     _idleTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       lock.checkIdle();
     });
+    unawaited(_initIncomingShares());
+  }
+
+  Future<void> _initIncomingShares() async {
+    final port = widget.incomingShare ?? PlatformIncomingSharePort();
+    _sharePort = port;
+    _ownsSharePort = widget.incomingShare == null;
+    _shareSub = port.onShare.listen(_handleIncomingShare);
+    try {
+      final initial = await port.takeInitial();
+      if (!mounted || initial == null) return;
+      _handleIncomingShare(initial);
+    } catch (e) {
+      debugPrint('Could not read incoming share (${e.runtimeType})');
+    }
+  }
+
+  void _handleIncomingShare(IncomingShare share) {
+    if (!mounted) return;
+    final session = _session;
+    if (session == null) return;
+    if (!session.hasVault) {
+      // Discard bytes immediately when initial setup has not finished yet.
+      _showSetupFirstNotice();
+      return;
+    }
+    if (!session.isUnlocked) {
+      // Keep only the latest pending share in RAM while locked.
+      _pendingShare = share;
+      _changes.ping();
+      return;
+    }
+    if (_navigatorKey.currentState != null &&
+        SchedulerBinding.instance.schedulerPhase !=
+            SchedulerPhase.persistentCallbacks) {
+      unawaited(_openSharedImport(share));
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_openSharedImport(share));
+      });
+    }
+  }
+
+  void _showSetupFirstNotice() {
+    void show() {
+      if (!mounted) return;
+      final messenger = _messengerKey.currentState;
+      if (messenger == null) return;
+      final navCtx = _navigatorKey.currentContext;
+      final l10n =
+          (navCtx != null
+              ? Localizations.of<AppLocalizations>(navCtx, AppLocalizations)
+              : null) ??
+          lookupAppLocalizations(
+            widget.locale ?? Locale(_session?.prefs.languageCode ?? 'en'),
+          );
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l10n.sharedSetupFirst)));
+    }
+
+    if (_messengerKey.currentState != null &&
+        SchedulerBinding.instance.schedulerPhase !=
+            SchedulerPhase.persistentCallbacks) {
+      show();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => show());
+    }
+  }
+
+  Future<void> _openSharedImport(IncomingShare share) async {
+    if (!mounted || _importingShare) return;
+    final session = _session;
+    final nav = _navigatorKey.currentState;
+    if (session == null || !session.isUnlocked || nav == null) return;
+
+    _importingShare = true;
+    final token = ++_importSeq;
+    final servicesAtPush = session.services;
+    try {
+      await nav.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => SharedImportScreen(
+            session: session,
+            share: share,
+          ),
+        ),
+      );
+    } finally {
+      if (_importSeq == token) _importingShare = false;
+      final current = _session;
+      if (mounted &&
+          current != null &&
+          current.isUnlocked &&
+          identical(current.services, servicesAtPush)) {
+        _libraryReload.ping();
+      }
+    }
   }
 
   /// The system fingerprint prompt's texts, in the language the app shows now.
@@ -212,10 +327,23 @@ class _DocKeeperAppState extends State<DocKeeperApp>
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
       unawaited(ClipboardGuard.instance.clearNow());
+      _importingShare = false;
+    }
+    IncomingShare? pendingToOpen;
+    if (session.isUnlocked && _pendingShare != null) {
+      pendingToOpen = _pendingShare;
+      _pendingShare = null;
     }
     _wasUnlocked = session.isUnlocked;
     _lastServices = services;
     _changes.ping();
+    if (pendingToOpen != null) {
+      // Wait for Navigator to switch from UnlockScreen to LibraryScreen first.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_openSharedImport(pendingToOpen!));
+      });
+    }
   }
 
   /// Until the settings are read, the 3-minute default applies.
@@ -233,6 +361,14 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _lock?.onLifecycle(state);
+    // Discard any unimported pending share only on paused while locked; never
+    // on inactive so Android's biometric prompt preserves the pending share.
+    if (state == AppLifecycleState.paused &&
+        !(_session?.isUnlocked ?? false) &&
+        _pendingShare != null) {
+      _pendingShare = null;
+      _changes.ping();
+    }
     if (state == AppLifecycleState.resumed) unawaited(ScreenGuard.apply());
   }
 
@@ -240,10 +376,15 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _idleTimer?.cancel();
+    unawaited(_shareSub?.cancel());
+    // Only dispose a port created by DocKeeperApp itself; leave injected test
+    // ports open for their caller to manage.
+    if (_ownsSharePort) _sharePort?.dispose();
     _session?.removeListener(_onSession);
     _session?.dispose();
     _lock?.dispose();
     _changes.dispose();
+    _libraryReload.dispose();
     super.dispose();
   }
 
@@ -265,9 +406,14 @@ class _DocKeeperAppState extends State<DocKeeperApp>
         picker: widget.filePicker ?? const SystemFilePicker(),
         cameraFactory: widget.cameraFactory ?? SystemCameraPort.new,
         backupPort: backupPort,
+        reloadTrigger: _libraryReload,
       );
     }
-    return UnlockScreen(session: session, lock: lock);
+    return UnlockScreen(
+      session: session,
+      lock: lock,
+      hasPendingShare: _pendingShare != null,
+    );
   }
 
   @override
@@ -325,6 +471,7 @@ class _DocKeeperAppState extends State<DocKeeperApp>
   }) {
     return MaterialApp(
       navigatorKey: _navigatorKey,
+      scaffoldMessengerKey: _messengerKey,
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       theme: AppTheme.warmPaper(),
       locale: locale,
