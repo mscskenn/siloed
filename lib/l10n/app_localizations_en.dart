@@ -1084,4 +1084,24 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get textSizeHelper =>
       'Normal is 1.0×. Large makes words bigger (1.3×).';
+
+  @override
+  String get sharedPdfWaiting =>
+      'A shared PDF is waiting. Unlock to import it.';
+
+  @override
+  String get sharedOnlyPdf =>
+      'Only PDF files can be imported this way. Nothing was added.';
+
+  @override
+  String get sharedUnreadable =>
+      'This shared file could not be read. Please try again.';
+
+  @override
+  String get sharedSetupFirst =>
+      'Finish setting up Siloed first, then share the PDF again.';
+
+  @override
+  String get detailsPrefilledNote =>
+      'Some details were filled in from the shared file. Check them before saving.';
 }

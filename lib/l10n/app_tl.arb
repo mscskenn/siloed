@@ -293,5 +293,10 @@
   "textSizeHeading": "Laki ng teksto",
   "textSizeNormal": "Normal",
   "textSizeLarge": "Malaki",
-  "textSizeHelper": "Karaniwan ay 1.0×. Mas malaki ang mga salita sa Malaki (1.3×)."
+  "textSizeHelper": "Karaniwan ay 1.0×. Mas malaki ang mga salita sa Malaki (1.3×).",
+  "sharedPdfWaiting": "May ibinahaging PDF na naghihintay. I-unlock para ma-import ito.",
+  "sharedOnlyPdf": "PDF lang ang maaaring i-import sa paraang ito. Walang naidagdag.",
+  "sharedUnreadable": "Hindi mabasa ang ibinahaging file. Pakisubukan muli.",
+  "sharedSetupFirst": "Tapusin muna ang pag-set up ng Siloed, pagkatapos ay ibahagi muli ang PDF.",
+  "detailsPrefilledNote": "May mga detalyeng napunan mula sa ibinahaging file. Suriin muna bago i-save."
 }

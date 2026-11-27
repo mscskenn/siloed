@@ -1012,4 +1012,24 @@ class AppLocalizationsTl extends AppLocalizations {
   @override
   String get textSizeHelper =>
       'Karaniwan ay 1.0×. Mas malaki ang mga salita sa Malaki (1.3×).';
+
+  @override
+  String get sharedPdfWaiting =>
+      'May ibinahaging PDF na naghihintay. I-unlock para ma-import ito.';
+
+  @override
+  String get sharedOnlyPdf =>
+      'PDF lang ang maaaring i-import sa paraang ito. Walang naidagdag.';
+
+  @override
+  String get sharedUnreadable =>
+      'Hindi mabasa ang ibinahaging file. Pakisubukan muli.';
+
+  @override
+  String get sharedSetupFirst =>
+      'Tapusin muna ang pag-set up ng Siloed, pagkatapos ay ibahagi muli ang PDF.';
+
+  @override
+  String get detailsPrefilledNote =>
+      'May mga detalyeng napunan mula sa ibinahaging file. Suriin muna bago i-save.';
 }

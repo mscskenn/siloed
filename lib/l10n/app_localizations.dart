@@ -1861,6 +1861,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Normal is 1.0×. Large makes words bigger (1.3×).'**
   String get textSizeHelper;
+
+  /// Notice on the Unlock screen when the user shared a PDF to Siloed while the vault was locked.
+  ///
+  /// In en, this message translates to:
+  /// **'A shared PDF is waiting. Unlock to import it.'**
+  String get sharedPdfWaiting;
+
+  /// Warning shown when a non-PDF file is shared into Siloed.
+  ///
+  /// In en, this message translates to:
+  /// **'Only PDF files can be imported this way. Nothing was added.'**
+  String get sharedOnlyPdf;
+
+  /// Warning shown when a shared PDF file cannot be read from the share intent.
+  ///
+  /// In en, this message translates to:
+  /// **'This shared file could not be read. Please try again.'**
+  String get sharedUnreadable;
+
+  /// Notice shown when a PDF is shared to Siloed before initial setup is complete.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish setting up Siloed first, then share the PDF again.'**
+  String get sharedSetupFirst;
+
+  /// Info box note on the Details screen when metadata from a shared PDF pre-filled some inputs.
+  ///
+  /// In en, this message translates to:
+  /// **'Some details were filled in from the shared file. Check them before saving.'**
+  String get detailsPrefilledNote;
 }
 
 class _AppLocalizationsDelegate

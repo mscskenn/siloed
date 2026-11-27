@@ -45,9 +45,11 @@ class DetailsScreen extends StatefulWidget {
     required this.session,
     required this.documentIds,
     this.editing = false,
+    this.prefill,
     this.saver = saveDetails,
   }) : assert(documentIds.length > 0),
-       assert(!editing || documentIds.length == 1);
+       assert(!editing || documentIds.length == 1),
+       assert(!editing || prefill == null);
 
   final SessionController session;
 
@@ -56,6 +58,9 @@ class DetailsScreen extends StatefulWidget {
 
   /// False right after adding; true when editing an existing document.
   final bool editing;
+
+  /// Optional metadata pre-filled for explicit user review when adding.
+  final DetailsChange? prefill;
 
   /// Writer for [DetailsChange]; defaults to [saveDetails].
   final DetailsSaver saver;
@@ -76,6 +81,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
   final FocusNode _totalFocus = FocusNode();
 
   bool _loaded = false;
+  bool _hasPrefill = false;
   bool _saving = false;
   bool _saveFailed = false;
   bool _leaving = false;
@@ -201,6 +207,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
       if (doc != null && doc.isTrashed) doc = null;
     }
 
+    var hasPrefill = false;
     if (widget.editing && doc != null) {
       _initSource = doc.source;
       _initTotal = doc.total;
@@ -215,14 +222,65 @@ class _DetailsScreenState extends State<DetailsScreen> {
       _initTotal = '';
       _initCategory = null;
       _initDateMs = null;
+      final prefill = widget.prefill;
+      if (prefill != null) {
+        hasPrefill = _applyPrefill(prefill, categories);
+      }
     }
 
     setState(() {
       _categories = categories;
       _sourceCounts = counts;
       _doc = doc;
+      _hasPrefill = hasPrefill;
       _loaded = true;
     });
+  }
+
+  /// Populates form controls from [prefill] while keeping `_init*` baselines
+  /// empty so nothing is written until Save. Returns true if any field applied.
+  bool _applyPrefill(DetailsChange prefill, List<String> categories) {
+    var applied = false;
+
+    final source = prefill.source?.trim();
+    if (source != null && source.isNotEmpty) {
+      _source.text = source;
+      applied = true;
+    }
+
+    final rawTotal = prefill.total;
+    if (rawTotal != null) {
+      final normalized = normalizeTotal(rawTotal);
+      if (normalized != null && normalized.isNotEmpty) {
+        _total.text = normalized;
+        applied = true;
+      }
+    }
+
+    final rawCategory = prefill.category?.trim().toLowerCase();
+    if (rawCategory != null && rawCategory.isNotEmpty) {
+      for (final c in categories) {
+        if (c.toLowerCase() == rawCategory) {
+          _category = c;
+          applied = true;
+          break;
+        }
+      }
+    }
+
+    final rawDateMs = prefill.documentDateMs;
+    if (rawDateMs != null) {
+      final dt = DateTime.fromMillisecondsSinceEpoch(rawDateMs);
+      final day = DateTime(dt.year, dt.month, dt.day);
+      final now = _today();
+      final todayMidnight = DateTime(now.year, now.month, now.day);
+      if (!day.isBefore(DateTime(1900)) && !day.isAfter(todayMidnight)) {
+        _dateMs = day.millisecondsSinceEpoch;
+        applied = true;
+      }
+    }
+
+    return applied;
   }
 
   /// Re-reads the single document after a queue job ends so a newly read date
@@ -449,6 +507,10 @@ class _DetailsScreenState extends State<DetailsScreen> {
                 : l10n.detailsIntroMany(widget.documentIds.length),
             style: AppText.body.copyWith(color: AppColors.inkMuted),
           ),
+          if (_hasPrefill) ...[
+            const SizedBox(height: 14),
+            InfoBox(child: Text(l10n.detailsPrefilledNote)),
+          ],
           const SizedBox(height: 18),
         ],
         LabeledInput(
