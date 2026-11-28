@@ -37,6 +37,15 @@ export interface LandingCopy {
     stageLabel: string;
     stagePill: string;
     stageCaption: string;
+    stagePrev: string;
+    stageNext: string;
+    stageControlsLabel: string;
+    stageDocSelectLabel: string;
+    stageDocs: [
+      { id: string; shortLabel: string; fullTitle: string; subtitle: string },
+      { id: string; shortLabel: string; fullTitle: string; subtitle: string },
+      { id: string; shortLabel: string; fullTitle: string; subtitle: string },
+    ];
   };
   reel: {
     kicker: string;
@@ -146,7 +155,31 @@ export const COPY: Record<Lang, LandingCopy> = {
       stageLabel: 'Interactive 3D Document Stack',
       stagePill: 'Locked Offline',
       stageCaption:
-        'Move your pointer or scroll to inspect the paper stack. Sample Meralco and GCash documents use masked placeholder numbers only.',
+        'Click a peeking paper, drag sideways, or use the buttons to flip through the stack. Sample documents use masked placeholder numbers only.',
+      stagePrev: 'Prev',
+      stageNext: 'Next',
+      stageControlsLabel: 'Document stack page controls',
+      stageDocSelectLabel: 'Choose a document in the stack',
+      stageDocs: [
+        {
+          id: 'meralco',
+          shortLabel: 'Meralco Bill',
+          fullTitle: 'Meralco Bill',
+          subtitle: 'Electric Bill · Aug 2025',
+        },
+        {
+          id: 'gcash',
+          shortLabel: 'GCash Receipt',
+          fullTitle: 'GCash Receipt',
+          subtitle: 'Payment · Sample-0042',
+        },
+        {
+          id: 'warranty',
+          shortLabel: 'Warranty',
+          fullTitle: 'Appliance Warranty',
+          subtitle: 'Warranty · 24 Months',
+        },
+      ],
     },
     reel: {
       kicker: 'How Siloed Works · Live Motion Walkthrough',
@@ -336,7 +369,31 @@ export const COPY: Record<Lang, LandingCopy> = {
       stageLabel: 'Interactive 3D Document Stack',
       stagePill: 'Naka-lock Offline',
       stageCaption:
-        'Igalaw ang pointer o mag-scroll para tingnan ang stack ng mga papel. Mga sample lang ang ipinapakitang Meralco at GCash na dokumento.',
+        'Pindutin ang nakasilip na papel, i-drag pakaliwa o pakanan, o gamitin ang mga pindutan para magpalit ng pahina. Mga sample na dokumento lamang ito.',
+      stagePrev: 'Nakaraan',
+      stageNext: 'Susunod',
+      stageControlsLabel: 'Mga pindutan ng pahina sa stack',
+      stageDocSelectLabel: 'Pumili ng dokumento sa stack',
+      stageDocs: [
+        {
+          id: 'meralco',
+          shortLabel: 'Meralco Bill',
+          fullTitle: 'Meralco Bill',
+          subtitle: 'Bill sa Kuryente · Ago 2025',
+        },
+        {
+          id: 'gcash',
+          shortLabel: 'GCash Receipt',
+          fullTitle: 'GCash Receipt',
+          subtitle: 'Bayad · Sample-0042',
+        },
+        {
+          id: 'warranty',
+          shortLabel: 'Garantiya',
+          fullTitle: 'Appliance Warranty',
+          subtitle: 'Garantiya · 24 Buwan',
+        },
+      ],
     },
     reel: {
       kicker: 'Paano Gumagana · Live Motion Walkthrough',

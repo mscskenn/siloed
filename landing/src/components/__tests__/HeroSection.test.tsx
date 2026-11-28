@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { TopNav } from '../TopNav';
 import { HeroSection } from '../HeroSection';
-import { HeroVaultStage, shouldAnimateStage } from '../HeroVaultStage';
+import {
+  HeroVaultStage,
+  STACK_SLOTS,
+  computeCardTransitionPose,
+  computeStackSlot,
+  shouldAnimateStage,
+} from '../HeroVaultStage';
 
 describe('TopNav', () => {
   it('renders the official Pangolin icon, wordmark, language toggle, and motion control', async () => {
@@ -80,13 +86,74 @@ describe('HeroSection & HeroVaultStage', () => {
     ).toBeInTheDocument();
   });
 
-  it('falls back gracefully to a static SVG vault illustration when WebGL is unavailable', () => {
+  it('falls back gracefully to an interactive fanned vault stack when WebGL is unavailable', async () => {
+    const user = userEvent.setup();
     render(<HeroVaultStage motionPaused={false} lang="en" />);
     const fallback = screen.getByTestId('hero-stage-fallback');
     expect(fallback).toBeInTheDocument();
     expect(fallback).toHaveTextContent(/Meralco Bill/i);
     expect(fallback).toHaveTextContent(/•••• •••• 0000/);
     expect(fallback).toHaveTextContent(/GCash Receipt/i);
+    expect(fallback).toHaveTextContent(/Appliance Warranty/i);
+
+    const status = screen.getByTestId('stage-active-status');
+    expect(status).toHaveTextContent('1 / 3');
+    expect(status).toHaveTextContent('Meralco Bill');
+
+    // Next button cycles 1 -> 2 -> 3 -> 1
+    await user.click(screen.getByRole('button', { name: /next/i }));
+    expect(status).toHaveTextContent('2 / 3');
+    expect(status).toHaveTextContent('GCash Receipt');
+    expect(fallback).toHaveAttribute('data-active-index', '1');
+
+    await user.click(screen.getByRole('button', { name: /next/i }));
+    expect(status).toHaveTextContent('3 / 3');
+    expect(status).toHaveTextContent('Appliance Warranty');
+
+    // Prev button goes 3 -> 2
+    await user.click(screen.getByRole('button', { name: /prev/i }));
+    expect(status).toHaveTextContent('2 / 3');
+    expect(status).toHaveTextContent('GCash Receipt');
+
+    // Direct tab selection jumps to Meralco Bill
+    await user.click(screen.getByRole('button', { name: /^meralco bill$/i }));
+    expect(status).toHaveTextContent('1 / 3');
+    expect(status).toHaveTextContent('Meralco Bill');
+
+    // Keyboard navigation on the stage viewport
+    const region = screen.getByRole('region', { name: /interactive 3d document stack/i });
+    region.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(status).toHaveTextContent('2 / 3');
+    await user.keyboard('{ArrowLeft}');
+    expect(status).toHaveTextContent('1 / 3');
+
+    // Clicking a peeking card underneath brings it to the front
+    const warrantyCard = screen.getByRole('button', { name: /03 · warranty/i });
+    await user.click(warrantyCard);
+    expect(status).toHaveTextContent('3 / 3');
+    expect(status).toHaveTextContent('Appliance Warranty');
+  });
+
+  it('computes collision-free 3D card transition arcs across all stack slots', () => {
+    expect(computeStackSlot(0, 0)).toBe(0);
+    expect(computeStackSlot(1, 0)).toBe(1);
+    expect(computeStackSlot(2, 0)).toBe(2);
+    expect(computeStackSlot(0, 1)).toBe(2);
+
+    // Endpoints match exact target slots
+    const startPose = computeCardTransitionPose(0, 2, 0, 1);
+    const endPose = computeCardTransitionPose(0, 2, 1, 1);
+    expect(startPose.x).toBeCloseTo(STACK_SLOTS[0].x, 4);
+    expect(endPose.x).toBeCloseTo(STACK_SLOTS[2].x, 4);
+
+    // Mid-transition (p=0.5) on Next: outgoing front card swings left and maintains strict z separation
+    const outgoingMid = computeCardTransitionPose(0, 2, 0.5, 1);
+    const incomingMid = computeCardTransitionPose(1, 0, 0.5, 1);
+    const backMid = computeCardTransitionPose(2, 1, 0.5, 1);
+    expect(outgoingMid.x).toBeLessThan(STACK_SLOTS[0].x - 0.5);
+    expect(Math.abs(outgoingMid.z - incomingMid.z)).toBeGreaterThan(0.25);
+    expect(Math.abs(outgoingMid.z - backMid.z)).toBeGreaterThan(0.25);
   });
 
   it('only runs the Three.js animation loop when visible AND motion is not paused', () => {
