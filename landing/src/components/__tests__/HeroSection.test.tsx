@@ -47,7 +47,7 @@ describe('HeroSection & HeroVaultStage', () => {
       <HeroSection
         lang="en"
         motionPaused={false}
-        apkUrl="/downloads/siloed-v1.0.0-arm64.apk"
+        apkUrl="/downloads/siloed-v1.1.0-arm64.apk"
         onDownloadClick={onDownloadClick}
       />
     );
@@ -59,8 +59,8 @@ describe('HeroSection & HeroVaultStage', () => {
     ).toBeInTheDocument();
 
     const downloadLink = screen.getByRole('link', { name: /download siloed apk/i });
-    expect(downloadLink).toHaveAttribute('href', '/downloads/siloed-v1.0.0-arm64.apk');
-    expect(downloadLink).toHaveAttribute('download', 'Siloed-v1.0.0-arm64.apk');
+    expect(downloadLink).toHaveAttribute('href', '/downloads/siloed-v1.1.0-arm64.apk');
+    expect(downloadLink).toHaveAttribute('download', 'Siloed-v1.1.0-arm64.apk');
 
     await user.click(downloadLink);
     expect(onDownloadClick).toHaveBeenCalledTimes(1);
@@ -69,7 +69,7 @@ describe('HeroSection & HeroVaultStage', () => {
       <HeroSection
         lang="tl"
         motionPaused={false}
-        apkUrl="/downloads/siloed-v1.0.0-arm64.apk"
+        apkUrl="/downloads/siloed-v1.1.0-arm64.apk"
         onDownloadClick={onDownloadClick}
       />
     );

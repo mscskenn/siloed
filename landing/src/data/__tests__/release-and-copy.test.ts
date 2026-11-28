@@ -13,16 +13,16 @@ import { COPY, formatDocCount } from '../copy';
 import { createApkMiddleware } from '../../../server/apkMiddleware';
 
 describe('RELEASE_META & URL resolution', () => {
-  it('pins the authoritative bf60fbb release APK byte size and SHA-256', () => {
-    expect(RELEASE_META.exactBytes).toBe(157904804);
+  it('pins the authoritative 314ddd0 v1.1.0 release APK byte size and SHA-256', () => {
+    expect(RELEASE_META.exactBytes).toBe(157970544);
     expect(RELEASE_META.sha256).toBe(
-      '8F98BDB7623CAD166B02815172D23CE8CDE25B784B82D4E63661001D87A95128'
+      '931E13B7D2201DCE5D9B96B85347EFDAE647B069109EC493ADDD2163AC5144CD'
     );
-    expect(RELEASE_META.filename).toBe('Siloed-v1.0.0-arm64.apk');
+    expect(RELEASE_META.filename).toBe('Siloed-v1.1.0-arm64.apk');
   });
 
   it('resolves local dev route, explicit VITE_APK_URL, and production fallback', () => {
-    expect(resolveApkUrl({ DEV: true })).toBe('/downloads/siloed-v1.0.0-arm64.apk');
+    expect(resolveApkUrl({ DEV: true })).toBe('/downloads/siloed-v1.1.0-arm64.apk');
     expect(
       resolveApkUrl({ DEV: false, VITE_APK_URL: 'https://example.com/Siloed.apk' })
     ).toBe('https://example.com/Siloed.apk');
@@ -72,7 +72,7 @@ describe('createApkMiddleware', () => {
       end: vi.fn(),
     } as unknown as ServerResponse;
     const req = {
-      url: '/downloads/siloed-v1.0.0-arm64.apk',
+      url: '/downloads/siloed-v1.1.0-arm64.apk',
       method: 'HEAD',
     } as IncomingMessage;
     const next = vi.fn();
@@ -98,7 +98,7 @@ describe('createApkMiddleware', () => {
         end: vi.fn(),
       } as unknown as ServerResponse;
       const req = {
-        url: '/downloads/siloed-v1.0.0-arm64.apk',
+        url: '/downloads/siloed-v1.1.0-arm64.apk',
         method: 'HEAD',
       } as IncomingMessage;
       const next = vi.fn();
@@ -108,7 +108,7 @@ describe('createApkMiddleware', () => {
       expect(res.statusCode).toBe(200);
       expect(headers['Content-Type']).toBe('application/vnd.android.package-archive');
       expect(headers['Content-Disposition']).toBe(
-        'attachment; filename="Siloed-v1.0.0-arm64.apk"'
+        'attachment; filename="Siloed-v1.1.0-arm64.apk"'
       );
       expect(headers['Content-Length']).toBe(18);
       expect(res.end).toHaveBeenCalled();

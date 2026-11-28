@@ -134,7 +134,7 @@ export const COPY: Record<Lang, LandingCopy> = {
       kicker: 'Private Android Document Vault · 100% Offline',
       title: 'Keep important paper private, clear, and offline.',
       lead: 'Snap receipts, bills, and IDs with your phone. Siloed straightens each page, reads the text so you can find it in seconds, and locks everything safely on your device — with no cloud, no account, and no internet needed.',
-      primaryCta: 'Download Siloed APK (150.6 MB)',
+      primaryCta: 'Download Siloed APK (150.7 MB)',
       secondaryCta: 'How to Install',
       metaNote: 'Free & signed for Android 7.0+ (64-bit) · Works with Wi-Fi off after install',
       facts: [
@@ -249,9 +249,9 @@ export const COPY: Record<Lang, LandingCopy> = {
           body: 'Save your entire locked vault as one portable .siloed file onto a USB drive or computer anytime, and restore it cleanly on a new phone.',
         },
       ],
-      devSummary: 'Under the hood: Technical details & why the APK is 150.6 MB (for developers)',
+      devSummary: 'Under the hood: Technical details & why the APK is 150.7 MB (for developers)',
       devExpandHint: 'Click to expand',
-      devSizeHeading: 'Why 150.6 MB? Every offline tool ships inside the APK',
+      devSizeHeading: 'Why 150.7 MB? Every offline tool ships inside the APK',
       devSecurityHeading: 'Verified security architecture',
       devSecurityBullets: [
         'AES-256-GCM authenticated encryption at rest (1 MiB chunks) with Argon2id key derivation',
@@ -265,10 +265,10 @@ export const COPY: Record<Lang, LandingCopy> = {
       title: 'Get Siloed on your Android phone.',
       lead: 'Download the signed installer directly below and follow the four quick steps to set up your offline vault.',
       cardTitle: 'Siloed for Android',
-      cardSubtitle: 'Version 1.0.0 · 150.6 MB · Free & Offline',
+      cardSubtitle: 'Version 1.1.0 · 150.7 MB · Free & Offline',
       compatPill: 'Android 7.0+',
-      downloadBtn: 'Download Siloed APK (150.6 MB)',
-      downloadStarted: 'Download started — open Siloed-v1.0.0-arm64.apk once finished to install.',
+      downloadBtn: 'Download Siloed APK (150.7 MB)',
+      downloadStarted: 'Download started — open Siloed-v1.1.0-arm64.apk once finished to install.',
       offlineNote:
         'Works on 64-bit Android 7.0+ phones. The download includes offline scanning and text-reading tools so Siloed never needs Wi-Fi after install.',
       qrTitle: 'Viewing on a computer?',
@@ -284,11 +284,11 @@ export const COPY: Record<Lang, LandingCopy> = {
       steps: [
         {
           title: 'Download the APK',
-          body: 'Tap the green Download button (Wi-Fi recommended for the 150.6 MB offline package).',
+          body: 'Tap the green Download button (Wi-Fi recommended for the 150.7 MB offline package).',
         },
         {
           title: 'Open the downloaded file',
-          body: 'Tap the browser notification or open Files → Downloads and select Siloed-v1.0.0-arm64.apk.',
+          body: 'Tap the browser notification or open Files → Downloads and select Siloed-v1.1.0-arm64.apk.',
         },
         {
           title: 'Allow installs from your browser',
@@ -324,7 +324,7 @@ export const COPY: Record<Lang, LandingCopy> = {
       kicker: 'Pribadong Android Document Vault · 100% Offline',
       title: 'Panatilihing pribado, malinaw, at offline ang mga papeles.',
       lead: 'Kunan ng litrato ang mga resibo, bill, at ID gamit ang telepono. Itinutuwid ng Siloed ang bawat pahina, binabasa ang nakasulat para madaling mahanap, at nila-lock nang ligtas sa telepono mo — walang cloud, walang account, at walang internet.',
-      primaryCta: 'I-download ang Siloed APK (150.6 MB)',
+      primaryCta: 'I-download ang Siloed APK (150.7 MB)',
       secondaryCta: 'Paano I-install',
       metaNote: 'Libre para sa Android 7.0+ (64-bit) · Gumagana kahit walang Wi-Fi',
       facts: [
@@ -439,9 +439,9 @@ export const COPY: Record<Lang, LandingCopy> = {
           body: 'I-save ang buong naka-lock mong vault bilang isang .siloed file sa USB drive o computer anumang oras, at ibalik nang maayos sa bagong telepono.',
         },
       ],
-      devSummary: 'Para sa mga developer: Teknikal na detalye at bakit 150.6 MB ang APK',
+      devSummary: 'Para sa mga developer: Teknikal na detalye at bakit 150.7 MB ang APK',
       devExpandHint: 'Pindutin para buksan',
-      devSizeHeading: 'Bakit 150.6 MB? Nasa loob ng APK ang lahat ng offline tools',
+      devSizeHeading: 'Bakit 150.7 MB? Nasa loob ng APK ang lahat ng offline tools',
       devSecurityHeading: 'Naberipikang arkitektura ng seguridad',
       devSecurityBullets: [
         'AES-256-GCM encryption sa bawat file (1 MiB chunks) at Argon2id key derivation',
@@ -455,10 +455,10 @@ export const COPY: Record<Lang, LandingCopy> = {
       title: 'Kunin ang Siloed sa Android phone mo.',
       lead: 'I-download ang opisyal na installer sa ibaba at sundan ang apat na simpleng hakbang.',
       cardTitle: 'Siloed para sa Android',
-      cardSubtitle: 'Bersyon 1.0.0 · 150.6 MB · Libre at Offline',
+      cardSubtitle: 'Bersyon 1.1.0 · 150.7 MB · Libre at Offline',
       compatPill: 'Android 7.0+',
-      downloadBtn: 'I-download ang Siloed APK (150.6 MB)',
-      downloadStarted: 'Nagsimula na ang download — buksan ang Siloed-v1.0.0-arm64.apk pagkatapos para i-install.',
+      downloadBtn: 'I-download ang Siloed APK (150.7 MB)',
+      downloadStarted: 'Nagsimula na ang download — buksan ang Siloed-v1.1.0-arm64.apk pagkatapos para i-install.',
       offlineNote:
         'Gumagana sa 64-bit Android 7.0+ na telepono. Kasama na sa installer ang offline scanning at text reader kaya hindi na kailangan ng Wi-Fi pagkatapos i-install.',
       qrTitle: 'Nasa computer ka ngayon?',
@@ -474,11 +474,11 @@ export const COPY: Record<Lang, LandingCopy> = {
       steps: [
         {
           title: 'I-download ang APK',
-          body: 'Pindutin ang berdeng Download button (inirerekomenda ang Wi-Fi para sa 150.6 MB na offline installer).',
+          body: 'Pindutin ang berdeng Download button (inirerekomenda ang Wi-Fi para sa 150.7 MB na offline installer).',
         },
         {
           title: 'Buksan ang na-download na file',
-          body: 'Pindutin ang notification ng browser o buksan ang Files → Downloads at piliin ang Siloed-v1.0.0-arm64.apk.',
+          body: 'Pindutin ang notification ng browser o buksan ang Files → Downloads at piliin ang Siloed-v1.1.0-arm64.apk.',
         },
         {
           title: 'Payagan ang browser na mag-install',

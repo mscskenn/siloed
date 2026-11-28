@@ -11,16 +11,16 @@ export interface ReleaseMeta {
 }
 
 export const RELEASE_META: ReleaseMeta = {
-  version: '1.0.0',
-  filename: 'Siloed-v1.0.0-arm64.apk',
-  sizeLabel: '150.6 MB',
-  exactBytes: 157904804,
-  sha256: '8F98BDB7623CAD166B02815172D23CE8CDE25B784B82D4E63661001D87A95128',
+  version: '1.1.0',
+  filename: 'Siloed-v1.1.0-arm64.apk',
+  sizeLabel: '150.7 MB',
+  exactBytes: 157970544,
+  sha256: '931E13B7D2201DCE5D9B96B85347EFDAE647B069109EC493ADDD2163AC5144CD',
   minAndroid: 'Android 7.0+',
   abi: 'arm64-v8a',
-  localApkRoute: '/downloads/siloed-v1.0.0-arm64.apk',
+  localApkRoute: '/downloads/siloed-v1.1.0-arm64.apk',
   defaultProdApkUrl:
-    'https://github.com/mscskenn/siloed-releases/releases/latest/download/Siloed-v1.0.0-arm64.apk',
+    'https://github.com/mscskenn/siloed-releases/releases/latest/download/Siloed-v1.1.0-arm64.apk',
 };
 
 export interface DevSizeBreakdownItem {

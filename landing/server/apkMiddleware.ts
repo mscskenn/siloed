@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-export const APK_ROUTE = '/downloads/siloed-v1.0.0-arm64.apk';
-export const APK_DOWNLOAD_NAME = 'Siloed-v1.0.0-arm64.apk';
+export const APK_ROUTE = '/downloads/siloed-v1.1.0-arm64.apk';
+export const APK_DOWNLOAD_NAME = 'Siloed-v1.1.0-arm64.apk';
 
 export type ApkMiddlewareFn = (
   req: IncomingMessage,

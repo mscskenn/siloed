@@ -61,7 +61,7 @@ describe('InstallHub', () => {
     render(
       <InstallHub
         lang="en"
-        apkUrl="/downloads/siloed-v1.0.0-arm64.apk"
+        apkUrl="/downloads/siloed-v1.1.0-arm64.apk"
         installPageUrl="http://localhost:4173/#install"
         downloadTriggered={false}
         onDownloadClick={onDownloadClick}
