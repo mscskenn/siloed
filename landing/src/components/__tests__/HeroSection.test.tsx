@@ -58,7 +58,7 @@ describe('HeroSection & HeroVaultStage', () => {
       })
     ).toBeInTheDocument();
 
-    const downloadLink = screen.getByRole('link', { name: /download siloed apk/i });
+    const downloadLink = screen.getByRole('link', { name: /download siloed v1\.1\.0 apk/i });
     expect(downloadLink).toHaveAttribute('href', '/downloads/siloed-v1.1.0-arm64.apk');
     expect(downloadLink).toHaveAttribute('download', 'Siloed-v1.1.0-arm64.apk');
 
