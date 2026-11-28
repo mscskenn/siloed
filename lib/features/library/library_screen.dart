@@ -1088,6 +1088,13 @@ class _AddBar extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (onSelectTrash != null) ...[
+            _CompactTrashButton(
+              label: l10n.trash,
+              onPressed: onSelectTrash!,
+            ),
+            const SizedBox(width: 8),
+          ],
           Expanded(
             child: PrimaryButton(
               label: l10n.addDocument,
@@ -1098,13 +1105,6 @@ class _AddBar extends StatelessWidget {
               onPressed: onAdd,
             ),
           ),
-          if (onSelectTrash != null) ...[
-            const SizedBox(width: 8),
-            _CompactTrashButton(
-              label: l10n.trash,
-              onPressed: onSelectTrash!,
-            ),
-          ],
         ],
       ),
     );

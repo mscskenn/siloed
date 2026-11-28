@@ -1034,9 +1034,6 @@ class AppLocalizationsTl extends AppLocalizations {
       'May mga detalyeng napunan mula sa ibinahaging file. Suriin muna bago i-save.';
 
   @override
-  String get selectDocs => 'Pumili';
-
-  @override
   String selectedCount(int count) {
     return '$count napili';
   }

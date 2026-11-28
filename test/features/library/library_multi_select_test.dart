@@ -61,7 +61,7 @@ void main() {
   }
 
   testWidgets(
-    'Trash button is hidden on empty library and shown beside Add document when documents exist',
+    'Trash button is hidden on empty library and shown to the left of Add document when documents exist',
     (tester) async {
       await open(tester);
       expect(find.text('No documents yet'), findsOneWidget);
@@ -78,20 +78,21 @@ void main() {
       await pumpLibrary(tester, rig, camera: (_) => FakeCamera([]));
       expect(find.text('Trash'), findsOneWidget);
       expect(find.text('Add document'), findsOneWidget);
-      // Trash button stays compact (narrower than Add document).
-      final addWidth = tester.getSize(
+      // Trash button sits to the left of Add document and stays compact.
+      final addRect = tester.getRect(
         find.ancestor(
           of: find.text('Add document'),
           matching: find.byType(FilledButton),
         ),
-      ).width;
-      final trashWidth = tester.getSize(
+      );
+      final trashRect = tester.getRect(
         find.ancestor(
           of: find.text('Trash'),
           matching: find.byType(OutlinedButton),
         ),
-      ).width;
-      expect(trashWidth, lessThan(addWidth));
+      );
+      expect(trashRect.right, lessThan(addRect.left));
+      expect(trashRect.width, lessThan(addRect.width));
     },
   );
 

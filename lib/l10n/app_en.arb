@@ -875,8 +875,6 @@
   "@sharedSetupFirst": { "description": "Notice shown when a PDF is shared to Siloed before initial setup is complete." },
   "detailsPrefilledNote": "Some details were filled in from the shared file. Check them before saving.",
   "@detailsPrefilledNote": { "description": "Info box note on the Details screen when metadata from a shared PDF pre-filled some inputs." },
-  "selectDocs": "Select",
-  "@selectDocs": { "description": "Button in the library bar that enters multi-select mode." },
   "selectedCount": "{count} selected",
   "@selectedCount": {
     "description": "Heading in the library selection bar showing how many documents are selected.",

@@ -1892,12 +1892,6 @@ abstract class AppLocalizations {
   /// **'Some details were filled in from the shared file. Check them before saving.'**
   String get detailsPrefilledNote;
 
-  /// Button in the library bar that enters multi-select mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Select'**
-  String get selectDocs;
-
   /// Heading in the library selection bar showing how many documents are selected.
   ///
   /// In en, this message translates to:

@@ -1106,9 +1106,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Some details were filled in from the shared file. Check them before saving.';
 
   @override
-  String get selectDocs => 'Select';
-
-  @override
   String selectedCount(int count) {
     return '$count selected';
   }
